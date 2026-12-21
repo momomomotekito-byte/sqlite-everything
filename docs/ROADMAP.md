@@ -222,7 +222,7 @@ deduplicating and fixing findings is ongoing work, not a one-time task.
 
 ### 14. Documentation site
 
-**Why it matters.** A 540-function catalog does not fit in a README. A
+**Why it matters.** A 926-function catalog does not fit in a README. A
 searchable site with per-function examples, a feature matrix and versioned docs
 is how people will actually find `dec_add` instead of reimplementing it, and it
 is the natural home for the integration and safety notes currently scattered

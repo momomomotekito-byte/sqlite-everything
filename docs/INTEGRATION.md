@@ -19,6 +19,12 @@ call `sqlite3_load_extension()` can use it.
 ## Python
 
 ```python
+# From PyPI (bundles the compiled extension):
+#   pip install sqlite-everything
+import sqlite_everything as sx
+con = sx.connect()
+
+# Or load a library you built yourself:
 import sqlite3
 
 con = sqlite3.connect(":memory:")

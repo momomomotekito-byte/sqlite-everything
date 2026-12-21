@@ -20,7 +20,7 @@ are added.
 The count measures breadth, not depth. Many entries are small helpers or
 variants of the same idea in different modules, and a dedicated extension can
 still implement one family better. If you do not need all of them, build a slim
-extension (next question) - nothing forces you to load 540 functions.
+extension (next question) - nothing forces you to load 926 functions.
 
 ## How do I build only the features I need?
 

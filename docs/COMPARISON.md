@@ -26,7 +26,7 @@ this project is ahead and where it is behind.
 
 | Project | What it is | Functions (est.) | GitHub stars (2026-12-19) | Vector search | Prebuilt binaries | Split builds | FTS5 tokenizer |
 |---|---|---|---|---|---|---|---|
-| **sqlite-everything** (this project) | Broad all-in-one library: scalars, aggregates, window aggregates, table-valued functions, several virtual tables | 540 registered names | n/a (not measured) | Brute-force helpers + `vec_index` vtab; **no ANN index** | **No** | **Yes** (58 Cargo feature modules) | **Yes** (`cjk_bigram`) |
+| **sqlite-everything** (this project) | Broad all-in-one library: scalars, aggregates, window aggregates, table-valued functions, several virtual tables | 926 registered names | n/a (not measured) | IVF (`ann_index`) + HNSW (`hnsw_index`) indexes | **Yes** (HNSW) | **Yes** (97 feature-gated modules) | **Yes** (`cjk_bigram`) |
 | **sqlean** | Curated "standard library" in 13 modules: crypto, define, fileio, fuzzy, ipaddr, math, rand, regexp, stats, text, time, uuid, vsv | ~200 | 4,404 | No (vsv is a CSV vtab) | Yes, many platforms | No (modules shipped separately) | No |
 | **sqlite-vec** | Dedicated vector search | ~20 | 8,310 | Brute-force KNN `vec0` vtab with quantizers; no ANN index as far as documented | Yes, incl. WASM | No | No |
 | **official ext/misc** | Dozens of small, independent reference extensions in the SQLite source tree: carray, series, fileio, zipfile, spellfix, statement, uint, ieee754, decimal, percentile, sha3, csv, compress, regexp, among others | A handful each | n/a (part of SQLite) | No | No (compile from source) | n/a (already separate) | No |
