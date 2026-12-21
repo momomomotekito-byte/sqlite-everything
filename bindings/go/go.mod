@@ -1,4 +1,4 @@
-module example.com/sqlite-everything-go
+module github.com/momomomotekito-byte/sqlite-everything/bindings/go
 
 go 1.21
 

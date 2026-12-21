@@ -1,0 +1,5 @@
+# Shows the "Sponsor" button on the repository.
+# The donation addresses (BTC / SOL / EVM) live in the README section:
+# https://github.com/momomomotekito-byte/sqlite-everything#support-the-project
+custom:
+  - "https://github.com/momomomotekito-byte/sqlite-everything#support-the-project"

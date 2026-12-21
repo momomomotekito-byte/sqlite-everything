@@ -4,13 +4,13 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <groupId>com.example</groupId>
+  <groupId>io.github.momomomotekito-byte</groupId>
   <artifactId>sqlite-everything-java</artifactId>
   <version>0.1.0</version>
   <packaging>jar</packaging>
 
   <name>sqlite-everything Java binding</name>
-  <description>sqlite_everything ロード可能 SQLite 拡張を JDBC（xerial sqlite-jdbc）から読み込むための小さなバインディング。</description>
+  <description>A small JDBC binding that loads the sqlite-everything SQLite extension through xerial sqlite-jdbc.</description>
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

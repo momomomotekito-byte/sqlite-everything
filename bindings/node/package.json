@@ -1,7 +1,7 @@
 {
   "name": "sqlite-everything",
   "version": "0.1.0",
-  "description": "sqlite_everything SQLite拡張の Node.js バインディング (better-sqlite3)",
+  "description": "Node.js binding for the sqlite-everything SQLite extension (better-sqlite3)",
   "main": "index.js",
   "type": "commonjs",
   "files": [
