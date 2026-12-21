@@ -9,7 +9,7 @@ date.
 
 ## Where we are today
 
-- **926 SQL functions and aggregates** across **40+ feature-gated modules**.
+- **926 SQL functions and aggregates** across **97 modules** gated by Cargo features.
   Every family is a Cargo feature, so a slim build
   (`--no-default-features --features text,math`) is a first-class configuration,
   not an afterthought. `file_io` is deliberately opt-in and excluded from
