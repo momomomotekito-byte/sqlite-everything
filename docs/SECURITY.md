@@ -103,10 +103,10 @@ declared size.
 
 ## Reporting a vulnerability
 
-Please report suspected vulnerabilities privately to the maintainers at
-`security@example.invalid` (placeholder address: replace it with the real
-contact before publishing this document). Include the version, the platform,
-a minimal SQL reproduction, and the expected/actual behavior.
+Please report suspected vulnerabilities privately through GitHub's private
+vulnerability reporting on the repository (Security tab -> "Report a
+vulnerability"). Include the version, the platform, a minimal SQL
+reproduction, and the expected/actual behavior.
 
 - Do **not** open a public issue for an unfixed vulnerability.
 - **Never put secrets in an issue or report**: no API keys, credentials,
