@@ -545,6 +545,38 @@ select graph_dijkstra('a-b:2,b-c:3', 'a', 'c');  -- a->b->c:5
 select graph_pagerank('a-b,b-c', 20, 0.85);      -- a:0.05|b:0.0925|c:0.128625
 ```
 
+### Collations
+
+Three Unicode-aware collations are registered next to the built-in ones:
+
+```sql
+select 'Ä' = 'ä' collate unicode_nocase;   -- 1
+select x from (select 'a10' x union all select 'a2' union all select 'A1')
+  order by x collate "NATURAL";            -- A1, a2, a10
+select group_concat(x, ',') from
+  (select '10' x union all select '9' union all select '2')
+  order by x collate numeric;             -- 2,9,10
+```
+
+`NATURAL` is a SQL keyword, so write `COLLATE "NATURAL"` (quoted); the other
+two (`UNICODE_NOCASE`, `NUMERIC`) can be written bare.
+
+### FTS5 tokenizers
+
+Custom FTS5 tokenizers for CJK text are registered as well:
+
+```sql
+create virtual table notes using fts5(body, tokenize='cjk_bigram');
+insert into notes(body) values ('東京都でSQLiteを試す');
+select * from notes where notes match '東京';   -- matches
+```
+
+- `cjk_bigram` indexes CJK runs as overlapping bigrams, so a one-character
+  query does not match a longer run (`'東'` does not match `東京都`).
+- `trigram` matches any substring of three or more characters; shorter
+  queries do not match longer documents.
+- `unicode_nfkc` normalizes to NFKC first, so `ＡＢＣ` matches `abc`.
+
 ## Performance notes
 
 - **Indexes first.** `hnsw_index` is the right tool for top-k vector search; a
