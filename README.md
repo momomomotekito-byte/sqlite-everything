@@ -14,6 +14,10 @@ One loadable SQLite extension written in Rust that bundles a broad, easy-to-use
 set of scalar functions and aggregates. Load it once; call the functions with
 plain names, no prefix.
 
+[![CI](https://github.com/momomomotekito-byte/sqlite-everything/actions/workflows/ci.yml/badge.svg)](https://github.com/momomomotekito-byte/sqlite-everything/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/momomomotekito-byte/sqlite-everything)](https://github.com/momomomotekito-byte/sqlite-everything/releases)
+
 ## What it is
 
 `sqlite_everything` is a single SQLite **loadable extension** (`sqlite3_extension_init`)
