@@ -1,5 +1,8 @@
 # 08. Architecture redesign: structure if built from scratch, and the path to 5x
 
+> Historical analysis: function counts in this document (779) are from the
+> analysis date; the current build registers 926.
+
 Scope: `sqlite-everything` (a single SQLite loadable extension, Rust, 90 modules / 779 functions at the time of this analysis; the current build has 926).
 This document considers "how would we restructure it from scratch" under the assumption that we are aiming for 5x, compares each proposal's mechanism, expected factor, portability, risk, and implementation cost, and ends with a final recommendation.
 

@@ -1,5 +1,8 @@
 # 09. Profiling Infrastructure — How to Decide Which Targets Can Yield 5×
 
+> Historical analysis: function counts in this document (779) are from the
+> analysis date; the current build registers 926.
+
 > Status: design. This document covers policy, specification and procedure only; it does not change code.
 > Related: `tools/bench.py`, `tools/bench_deep.py`, `tools/bench_compare.py`,
 > `tools/bench_vec.py`, `docs/PERFORMANCE.md`, `docs/BENCHMARKS.md`
