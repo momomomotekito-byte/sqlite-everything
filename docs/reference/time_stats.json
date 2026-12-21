@@ -1,0 +1,626 @@
+{
+  "now_unix": {
+    "desc": "Returns the current Unix timestamp in seconds (UTC) as an integer; it is non-deterministic, so it is re-evaluated for every row.",
+    "example": "select typeof(now_unix()) -- integer"
+  },
+  "time_bucket": {
+    "desc": "Floors a Unix-second timestamp (arg 2) to the start of a `size`-second bucket (arg 1); a size <= 0 returns the timestamp unchanged.",
+    "example": "select time_bucket(3600, 1700000123) -- 1699999200"
+  },
+  "time_bucket_ms": {
+    "desc": "Floors a Unix-millisecond timestamp to a `size`-millisecond bucket; implemented like time_bucket, so size <= 0 passes the value through.",
+    "example": "select time_bucket_ms(1000, 1700000123456) -- 1700000123000"
+  },
+  "date_trunc": {
+    "desc": "Truncates a timestamp to the start of a unit ('second', 'minute', 'hour', 'day', 'week', 'month', 'quarter', 'year'; singular/plural, case-insensitive, UTC, weeks start Monday). Unknown units or out-of-range calendar values return the timestamp unchanged.",
+    "example": "select datetime(date_trunc('day', 1700000123), 'unixepoch') -- 2023-11-14 00:00:00"
+  },
+  "parse_time": {
+    "desc": "Parses RFC 3339 or common date/datetime text ('YYYY-MM-DD[ HH:MM[:SS]]', also '/' separators) into Unix seconds; strings without an offset are treated as UTC and unparseable text yields NULL.",
+    "example": "select parse_time('2023-11-14 22:13:20') -- 1700000000"
+  },
+  "format_time": {
+    "desc": "Formats Unix seconds with a strftime pattern in UTC; returns NULL for an invalid pattern or an out-of-range timestamp.",
+    "example": "select format_time(1700000000, '%Y-%m-%d %H:%M:%S') -- 2023-11-14 22:13:20"
+  },
+  "day_of_week": {
+    "desc": "Returns the ISO weekday of the timestamp as 1 (Monday) to 7 (Sunday), or NULL when out of range.",
+    "example": "select day_of_week(1700000000) -- 2"
+  },
+  "is_weekend": {
+    "desc": "Returns 1 on Saturday/Sunday and 0 otherwise, or NULL when the timestamp is out of range.",
+    "example": "select is_weekend(1700000000) -- 0"
+  },
+  "to_seconds": {
+    "desc": "Converts a millisecond timestamp to seconds by floor division (e.g. -1500 -> -2), so negative values round toward the past.",
+    "example": "select to_seconds(1700000123456) -- 1700000123"
+  },
+  "to_millis": {
+    "desc": "Multiplies a second timestamp by 1000; returns NULL on i64 overflow.",
+    "example": "select to_millis(1700000123) -- 1700000123000"
+  },
+  "epoch_day": {
+    "desc": "Returns the number of whole days since 1970-01-01 using floor division, so negative timestamps round toward the past.",
+    "example": "select epoch_day(1700000000) -- 19675"
+  },
+  "duration_parse": {
+    "desc": "Parses a duration string such as '1h30m' or '90' into seconds; supports a leading sign, fractions and s/m/h/d/w units, and a trailing number counts as seconds.",
+    "example": "select duration_parse('1h30m') -- 5400"
+  },
+  "duration_format": {
+    "desc": "Formats seconds as a compact duration such as '1h30m' (weeks, days, hours, minutes, seconds); negatives get a leading '-' and zero is '0s'.",
+    "example": "select duration_format(5400) -- 1h30m"
+  },
+  "add_seconds": {
+    "desc": "Adds n seconds to a timestamp; returns NULL on overflow.",
+    "example": "select add_seconds(1700000000, 3600) -- 1700003600"
+  },
+  "add_days": {
+    "desc": "Adds n days (n * 86400 seconds) to a timestamp; returns NULL on overflow.",
+    "example": "select add_days(1700000000, 1) -- 1700086400"
+  },
+  "add_months": {
+    "desc": "Adds n months in UTC, clamping the day to the target month's end and keeping the time of day; returns NULL when the result is out of range.",
+    "example": "select datetime(add_months(1700000000, 1), 'unixepoch') -- 2023-12-14 22:13:20"
+  },
+  "start_of_quarter": {
+    "desc": "Returns 00:00 UTC on the first day of the quarter containing the timestamp, or NULL when out of range.",
+    "example": "select datetime(start_of_quarter(1700000000), 'unixepoch') -- 2023-10-01 00:00:00"
+  },
+  "days_in_month": {
+    "desc": "Returns the number of days in the UTC month containing the timestamp, or NULL when out of range.",
+    "example": "select days_in_month(1700000000) -- 30"
+  },
+  "age_human": {
+    "desc": "Humanizes the distance between ts and now_ts with the largest unit (years, 30-day months, weeks, days, hours, minutes), e.g. '3 days ago' or 'in 2 hours'; under a minute is 'just now'.",
+    "example": "select age_human(1000, 1000 + 3*86400) -- 3 days ago"
+  },
+  "weekday_name": {
+    "desc": "Returns the English weekday name of the UTC date, or NULL when the timestamp is out of range.",
+    "example": "select weekday_name(0) -- Thursday"
+  },
+  "month_name": {
+    "desc": "Returns the English month name for 1..=12, or NULL otherwise.",
+    "example": "select month_name(5) -- May"
+  },
+  "days_between": {
+    "desc": "Returns whole UTC calendar days from a to b (b's date minus a's date); negative when b is earlier.",
+    "example": "select days_between(0, 86400) -- 1"
+  },
+  "hours_between": {
+    "desc": "Returns the fractional number of hours from a to b.",
+    "example": "select hours_between(0, 9000) -- 2.5"
+  },
+  "seconds_between": {
+    "desc": "Returns b - a in seconds, or NULL on overflow.",
+    "example": "select seconds_between(10, 5) -- -5"
+  },
+  "rrule_next": {
+    "desc": "Returns the next occurrence strictly after from_ts for a simple RRULE (FREQ=DAILY|WEEKLY|MONTHLY plus INTERVAL; other parts are ignored), keeping the time of day. NULL for an invalid rule or out-of-range value.",
+    "example": "select datetime(rrule_next('FREQ=DAILY', 0), 'unixepoch') -- 1970-01-02 00:00:00"
+  },
+  "rrule_matches": {
+    "desc": "Returns 1 when the UTC date of ts lies on the RRULE recurrence grid, else 0; NULL for an invalid rule or out-of-range timestamp.",
+    "example": "select rrule_matches('FREQ=WEEKLY', 4*86400) -- 1"
+  },
+  "quarter_end": {
+    "desc": "Returns 23:59:59 UTC on the last day of the quarter containing the timestamp, or NULL when out of range.",
+    "example": "select datetime(quarter_end(1700000000), 'unixepoch') -- 2023-12-31 23:59:59"
+  },
+  "first_monday": {
+    "desc": "Returns 00:00 UTC on the first Monday of the month containing the timestamp, or NULL when out of range.",
+    "example": "select datetime(first_monday(1700000000), 'unixepoch') -- 2023-11-06 00:00:00"
+  },
+  "week_number": {
+    "desc": "Returns the ISO 8601 week number (1-53) of the UTC date, or NULL when out of range.",
+    "example": "select week_number(1700000000) -- 46"
+  },
+  "timestamp_diff_human": {
+    "desc": "Returns the compact duration from a to b using at most two units, e.g. '2h 30m', '-15m' or '0s'.",
+    "example": "select timestamp_diff_human(0, 9000) -- 2h 30m"
+  },
+  "offset_parse": {
+    "desc": "Parses a UTC offset text ('+09:00', '-0530', '+9', 'Z', 'UTC') into minutes; returns NULL when malformed or outside -12:00..+14:00.",
+    "example": "select offset_parse('+09:00') -- 540"
+  },
+  "offset_format": {
+    "desc": "Formats minutes as a signed '+HH:MM' offset (540 -> '+09:00'); it does not range-check, so 1500 -> '+25:00'.",
+    "example": "select offset_format(540) -- +09:00"
+  },
+  "format_in_offset": {
+    "desc": "Formats a Unix timestamp in the given fixed offset (minutes) using a strftime pattern; returns an empty string for an invalid timestamp, an offset of 24h or more, or an invalid pattern.",
+    "example": "select format_in_offset(1700000000, 540, '%Y-%m-%d %H:%M:%S') -- 2023-11-15 07:13:20"
+  },
+  "date_in_offset": {
+    "desc": "Returns 'YYYY-MM-DD' for a Unix timestamp in the fixed offset (minutes); invalid input yields an empty string.",
+    "example": "select date_in_offset(1700000000, 540) -- 2023-11-15"
+  },
+  "time_in_offset": {
+    "desc": "Returns 'HH:MM:SS' for a Unix timestamp in the fixed offset (minutes); invalid input yields an empty string.",
+    "example": "select time_in_offset(1700000000, 540) -- 07:13:20"
+  },
+  "convert_offset": {
+    "desc": "Returns the timestamp unchanged: a Unix instant is offset-independent, so only its rendering (see format_in_offset) changes. Both offsets are type-checked but cannot affect the value.",
+    "example": "select convert_offset(1700000000, 540, -300) -- 1700000000"
+  },
+  "offset_hours": {
+    "desc": "Returns the offset in minutes as fractional hours (330 -> 5.5).",
+    "example": "select offset_hours(330) -- 5.5"
+  },
+  "offset_from_name": {
+    "desc": "Resolves a common fixed-offset abbreviation (UTC, GMT, JST, EST, PST, CET, ... case-insensitively) to minutes; NULL for unknown names. DST variants are deliberately not listed.",
+    "example": "select offset_from_name('JST') -- 540"
+  },
+  "offset_add": {
+    "desc": "Adds two offsets in minutes, returning NULL on i64 overflow.",
+    "example": "select offset_add(540, -60) -- 480"
+  },
+  "offset_diff": {
+    "desc": "Returns a - b for two offsets in minutes, or NULL on overflow.",
+    "example": "select offset_diff(540, 480) -- 60"
+  },
+  "offset_is_valid": {
+    "desc": "Returns 1 when the offset in minutes is a plausible civil offset within -12:00..=+14:00, else 0.",
+    "example": "select offset_is_valid(840) -- 1"
+  },
+  "format_rfc3339_offset": {
+    "desc": "Returns an RFC 3339 string like '2023-11-15T07:13:20.000+09:00'; frac_digits is clamped to 0..=9 (the fraction is always zeros) and invalid input yields an empty string.",
+    "example": "select format_rfc3339_offset(1700000000, 540, 3) -- 2023-11-15T07:13:20.000+09:00"
+  },
+  "is_business_day": {
+    "desc": "Returns 1 for a Monday-Friday UTC date, 0 for a weekend, or NULL when the timestamp is out of range.",
+    "example": "select is_business_day(1700000000) -- 1"
+  },
+  "next_business_day": {
+    "desc": "Returns 00:00 UTC of the first business day strictly after the date of ts, or NULL when out of range.",
+    "example": "select datetime(next_business_day(1700000000), 'unixepoch') -- 2023-11-15 00:00:00"
+  },
+  "add_business_days": {
+    "desc": "Shifts ts by n business days (negative allowed), keeping the time of day; n = 0 is the identity and a weekend start uses the nearest business day in the direction of travel. NULL when out of range.",
+    "example": "select datetime(add_business_days(1700000000, 1), 'unixepoch') -- 2023-11-15 22:13:20"
+  },
+  "business_days_between": {
+    "desc": "Counts Monday-Friday dates in the inclusive range [a, b]; returns NULL when the date of a is after b or the values are out of range.",
+    "example": "select business_days_between(0, 6*86400) -- 5"
+  },
+  "easter_date": {
+    "desc": "Returns Gregorian Easter Sunday as 'YYYY-MM-DD' for years 1-9999, or NULL otherwise.",
+    "example": "select easter_date(2024) -- 2024-03-31"
+  },
+  "iso_week": {
+    "desc": "Returns the ISO 8601 week as 'YYYY-Www' (e.g. '2026-W51'), or NULL when out of range.",
+    "example": "select iso_week(1700000000) -- 2023-W46"
+  },
+  "quarter_of_year": {
+    "desc": "Returns the calendar quarter (1-4) of the UTC date, or NULL when out of range.",
+    "example": "select quarter_of_year(1700000000) -- 4"
+  },
+  "fiscal_year": {
+    "desc": "Returns the calendar year in which the fiscal year containing ts starts, given start_month (1-12); NULL for an invalid month or out-of-range timestamp.",
+    "example": "select fiscal_year(1700000000, 4) -- 2023"
+  },
+  "next_n_business_days": {
+    "desc": "Returns the next n business dates after the date of ts as 'YYYY-MM-DD' entries joined by '|'; n = 0 is '', n < 0 or n > 10000 is NULL.",
+    "example": "select next_n_business_days(0, 3) -- 1970-01-02|1970-01-05|1970-01-06"
+  },
+  "business_date_add_months": {
+    "desc": "Adds n months (clamped to the target month's end) and snaps the result to a business day in the direction of travel, keeping the time of day; n = 0 is the identity and NULL is returned out of range.",
+    "example": "select datetime(business_date_add_months(1700000000, 1), 'unixepoch') -- 2023-12-14 22:13:20"
+  },
+  "is_leap_year_ts": {
+    "desc": "Returns 1 when the UTC year of ts is a leap year, else 0; NULL when out of range.",
+    "example": "select is_leap_year_ts(1704067200) -- 1"
+  },
+  "business_days_in_month": {
+    "desc": "Counts Monday-Friday dates in the UTC month containing ts, or NULL when out of range.",
+    "example": "select business_days_in_month(1700000000) -- 22"
+  },
+  "holiday_jp": {
+    "desc": "Returns Japanese national holidays for a year (1-9999) as 'YYYY-MM-DD:name' entries joined by '|' (sorted by date); substitute and citizens' holidays are excluded and NULL is returned outside 1-9999.",
+    "example": "select substr(holiday_jp(2024), 1, instr(holiday_jp(2024), '|') - 1) -- 2024-01-01:元日"
+  },
+  "holiday_us": {
+    "desc": "Returns United States federal-style holidays for a year as 'YYYY-MM-DD:name' entries joined by '|'; observed-date shifts are not applied and NULL is returned outside 1-9999.",
+    "example": "select instr(holiday_us(2024), '2024-07-04') > 0 -- 1"
+  },
+  "holiday_cn": {
+    "desc": "Returns major Chinese festivals for a year as 'YYYY-MM-DD:name' entries joined by '|'; lunar festivals outside the built-in table are omitted and NULL is returned outside 1-9999.",
+    "example": "select instr(holiday_cn(2024), '2024-10-01') > 0 -- 1"
+  },
+  "is_holiday": {
+    "desc": "Returns 1 when the UTC date of ts is a holiday of country ('jp', 'us' or 'cn', case-insensitive), else 0; NULL for an unknown country or out-of-range timestamp.",
+    "example": "select is_holiday(1704067200, 'jp') -- 1"
+  },
+  "holidays_between": {
+    "desc": "Returns the holidays of country in the inclusive date range [start_ts, end_ts] as 'date:name' entries joined by '|'; '' when none, NULL when the range is reversed or the country is unknown.",
+    "example": "select holidays_between(1704067200, 1704153600, 'jp') -- 2024-01-01:元日"
+  },
+  "next_holiday": {
+    "desc": "Returns the first holiday strictly after the date of ts as 'date:name', or NULL for an unknown country or when none is in range.",
+    "example": "select next_holiday(1704067200, 'jp') -- 2024-01-08:成人の日"
+  },
+  "holiday_count": {
+    "desc": "Returns the number of holidays of country in the given year, or NULL for an unknown country or out-of-range year.",
+    "example": "select holiday_count(2024, 'jp') -- 16"
+  },
+  "cron_valid": {
+    "desc": "Returns 1 when the five-field cron expression parses, else 0.",
+    "example": "select cron_valid('*/15 * * * *') -- 1"
+  },
+  "cron_fields": {
+    "desc": "Returns the expanded fields of a cron expression as 'min=.. hour=.. dom=.. mon=.. dow=..', or NULL when it is invalid.",
+    "example": "select cron_fields('0 9 1 1 1') -- min=0 hour=9 dom=1 mon=1 dow=1"
+  },
+  "cron_expand": {
+    "desc": "Returns the selected values of one field ('minute'/'min', 'hour', 'dom'/'day', 'month'/'mon', 'dow'/'weekday', or index 0-4) as a comma list, or NULL for an invalid expression or field.",
+    "example": "select cron_expand('*/15 * * * *', 'minute') -- 0,15,30,45"
+  },
+  "cron_describe": {
+    "desc": "Returns an English description of a valid cron expression (e.g. 'At 09:00 on Monday-Friday'), or NULL when it is invalid.",
+    "example": "select cron_describe('0 9 * * 1-5') -- At 09:00 on Monday-Friday"
+  },
+  "cron_matches": {
+    "desc": "Returns 1 when the UTC minute of the timestamp matches the cron expression, else 0 (also 0 for an invalid expression).",
+    "example": "select cron_matches('*/15 * * * *', 1700000100) -- 1"
+  },
+  "cron_matches_day": {
+    "desc": "Returns 1 when the UTC date matches the expression's month and day fields, ignoring time of day; else 0.",
+    "example": "select cron_matches_day('0 0 1 1 *', 1704067200) -- 1"
+  },
+  "cron_next": {
+    "desc": "Returns the first matching minute strictly after the timestamp (minute-aligned), or NULL when none is found within eight years or the expression is invalid.",
+    "example": "select datetime(cron_next('0 0 * * *', 1700000000), 'unixepoch') -- 2023-11-15 00:00:00"
+  },
+  "cron_prev": {
+    "desc": "Returns the last matching minute strictly before the timestamp (minute-aligned), or NULL when none is found within eight years or the expression is invalid.",
+    "example": "select datetime(cron_prev('0 0 * * *', 1700000000), 'unixepoch') -- 2023-11-14 00:00:00"
+  },
+  "cron_next_n": {
+    "desc": "Returns up to n next matching minute timestamps joined by '|' (n capped at 1000); '' for n <= 0 and NULL when no match exists or the expression is invalid.",
+    "example": "select cron_next_n('0 0 * * *', 1700000000, 2) -- 1700006400|1700092800"
+  },
+  "cron_prev_n": {
+    "desc": "Returns up to n previous matching minute timestamps joined by '|' (n capped at 1000); '' for n <= 0 and NULL when no match exists or the expression is invalid.",
+    "example": "select cron_prev_n('0 0 * * *', 1700000000, 2) -- 1699920000|1699833600"
+  },
+  "cron_next_day": {
+    "desc": "Returns midnight of the first date strictly after the timestamp's date whose month/day is selected; time-of-day fields are ignored. NULL when none is found within eight years.",
+    "example": "select datetime(cron_next_day('0 0 1 * *', 1700000000), 'unixepoch') -- 2023-12-01 00:00:00"
+  },
+  "median": {
+    "desc": "Aggregate (also usable as a window function) returning the median; for an even count the two middle values are averaged as a/2 + b/2. Ignores NULL/NaN and returns NULL for an empty group.",
+    "example": "select median(x) from (select 1 x union all select 3 union all select 2) -- 2.0"
+  },
+  "median_abs_dev": {
+    "desc": "Aggregate returning the median absolute deviation, median(|x - median(x)|); ignores NULL/NaN and returns NULL for an empty group.",
+    "example": "select median_abs_dev(x) from (select 1 x union all select 2 union all select 3 union all select 4) -- 1.0"
+  },
+  "percentile": {
+    "desc": "Window-capable aggregate returning the linearly interpolated (type 7) percentile of x at p (0-100, clamped; NaN -> 50); the first non-NULL p wins and NULL is returned for an empty group.",
+    "example": "select percentile(x, 50) from (select 1 x union all select 3 union all select 2) -- 2.0"
+  },
+  "stddev": {
+    "desc": "Window-capable aggregate returning the sample standard deviation (n-1 denominator) from a lane-parallel Welford algorithm; NULL for fewer than two values.",
+    "example": "select round(stddev(x), 6) from (select 1 x union all select 2 union all select 3 union all select 4) -- 1.290994"
+  },
+  "variance": {
+    "desc": "Window-capable aggregate returning the sample variance (n-1 denominator); NULL for fewer than two values.",
+    "example": "select round(variance(x), 6) from (select 1 x union all select 2 union all select 3 union all select 4) -- 1.666667"
+  },
+  "mode": {
+    "desc": "Window-capable aggregate returning the most frequent value, compared by type first (INTEGER < REAL < TEXT < BLOB); ties go to the smallest key and NULL is ignored.",
+    "example": "select mode(x) from (select 1 x union all select 2 union all select 2 union all select 3) -- 2"
+  },
+  "product": {
+    "desc": "Window-capable aggregate returning the product of non-NULL values; NULL for an empty group and 0 once a zero is seen.",
+    "example": "select product(x) from (select 2 x union all select 3 union all select 4) -- 24.0"
+  },
+  "covar": {
+    "desc": "Aggregate returning the sample covariance (n-1) of the pairs (x, y); rows where either value is NULL/NaN are skipped.",
+    "example": "select round(covar(x, y), 6) from (select 1 x, 2 y union all select 2, 4 union all select 3, 5) -- 1.5"
+  },
+  "corr": {
+    "desc": "Aggregate returning Pearson's correlation coefficient of the pairs (x, y), clamped to -1..1; non-finite results become NULL.",
+    "example": "select round(corr(x, y), 6) from (select 1 x, 2 y union all select 2, 4 union all select 3, 5) -- 0.981981"
+  },
+  "skewness": {
+    "desc": "Aggregate returning the adjusted Fisher-Pearson skewness (like Excel SKEW); non-finite results become NULL.",
+    "example": "select round(skewness(x), 6) from (select 1 x union all select 2 union all select 3 union all select 4 union all select 10) -- 1.697056"
+  },
+  "kurtosis": {
+    "desc": "Aggregate returning the adjusted excess kurtosis (like Excel KURT); non-finite results become NULL.",
+    "example": "select round(kurtosis(x), 6) from (select 1 x union all select 2 union all select 3 union all select 4 union all select 10) -- 3.152"
+  },
+  "entropy_agg": {
+    "desc": "Aggregate returning the Shannon entropy in bits over the distinct non-NULL values.",
+    "example": "select entropy_agg(x) from (select 'a' x union all select 'a' union all select 'b' union all select 'c') -- 1.5"
+  },
+  "list_mean": {
+    "desc": "Mean of a comma-separated numeric list; empty, invalid and non-finite entries are skipped and NULL is returned for a NULL argument or an empty usable list.",
+    "example": "select list_mean('1,2,3,4') -- 2.5"
+  },
+  "list_geomean": {
+    "desc": "Geometric mean of the strictly positive entries of a comma-separated list; NULL when no positive entry exists.",
+    "example": "select list_geomean('4,9') -- 6.0"
+  },
+  "list_harmonic": {
+    "desc": "Harmonic mean of the strictly positive entries; NULL when no positive entry exists.",
+    "example": "select list_harmonic('2,4') -- 2.66666666666667"
+  },
+  "list_rms": {
+    "desc": "Root mean square of a comma-separated list (scaled to avoid overflow); NULL for an empty usable list.",
+    "example": "select list_rms('3,4') -- 3.53553390593274"
+  },
+  "list_sum_squares": {
+    "desc": "Sum of squares of a comma-separated list; NULL for an empty usable list.",
+    "example": "select list_sum_squares('1,2,3') -- 14.0"
+  },
+  "list_quantile": {
+    "desc": "Linearly interpolated (type 7) quantile of a comma-separated list at p (0-100, clamped); NULL when the list or p is NULL or the list has no usable value.",
+    "example": "select list_quantile('0,10,20,30', 50) -- 15.0"
+  },
+  "zscore": {
+    "desc": "Returns (x - mean) / sd, or 0 when sd is 0; NULL when any argument is NULL or non-finite.",
+    "example": "select zscore(85, 70, 15) -- 1.0"
+  },
+  "normalize_minmax": {
+    "desc": "Returns (x - min) / (max - min), or 0 when max = min; NULL when any argument is NULL or non-finite.",
+    "example": "select normalize_minmax(5, 0, 10) -- 0.5"
+  },
+  "list_median": {
+    "desc": "Median of a comma-separated list (even counts average the middle two); NULL for an empty usable list.",
+    "example": "select list_median('1,2,3,4') -- 2.5"
+  },
+  "list_mad": {
+    "desc": "Median absolute deviation of a comma-separated list; NULL for an empty usable list.",
+    "example": "select list_mad('1,2,3,4') -- 1.0"
+  },
+  "list_mode": {
+    "desc": "Most frequent value of a comma-separated list, ties to the smallest; NULL for an empty usable list.",
+    "example": "select list_mode('1,2,2,3') -- 2.0"
+  },
+  "list_variance": {
+    "desc": "Sample variance (n-1) of a comma-separated list; NULL with fewer than two usable values.",
+    "example": "select round(list_variance('1,2,3,4'), 6) -- 1.666667"
+  },
+  "list_stddev": {
+    "desc": "Sample standard deviation (n-1) of a comma-separated list; NULL with fewer than two usable values.",
+    "example": "select round(list_stddev('1,2,3,4'), 6) -- 1.290994"
+  },
+  "list_outliers": {
+    "desc": "Tukey outliers (outside Q1-1.5*IQR .. Q3+1.5*IQR) of a comma-separated list joined by '|' in original order; NULL with fewer than four values and '' when there are none.",
+    "example": "select list_outliers('1,2,3,4,100') -- 100"
+  },
+  "histogram": {
+    "desc": "Aggregate returning the non-empty buckets anchored at the minimum as 'lo-hi:count|...' with half-open [lo, hi) intervals of the given positive width; a missing or invalid width yields NULL.",
+    "example": "select histogram(x, 10) from (select 1 x union all select 5 union all select 12) -- unverified: stats_hist is not registered in the test build"
+  },
+  "ecdf": {
+    "desc": "Aggregate returning 'value:cumulative_proportion' for each distinct value ascending, joined by '|' (the final proportion is 1); NULL and non-finite values are ignored.",
+    "example": "select ecdf(x) from (select 1 x union all select 2 union all select 2) -- unverified: stats_hist is not registered in the test build"
+  },
+  "gini": {
+    "desc": "Aggregate returning the Gini coefficient clamped to 0..1 for non-negative data; NULL when the mean is not positive.",
+    "example": "select round(gini(x), 6) from (select 1 x union all select 2 union all select 3) -- unverified: stats_hist is not registered in the test build"
+  },
+  "trimmed_mean": {
+    "desc": "Aggregate dropping floor(n*pct/100) values from each end before averaging; pct is clamped to 0..50 and NULL is returned for a missing pct or when nothing remains.",
+    "example": "select trimmed_mean(x, 25) from (select 1 x union all select 2 union all select 3 union all select 100) -- unverified: stats_hist is not registered in the test build"
+  },
+  "winsorized_mean": {
+    "desc": "Aggregate replacing the extremes with their nearest remaining neighbour (same pct rule as trimmed_mean) before averaging; NULL for a missing pct.",
+    "example": "select winsorized_mean(x, 25) from (select 1 x union all select 2 union all select 3 union all select 100) -- unverified: stats_hist is not registered in the test build"
+  },
+  "iqr": {
+    "desc": "Aggregate returning Q3 - Q1 using type-7 quantiles; NULL for an empty group.",
+    "example": "select iqr(x) from (select 1 x union all select 2 union all select 3 union all select 4 union all select 5) -- unverified: stats_hist is not registered in the test build"
+  },
+  "mad": {
+    "desc": "Aggregate returning the unscaled median absolute deviation around the median (no 1.4826 factor); NULL for an empty group.",
+    "example": "select mad(x) from (select 1 x union all select 2 union all select 3 union all select 4) -- unverified: stats_hist is not registered in the test build"
+  },
+  "skew_kurt": {
+    "desc": "Aggregate returning 'skew:kurt' (adjusted Fisher-Pearson skewness and excess kurtosis) from at least four values; NULL when either statistic is undefined.",
+    "example": "select skew_kurt(x) from (select 1 x union all select 2 union all select 3 union all select 4 union all select 10) -- unverified: stats_hist is not registered in the test build"
+  },
+  "rank_x": {
+    "desc": "Window aggregate returning the rank of the current row's value within the current frame, leaving gaps after ties (1,1,3); NULL/NaN values rank 1.",
+    "example": "select group_concat(v, ',') from (select rank_x(x) over (order by x) v from (select 1 x union all select 1 union all select 2)) -- 1,1,3"
+  },
+  "dense_rank_x": {
+    "desc": "Window aggregate returning the dense rank within the current frame, without gaps after ties (1,1,2); NULL/NaN values rank 1.",
+    "example": "select group_concat(v, ',') from (select dense_rank_x(x) over (order by x) v from (select 1 x union all select 1 union all select 2)) -- 1,1,2"
+  },
+  "percent_rank_x": {
+    "desc": "Window aggregate returning (rank - 1) / (n - 1) within the current frame, or 0 when n <= 1.",
+    "example": "select group_concat(v, ',') from (select percent_rank_x(x) over (order by x) v from (select 1 x union all select 2 union all select 3)) -- 0.0,1.0,1.0"
+  },
+  "cume_dist_x": {
+    "desc": "Window aggregate returning the fraction of frame values less than or equal to the current value.",
+    "example": "select group_concat(v, ',') from (select cume_dist_x(x) over (order by x) v from (select 1 x union all select 2 union all select 2)) -- 1.0,1.0,1.0"
+  },
+  "ntile_x": {
+    "desc": "Window aggregate assigning the row round-robin to `buckets` buckets (clamped to 1..=1000) by its 1-based position among non-NULL values; buckets are interleaved because a streaming aggregate cannot know the final partition size.",
+    "example": "select group_concat(v, ',') from (select ntile_x(x, 2) over (order by x) v from (select 1 x union all select 2 union all select 3 union all select 4)) -- 1,2,1,2"
+  },
+  "running_count": {
+    "desc": "Window aggregate counting the non-NULL values in the current frame.",
+    "example": "select group_concat(v, ',') from (select running_count(x) over (order by x) v from (select 1 x union all select NULL union all select 3)) -- 0,1,2"
+  },
+  "running_range": {
+    "desc": "Window aggregate returning max - min of the values in the current frame (NULL for an empty frame).",
+    "example": "select group_concat(v, ',') from (select running_range(x) over (order by x) v from (select 3 x union all select 1 union all select 5)) -- 0.0,2.0,4.0"
+  },
+  "running_median": {
+    "desc": "Window aggregate returning the median of the values in the current frame.",
+    "example": "select group_concat(v, ',') from (select running_median(x) over (order by x) v from (select 1 x union all select 3 union all select 2)) -- 1.0,1.5,2.0"
+  },
+  "running_percentile": {
+    "desc": "Window aggregate returning the type-7 percentile of the frame at p (0-100 clamped, NaN -> 50); the first non-NULL p is latched for the rest of the partition.",
+    "example": "select group_concat(v, ',') from (select running_percentile(x, 50) over (order by x) v from (select 1 x union all select 3 union all select 2)) -- 1.0,1.5,2.0"
+  },
+  "running_iqr": {
+    "desc": "Window aggregate returning Q3 - Q1 (type 7) of the values in the current frame.",
+    "example": "select group_concat(v, ',') from (select running_iqr(x) over (order by x) v from (select 1 x union all select 2 x union all select 3 x union all select 100 x)) -- 0.0,0.5,1.0,25.5"
+  },
+  "qsketch_new": {
+    "desc": "Returns an empty Greenwald-Khanna quantile-sketch BLOB with relative error eps (0.001..0.5).",
+    "example": "select qsketch_error(qsketch_new(0.01)) -- 0.01"
+  },
+  "qsketch_add": {
+    "desc": "Returns the sketch BLOB with value x inserted (NULL/NaN x is ignored); the first argument must be a valid sketch.",
+    "example": "select qsketch_count(qsketch_add(qsketch_new(0.01), 5)) -- 1"
+  },
+  "qsketch_merge": {
+    "desc": "Returns the merged sketch of two sketches; the merged error is the count-weighted average of the inputs' errors.",
+    "example": "select qsketch_count(qsketch_merge(qsketch_add(qsketch_new(0.01), 1), qsketch_add(qsketch_new(0.01), 2))) -- 2"
+  },
+  "qsketch_query": {
+    "desc": "Returns the estimated p-th percentile (p clamped to 0-100) from a sketch, or NULL when it is empty; the result is an actual input value, never interpolated.",
+    "example": "select qsketch_query(qsketch(x), 50) from (select 1 x union all select 2 union all select 3) -- 1.0"
+  },
+  "qsketch_rank": {
+    "desc": "Returns the estimated number of ingested values <= x as a REAL in 0..=n (NaN for a NaN probe); exact below the minimum and at or above the maximum.",
+    "example": "select qsketch_rank(qsketch(x), 2) from (select 1 x union all select 2 union all select 3) -- 2.5"
+  },
+  "qsketch_count": {
+    "desc": "Returns the number of values ingested into the sketch.",
+    "example": "select qsketch_count(qsketch(x)) from (select 1 x union all select 2 union all select 3) -- 3"
+  },
+  "qsketch_error": {
+    "desc": "Returns the sketch's relative rank error eps.",
+    "example": "select qsketch_error(qsketch(x)) from (select 1 x union all select 2) -- 0.01"
+  },
+  "qsketch": {
+    "desc": "Aggregate building a GK sketch (default eps 0.01) of every non-NULL x in the group; the optional second argument p is latched for qsketch_exact.",
+    "example": "select qsketch_count(qsketch(x)) from (select 1 x union all select 2 union all select 3) -- 3"
+  },
+  "qsketch_exact": {
+    "desc": "Returns the exact type-7 quantile of the comma-separated values at the percentile latched in the sketch (50 when none), for validating the estimate.",
+    "example": "select qsketch_exact(qsketch(x, 50), '1,2,3,4') from (select 1 x) -- 2.5"
+  },
+  "hash_rand": {
+    "desc": "Deterministic non-negative 63-bit integer hash of the seed text (BLAKE3-based).",
+    "example": "select hash_rand('abc') -- 801400849743324471"
+  },
+  "rand_int": {
+    "desc": "Deterministic integer in [lo, hi] inclusive from the seed (bounds are swapped when reversed).",
+    "example": "select rand_int('abc', 1, 100) -- 43"
+  },
+  "rand_float": {
+    "desc": "Deterministic float in [0, 1) from the seed.",
+    "example": "select rand_float('abc') -- 0.0868880542323441"
+  },
+  "rand_choice": {
+    "desc": "Picks one item deterministically from a comma-separated list ('' for an empty list).",
+    "example": "select rand_choice('abc', 'a,b,c') -- a"
+  },
+  "rand_shuffle": {
+    "desc": "Deterministically shuffles a comma-separated list (Fisher-Yates) and returns it comma-joined.",
+    "example": "select rand_shuffle('abc', 'a,b,c') -- b,c,a"
+  },
+  "weighted_choice": {
+    "desc": "Picks a 'name:weight' entry proportionally to its weight (malformed entries and weights <= 0 are ignored); '' when no valid weight remains.",
+    "example": "select weighted_choice('abc', 'a:1,b:3') -- b"
+  },
+  "dice": {
+    "desc": "Deterministic die roll in 1..=sides from the seed; non-positive sides act as 1.",
+    "example": "select dice('abc', 6) -- 1"
+  },
+  "coin": {
+    "desc": "Deterministic coin flip returning 'heads' or 'tails'.",
+    "example": "select coin('abc') -- heads"
+  },
+  "rand_bool": {
+    "desc": "Returns 1 with probability p (clamped to [0,1], NaN acts as 0), else 0.",
+    "example": "select rand_bool('abc', 0.5) -- 1"
+  },
+  "rand_normal": {
+    "desc": "Deterministic normal deviate (Box-Muller) with the given mean and standard-deviation magnitude; a non-finite or zero sd collapses the result to the mean.",
+    "example": "select rand_normal('abc', 0, 1) -- 0.40457381082781"
+  },
+  "sample": {
+    "desc": "Picks k distinct items from a comma-separated list (k clamped to the list size) and returns them comma-joined.",
+    "example": "select sample('abc', 'a,b,c,d,e', 3) -- c,d,a"
+  },
+  "rand_hex": {
+    "desc": "Returns n random bytes as lowercase hex (2 characters per byte, n clamped to 0..4096).",
+    "example": "select rand_hex('abc', 4) -- 6e4a4b57"
+  },
+  "rand_password": {
+    "desc": "Returns a password-like string of len printable ASCII characters (len clamped to 0..4096).",
+    "example": "select rand_password('abc', 8) -- sa}/pn)^"
+  },
+  "uuid4": {
+    "desc": "Returns a fresh UUIDv4 string in canonical 8-4-4-4-12 form; entropy is non-OS (BLAKE3 mix), so each call differs.",
+    "example": "select length(uuid4()) -- 36"
+  },
+  "uuid7": {
+    "desc": "Returns a time-ordered, monotonic UUIDv7 string; within one millisecond the 12-bit sequence increments.",
+    "example": "select uuid_version(uuid7()) -- 7"
+  },
+  "ulid": {
+    "desc": "Returns a monotonic 26-character Crockford-base32 ULID embedding the current millisecond.",
+    "example": "select length(ulid()) -- 26"
+  },
+  "nanoid": {
+    "desc": "Returns a URL-safe NanoID of n characters (n clamped to 1..128) using the module's non-OS entropy.",
+    "example": "select length(nanoid(10)) -- 10"
+  },
+  "uuid_version": {
+    "desc": "Returns the version nibble of a UUID text (4 or 7), or raises an SQL error when it is not a valid UUID.",
+    "example": "select uuid_version('01890000-0000-7000-8000-000000000000') -- 7"
+  },
+  "uuid7_timestamp": {
+    "desc": "Returns the 48-bit Unix-millisecond timestamp embedded in a UUIDv7, or raises an SQL error for a non-v7 UUID.",
+    "example": "select uuid7_timestamp('01890000-0000-7000-8000-000000000000') -- 1687922147328"
+  },
+  "ulid_timestamp": {
+    "desc": "Returns the 48-bit Unix-millisecond timestamp embedded in a ULID, or raises an SQL error for an invalid ULID.",
+    "example": "select typeof(ulid_timestamp(ulid())) -- integer"
+  },
+  "uuid_to_bytes": {
+    "desc": "Returns the 16 raw bytes of a UUID as a BLOB, or raises an SQL error when the text is not a UUID.",
+    "example": "select hex(uuid_to_bytes('01890000-0000-7000-8000-000000000000')) -- 01890000000070008000000000000000"
+  },
+  "bytes_to_uuid": {
+    "desc": "Returns the canonical UUID text for exactly 16 bytes, or raises an SQL error for a different length.",
+    "example": "select bytes_to_uuid(x'01890000000070008000000000000000') -- 01890000-0000-7000-8000-000000000000"
+  },
+  "ksuid": {
+    "desc": "Returns a 27-character Base62 KSUID (4-byte epoch seconds since 2014-05-13 plus 16 random bytes).",
+    "example": "select length(ksuid()) -- 27"
+  },
+  "objectid": {
+    "desc": "Returns a 24-character lowercase-hex ObjectId with the given Unix seconds (clamped to 0..u32::MAX), 5 random bytes and a per-process counter.",
+    "example": "select length(objectid(1700000000)) -- 24"
+  },
+  "objectid_timestamp": {
+    "desc": "Returns the Unix seconds stored in the first 8 hex digits of an ObjectId, or 0 when they are missing or invalid.",
+    "example": "select objectid_timestamp(objectid(1700000000)) -- 1700000000"
+  },
+  "snowflake": {
+    "desc": "Returns a 63-bit Snowflake id from the current millisecond plus worker (clamped 0..1023) and sequence (clamped 0..4095); the millisecond field wraps in 2039.",
+    "example": "select snowflake_worker(snowflake(5, 7)) -- 5"
+  },
+  "snowflake_timestamp": {
+    "desc": "Returns the 41-bit Unix-millisecond timestamp embedded in a Snowflake id.",
+    "example": "select snowflake_timestamp((1700000000000 << 22) | (5 << 12) | 7) -- 1700000000000"
+  },
+  "snowflake_worker": {
+    "desc": "Returns the 10-bit worker id (0..1023) embedded in a Snowflake id.",
+    "example": "select snowflake_worker((1700000000000 << 22) | (5 << 12) | 7) -- 5"
+  },
+  "snowflake_seq": {
+    "desc": "Returns the 12-bit sequence number (0..4095) embedded in a Snowflake id.",
+    "example": "select snowflake_seq((1700000000000 << 22) | (5 << 12) | 7) -- 7"
+  },
+  "cuid2": {
+    "desc": "Returns a deterministic 24-character CUID2-style id derived from the seed (a lowercase letter followed by 23 base36 characters).",
+    "example": "select cuid2('seed') -- mnx14nbu4xu3wpxjffyszm93"
+  },
+  "tsid": {
+    "desc": "Returns a 13-character uppercase Crockford-base32 TSID: 42-bit milliseconds plus a monotonic 22-bit random component.",
+    "example": "select length(tsid()) -- 13"
+  }
+}

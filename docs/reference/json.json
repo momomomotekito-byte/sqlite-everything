@@ -1,0 +1,430 @@
+{
+  "json_get": {
+    "desc": "Returns the value at a JSON Pointer or dot path in a JSON document as text: strings are returned raw and every other value in compact JSON form. Missing paths, malformed JSON and NULL arguments yield NULL.",
+    "example": "select json_get('{\"a\":{\"b\":[1,2]}}','/a/b/1') -- 2"
+  },
+  "json_has": {
+    "desc": "Returns 1 when the JSON Pointer or dot path exists in the document, 0 when the document is valid but the path is missing, and NULL for malformed JSON or NULL arguments.",
+    "example": "select json_has('{\"a\":1}','a') -- 1"
+  },
+  "json_type_of": {
+    "desc": "Returns the JSON type name at a path ('object', 'array', 'string', 'number', 'boolean' or 'null'). A missing path, malformed JSON or NULL argument yields NULL.",
+    "example": "select json_type_of('{\"a\":[1]}','a') -- array"
+  },
+  "json_format": {
+    "desc": "Pretty-prints a JSON document with two-space indentation. Malformed JSON or NULL yields NULL.",
+    "example": "select json_format('{\"a\":1}') -- {\\n  \"a\": 1\\n}"
+  },
+  "json_pointer_escape": {
+    "desc": "Escapes one key for embedding in a JSON Pointer: '~' becomes '~0' and '/' becomes '~1'. NULL for a NULL argument.",
+    "example": "select json_pointer_escape('a/b~c') -- a~1b~0c"
+  },
+  "json_pointer_unescape": {
+    "desc": "Decodes a JSON Pointer token ('~0' to '~', '~1' to '/'). Any other '~' sequence or a trailing '~' yields NULL.",
+    "example": "select json_pointer_unescape('a~1b~0c') -- a/b~c"
+  },
+  "json_paths": {
+    "desc": "Lists every node path in the document in pre-order as JSON Pointers joined with '|', containers included and the root excluded. Malformed JSON or NULL yields NULL.",
+    "example": "select json_paths('{\"a\":[1],\"b\":2}') -- /a|/a/0|/b"
+  },
+  "json_sum": {
+    "desc": "Sums the numeric array at a path and returns an INTEGER or REAL. NULL when the path is missing, is not an array, or the array contains a non-number; an empty array sums to 0.",
+    "example": "select json_sum('{\"a\":[1,2,3]}','a') -- 6"
+  },
+  "json_merge_patch": {
+    "desc": "Applies an RFC 7396 merge patch to a JSON document and returns the compact result (null members in the patch remove keys). Malformed JSON or NULL arguments yield NULL.",
+    "example": "select json_merge_patch('{\"a\":1,\"b\":2}','{\"b\":null,\"c\":3}') -- {\"a\":1,\"c\":3}"
+  },
+  "json_valid_or_null": {
+    "desc": "Returns the input document unchanged when it is valid JSON, otherwise NULL.",
+    "example": "select json_valid_or_null('{\"a\":1}') -- {\"a\":1}"
+  },
+  "json_keys": {
+    "desc": "Returns the top-level object keys (or array indices) joined with '|'. NULL for malformed JSON, scalars or NULL input.",
+    "example": "select json_keys('{\"b\":2,\"a\":1}') -- a|b"
+  },
+  "json_values": {
+    "desc": "Returns the top-level values stringified and joined with '|'. NULL for malformed JSON or NULL input.",
+    "example": "select json_values('{\"b\":2,\"a\":1}') -- 1|2"
+  },
+  "json_array_len": {
+    "desc": "Returns the element count of a top-level array, or NULL for any other JSON type, malformed JSON or NULL input.",
+    "example": "select json_array_len('[1,2,3]') -- 3"
+  },
+  "json_array_at": {
+    "desc": "Returns the element at a zero-based index of a top-level array; negative indices count from the end. NULL for non-arrays, out-of-range indices or malformed JSON.",
+    "example": "select json_array_at('[10,20,30]',-1) -- 30"
+  },
+  "json_set_path": {
+    "desc": "Sets the value at a path and returns the compact document; the value argument is parsed as JSON and falls back to a plain string. NULL on malformed JSON or NULL arguments.",
+    "example": "select json_set_path('{\"a\":1}','b','2') -- {\"a\":1,\"b\":2}"
+  },
+  "json_remove_path": {
+    "desc": "Removes the value at a path and returns the compact document; a missing path leaves the document unchanged. NULL on malformed JSON or NULL arguments.",
+    "example": "select json_remove_path('{\"a\":1,\"b\":2}','a') -- {\"b\":2}"
+  },
+  "json_merge": {
+    "desc": "Shallow-merges two JSON objects, with members of the second document winning on conflicts. NULL on malformed JSON or NULL arguments.",
+    "example": "select json_merge('{\"a\":1}','{\"b\":2}') -- {\"a\":1,\"b\":2}"
+  },
+  "json_flatten": {
+    "desc": "Flattens nested objects and arrays into 'path=value' entries joined with '|'. NULL on malformed JSON or NULL input.",
+    "example": "select json_flatten('{\"a\":{\"b\":1},\"c\":2}') -- a.b=1|c=2"
+  },
+  "json_deep_merge": {
+    "desc": "Recursively merges two JSON documents: objects merge member by member and every other value is taken from the second document. NULL on malformed JSON or NULL arguments.",
+    "example": "select json_deep_merge('{\"a\":{\"x\":1}}','{\"a\":{\"y\":2}}') -- {\"a\":{\"x\":1,\"y\":2}}"
+  },
+  "json_sort_keys": {
+    "desc": "Re-serializes the document with every object's keys in lexical order. NULL on malformed JSON or NULL input.",
+    "example": "select json_sort_keys('{\"b\":1,\"a\":2}') -- {\"a\":2,\"b\":1}"
+  },
+  "json_sum_values": {
+    "desc": "Sums every number nested anywhere in the document, returning INTEGER for a whole total and REAL otherwise. NULL for invalid JSON or NULL input.",
+    "example": "select json_sum_values('{\"a\":1,\"b\":2.5}') -- 3.5"
+  },
+  "json_walk_paths": {
+    "desc": "Lists the path of every leaf joined with '|', using dotted keys and '[n]' for array elements; a scalar root is reported as '$'. NULL on malformed JSON or NULL input.",
+    "example": "select json_walk_paths('{\"a\":{\"b\":1},\"c\":[2]}') -- a.b|c[0]"
+  },
+  "json_patch_apply": {
+    "desc": "Applies an RFC 6902-style patch array (add, remove, replace, test, move, copy) and returns the result. The whole patch yields NULL as soon as one operation is invalid.",
+    "example": "select json_patch_apply('{\"a\":1}','[{\"op\":\"add\",\"path\":\"/b\",\"value\":2}]') -- {\"a\":1,\"b\":2}"
+  },
+  "json5_parse": {
+    "desc": "Parses JSON5 text (comments, trailing commas, unquoted keys, single quotes, hex numbers, Infinity/NaN) and returns compact JSON with object keys sorted. Malformed input or NULL yields NULL.",
+    "example": "select json5_parse('{a: 1, b: [1,2,],}') -- {\"a\":1,\"b\":[1,2]}"
+  },
+  "json5_strip_comments": {
+    "desc": "Removes // line comments and /* */ block comments from JSON5 text and returns the remaining text as written. NULL only for a NULL argument.",
+    "example": "select json5_strip_comments('{a:1 /* x */}') -- {a:1  }"
+  },
+  "json5_has_trailing_comma": {
+    "desc": "Returns 1 when the JSON5 document has a trailing comma before a closing bracket or brace, 0 otherwise; NULL for malformed input or NULL.",
+    "example": "select json5_has_trailing_comma('[1,2,]') -- 1"
+  },
+  "json5_get": {
+    "desc": "Returns the value at an RFC 6901 JSON Pointer in a JSON5 document: strings raw, every other value as compact JSON. A missing path, malformed document or NULL yields NULL.",
+    "example": "select json5_get('{a:{b:2}}','/a/b') -- 2"
+  },
+  "json5_keys": {
+    "desc": "Returns the top-level keys of a JSON5 object (or array indices) joined with '|' in document order. NULL for scalars or malformed input.",
+    "example": "select json5_keys('{b:1,a:2}') -- b|a"
+  },
+  "json5_array_len": {
+    "desc": "Returns the element count of a top-level JSON5 array, or NULL for other types or malformed input.",
+    "example": "select json5_array_len('[1,2,3]') -- 3"
+  },
+  "json5_pretty": {
+    "desc": "Normalizes JSON5 into two-space indented JSON. NULL for malformed input or NULL.",
+    "example": "select json5_pretty('{a:1}') -- {\\n  \"a\": 1\\n}"
+  },
+  "yaml_to_json": {
+    "desc": "Converts a YAML document from the supported subset into compact JSON. NULL for unsupported or malformed YAML and for NULL input.",
+    "example": "select yaml_to_json('a: 1') -- {\"a\":1}"
+  },
+  "json_to_yaml": {
+    "desc": "Renders a JSON document as YAML with two-space indentation, quoting strings that would be ambiguous in plain YAML. NULL for invalid JSON or NULL.",
+    "example": "select json_to_yaml('{\"a\":1,\"b\":[1,2]}') -- a: 1\\nb:\\n  - 1\\n  - 2"
+  },
+  "yaml_get": {
+    "desc": "Returns the value at a dot path or JSON Pointer in a YAML document: strings unquoted, other values as compact JSON. NULL when the path is missing or the document is invalid.",
+    "example": "select yaml_get('a: {b: 2}','a.b') -- 2"
+  },
+  "yaml_keys": {
+    "desc": "Returns the top-level keys (or array indices) of a YAML document joined with '|'. NULL for scalar documents or invalid YAML.",
+    "example": "select yaml_keys('{a: 1, b: 2}') -- a|b"
+  },
+  "yaml_array_len": {
+    "desc": "Returns the number of elements in the array at a path (dot path or JSON Pointer) in a YAML document. NULL when the path is missing or not an array.",
+    "example": "select yaml_array_len('a: [1,2,3]','a') -- 3"
+  },
+  "yaml_scalar_type": {
+    "desc": "Classifies a YAML scalar as 'string', 'number', 'boolean', 'null', 'mapping' or 'sequence'. NULL for a NULL argument.",
+    "example": "select yaml_scalar_type('123') -- number"
+  },
+  "ini_parse": {
+    "desc": "Parses an INI document into a JSON object of sections with string values; entries before any header go to the 'default' section. NULL for NULL input.",
+    "example": "select ini_parse('[a]'||char(10)||'x=1') -- {\"a\":{\"x\":\"1\"}}"
+  },
+  "ini_to_json": {
+    "desc": "Like ini_parse but types values with the YAML core-schema rules (booleans, numbers, null). NULL for NULL input.",
+    "example": "select ini_to_json('[a]'||char(10)||'x=1') -- {\"a\":{\"x\":1}}"
+  },
+  "ini_get": {
+    "desc": "Returns the raw string value of a key in an INI section, or NULL when the section or key is missing.",
+    "example": "select ini_get('[a]'||char(10)||'x=1','a','x') -- 1"
+  },
+  "ini_keys": {
+    "desc": "Lists all INI entries as 'section.key' joined with '|'. NULL for NULL input.",
+    "example": "select ini_keys('[a]'||char(10)||'x=1') -- a.x"
+  },
+  "json_to_ini": {
+    "desc": "Renders a JSON object as INI: object members become sections and other members go into the headerless default section. NULL for invalid JSON, non-objects or unrepresentable keys.",
+    "example": "select json_to_ini('{\"a\":{\"x\":1}}') -- [a]\\nx=1"
+  },
+  "toml_to_json": {
+    "desc": "Converts a TOML document from the supported subset into compact JSON. NULL for invalid or unsupported TOML.",
+    "example": "select toml_to_json('[server]'||char(10)||'port = 8080') -- {\"server\":{\"port\":8080}}"
+  },
+  "toml_get": {
+    "desc": "Returns the value at a dot path (numeric tokens index arrays) in a TOML document as text. NULL when the path is missing or the document is invalid.",
+    "example": "select toml_get('[server]'||char(10)||'port = 8080','server.port') -- 8080"
+  },
+  "toml_keys": {
+    "desc": "Lists every leaf key of a TOML document in dot notation joined with '|'. NULL for invalid TOML.",
+    "example": "select toml_keys('[db]'||char(10)||'user = \"u\"') -- db.user"
+  },
+  "toml_sections": {
+    "desc": "Lists the table headers of a TOML document as '[a]|[a.b]'. NULL for invalid TOML.",
+    "example": "select toml_sections('[a]'||char(10)||'x = 1') -- [a]"
+  },
+  "toml_array_len": {
+    "desc": "Returns the number of elements in the array at a dot path, or NULL when it is missing or not an array.",
+    "example": "select toml_array_len('tags = [1,2,3]','tags') -- 3"
+  },
+  "json_to_cbor": {
+    "desc": "Encodes JSON text as CBOR (RFC 8949) and returns the BLOB. NULL for invalid JSON, NULL or input nested deeper than 128 levels.",
+    "example": "select hex(json_to_cbor('{\"a\":1}')) -- A1616101"
+  },
+  "cbor_to_json": {
+    "desc": "Decodes CBOR into JSON text; byte strings become base64 text, tags are skipped and map keys become text. NULL for malformed input or trailing bytes.",
+    "example": "select cbor_to_json(json_to_cbor('{\"a\":[1,true,null]}')) -- {\"a\":[1,true,null]}"
+  },
+  "json_to_msgpack": {
+    "desc": "Encodes JSON text as MessagePack and returns the BLOB. NULL for invalid JSON, NULL or input nested deeper than 128 levels.",
+    "example": "select hex(json_to_msgpack('{\"a\":1}')) -- 81A16101"
+  },
+  "msgpack_to_json": {
+    "desc": "Decodes MessagePack into JSON text. NULL for malformed input, extension values or trailing bytes.",
+    "example": "select msgpack_to_json(json_to_msgpack('{\"a\":[1,true,null]}')) -- {\"a\":[1,true,null]}"
+  },
+  "csv_escape": {
+    "desc": "Quotes one CSV field only when it contains a comma, double quote or line break, doubling embedded quotes; otherwise returns it unchanged. NULL argument raises an error.",
+    "example": "select csv_escape('a,b\"c') -- \"a,b\"\"c\""
+  },
+  "csv_parse_line": {
+    "desc": "Parses one RFC 4180-style CSV line and returns a JSON array of string fields.",
+    "example": "select csv_parse_line('a,\"b,c\",d') -- [\"a\",\"b,c\",\"d\"]"
+  },
+  "csv_field": {
+    "desc": "Returns the zero-based n-th field of a CSV line, or NULL when the index is negative or out of range.",
+    "example": "select csv_field('a,\"b,c\",d',1) -- b,c"
+  },
+  "csv_to_json": {
+    "desc": "Pairs a header line with a data line into a JSON object; missing values become null, extra values are ignored and duplicate headers keep the last value.",
+    "example": "select csv_to_json('name,age','alice,30') -- {\"age\":\"30\",\"name\":\"alice\"}"
+  },
+  "csv_row_count": {
+    "desc": "Counts logical CSV rows, ignoring newlines inside quoted fields; empty text counts 0.",
+    "example": "select csv_row_count('a,b'||char(10)||'\"x'||char(10)||'y\",z') -- 2"
+  },
+  "csv_header_index": {
+    "desc": "Returns the zero-based index of a header name (trimmed) in a header line, or -1 when it is absent.",
+    "example": "select csv_header_index('a,b,c','b') -- 1"
+  },
+  "csv_to_json_array": {
+    "desc": "Parses a whole CSV document into a JSON array of arrays of strings; empty text yields [].",
+    "example": "select csv_to_json_array('a,b'||char(10)||'1,2') -- [[\"a\",\"b\"],[\"1\",\"2\"]]"
+  },
+  "csv_quote_all": {
+    "desc": "Quotes every field of one CSV record, doubling embedded quotes; an empty line becomes one empty quoted field.",
+    "example": "select csv_quote_all('a,\"b,c\"') -- \"a\",\"b,c\""
+  },
+  "csv_detect_delimiter": {
+    "desc": "Guesses the delimiter among ',', ';', tab and '|' by counting occurrences outside quoted sections; ties prefer the earlier candidate and no candidate defaults to ','.",
+    "example": "select csv_detect_delimiter('a;b;c') -- ;"
+  },
+  "csv_column": {
+    "desc": "Collects the n-th field of every CSV record joined with '|', skipping records without that field; a negative index yields an empty string.",
+    "example": "select csv_column('a,b'||char(10)||'1,2',0) -- a|1"
+  },
+  "csv_columns_count": {
+    "desc": "Returns the number of fields in every CSV record joined with '|'; quoted line breaks stay inside one record.",
+    "example": "select csv_columns_count('a,b,c') -- 3"
+  },
+  "tsv_escape": {
+    "desc": "Replaces tabs, line feeds and carriage returns with spaces so a value stays inside one TSV cell.",
+    "example": "select tsv_escape('a'||char(9)||'b') -- a b"
+  },
+  "csv_write_row": {
+    "desc": "Renders a JSON array of fields as one CSV line (no trailing newline): null becomes an empty field and non-strings use their JSON text. Raises an error on invalid JSON.",
+    "example": "select csv_write_row('[\"a\",\"b,c\",null]') -- a,\"b,c\","
+  },
+  "csv_write_rows": {
+    "desc": "Renders a JSON array of arrays as a multi-line CSV document joined with newlines (no trailing newline). Raises an error on invalid JSON.",
+    "example": "select csv_write_rows('[[\"a\",\"b\"],[\"c\",\"d\"]]') -- a,b\\nc,d"
+  },
+  "csv_write_table": {
+    "desc": "Renders a JSON array of objects as a CSV table with a header taken from the first object's key order. Raises an error on invalid JSON or non-object elements.",
+    "example": "select csv_write_table('[{\"a\":1,\"b\":2},{\"a\":3,\"b\":4}]') -- a,b\\n1,2\\n3,4"
+  },
+  "csv_append_row": {
+    "desc": "Appends a JSON array of fields as a new CSV row to an existing document, inserting a separator newline when needed. Raises an error on invalid JSON.",
+    "example": "select csv_append_row('a,b'||char(10)||'1,2','[\"3\",\"4\"]') -- a,b\\n1,2\\n3,4"
+  },
+  "csv_normalize": {
+    "desc": "Re-parses a CSV document and re-emits it with normalized quoting, padding or truncating rows to the header width. NULL argument raises an error.",
+    "example": "select csv_normalize('a,\"b\"'||char(10)||'1,2') -- a,b\\n1,2"
+  },
+  "csv_transpose": {
+    "desc": "Swaps rows and columns of a CSV document, padding ragged rows with empty fields. NULL argument raises an error.",
+    "example": "select csv_transpose('a,b'||char(10)||'1,2') -- a,1\\nb,2"
+  },
+  "csv_select_columns": {
+    "desc": "Keeps only the named columns (comma-separated header names, trimmed) in the requested order; unknown names are skipped and short rows become empty fields.",
+    "example": "select csv_select_columns('a,b,c'||char(10)||'1,2,3','a,c') -- a,c\\n1,3"
+  },
+  "sql_compact": {
+    "desc": "Collapses whitespace runs outside quoted SQL fragments into single spaces; comments are treated as ordinary text. NULL argument raises an error.",
+    "example": "select sql_compact('SELECT  a'||char(10)||'FROM t') -- SELECT a FROM t"
+  },
+  "sql_indent": {
+    "desc": "Formats SQL with one major clause per line, uppercasing known keywords and indenting SELECT-list continuations. NULL argument raises an error.",
+    "example": "select sql_indent('select a from t where x=1') -- SELECT a\\nFROM t\\nWHERE x = 1"
+  },
+  "sql_strip_comments": {
+    "desc": "Removes -- line comments and /* */ block comments while preserving quoted literals, inserting a space only when needed to avoid fusing tokens. NULL argument raises an error.",
+    "example": "select sql_strip_comments('a--x'||char(10)||'b') -- a b"
+  },
+  "sql_keyword_count": {
+    "desc": "Counts occurrences of the major SQL clause keywords (the ones sql_indent puts on their own line), ignoring quoted text and comments.",
+    "example": "select sql_keyword_count('select a from t where b=1') -- 3"
+  },
+  "sql_ident_quote": {
+    "desc": "Quotes a name as an SQLite identifier with double quotes, doubling embedded double quotes.",
+    "example": "select sql_ident_quote('a\"b') -- \"a\"\"b\""
+  },
+  "sql_table_names": {
+    "desc": "Extracts the tables following FROM, JOIN, UPDATE or INTO, joined with '|', with duplicates removed, subqueries skipped and quoted names unquoted.",
+    "example": "select sql_table_names('select * from a join b on 1') -- a|b"
+  },
+  "sql_split_statements": {
+    "desc": "Splits SQL on top-level semicolons and joins the trimmed non-empty statements with '|'; semicolons in literals, quoted identifiers and comments do not split.",
+    "example": "select sql_split_statements('select 1; select 2;') -- select 1|select 2"
+  },
+  "sql_placeholder_count": {
+    "desc": "Counts SQLite parameter placeholders ('?', '?NNN', ':name', '@name', '$name') outside literals and comments; occurrences are counted, not distinct indexes.",
+    "example": "select sql_placeholder_count('select ?, ?2, :name') -- 3"
+  },
+  "sql_cte_names": {
+    "desc": "Lists the names defined by WITH clauses joined with '|', handling RECURSIVE, column lists and MATERIALIZED hints while skipping CTE bodies.",
+    "example": "select sql_cte_names('with a as (select 1) select * from a') -- a"
+  },
+  "sql_has_ddl": {
+    "desc": "Returns 1 when the SQL contains a DDL keyword (CREATE, ALTER, DROP, ATTACH, DETACH, REINDEX, VACUUM, ANALYZE, TRUNCATE), else 0; literals and comments are ignored.",
+    "example": "select sql_has_ddl('create table t(x)') -- 1"
+  },
+  "sql_alias_list": {
+    "desc": "Lists explicit AS aliases joined with '|', skipping CAST types, keywords and parenthesized expressions, unquoting names and dropping duplicates.",
+    "example": "select sql_alias_list('select a as x, b y from t') -- x"
+  },
+  "sql2_select_columns": {
+    "desc": "Returns the outermost SELECT-list expressions joined with '|', with AS aliases removed and whitespace normalized; quoted identifiers lose their quotes while string literals keep them.",
+    "example": "select sql2_select_columns('select a, b as c, * from t') -- a|b|*"
+  },
+  "sql2_where_columns": {
+    "desc": "Returns the identifiers referenced in the WHERE clause joined with '|', skipping keywords, numbers, literals, parameters, function names, subquery table names, aliases and collations; duplicates are dropped.",
+    "example": "select sql2_where_columns('select * from t where a=1 and b=2') -- a|b"
+  },
+  "sql2_param_names": {
+    "desc": "Lists parameter placeholders ('?', '?NNN', ':name', '@name', '$name') in order of appearance joined with '|', with duplicates removed.",
+    "example": "select sql2_param_names('select :a, ?, ?2, :a') -- :a|?|?2"
+  },
+  "sql2_is_select": {
+    "desc": "Returns 1 for SELECT statements (including WITH ... SELECT, EXPLAIN SELECT and parenthesized SELECT), else 0.",
+    "example": "select sql2_is_select('select 1') -- 1"
+  },
+  "sql2_is_dml": {
+    "desc": "Returns 1 for INSERT, UPDATE and DELETE statements (including WITH-prefixed ones), else 0.",
+    "example": "select sql2_is_dml('insert into t values(1)') -- 1"
+  },
+  "sql2_has_returning": {
+    "desc": "Returns 1 when the statement contains a RETURNING clause, else 0.",
+    "example": "select sql2_has_returning('insert into t values(1) returning id') -- 1"
+  },
+  "sql2_insert_table": {
+    "desc": "Returns the table targeted by the first INSERT (INSERT [OR ...] INTO t), schema-qualified and unquoted, or an empty string when there is none.",
+    "example": "select sql2_insert_table('insert into t(a) values(1)') -- t"
+  },
+  "sql2_update_table": {
+    "desc": "Returns the table targeted by the first UPDATE, schema-qualified and unquoted, or an empty string when there is none; the UPDATE of an upsert clause is skipped.",
+    "example": "select sql2_update_table('update t set a=1') -- t"
+  },
+  "sql2_join_tables": {
+    "desc": "Returns the tables following explicit JOIN keywords joined with '|', with duplicates removed; comma-separated joins are not listed.",
+    "example": "select sql2_join_tables('select * from a join b on 1 left join c on 2') -- b|c"
+  },
+  "sql2_limit_value": {
+    "desc": "Returns the numeric LIMIT value of the outermost LIMIT clause, honoring a sign and the 'LIMIT offset, count' form, or NULL when absent or not a plain number.",
+    "example": "select sql2_limit_value('select 1 limit 5 offset 2') -- 5"
+  },
+  "sql2_statement_kinds": {
+    "desc": "Returns the uppercased leading verb of every statement joined with '|', resolving WITH and EXPLAIN prefixes and skipping empty statements.",
+    "example": "select sql2_statement_kinds('select 1; insert into t values(1)') -- SELECT|INSERT"
+  },
+  "template": {
+    "desc": "Renders {{key}} and ${key} placeholders (dotted keys walk nested objects) from a JSON object of variables, leaving unknown keys as written. Returns NULL when the variables document is not a JSON object.",
+    "example": "select template('Hello {{name}}','{\"name\":\"World\"}') -- Hello World"
+  },
+  "template_has_var": {
+    "desc": "Returns 1 when the text contains a {{key}} or ${key} placeholder for the given key, else 0.",
+    "example": "select template_has_var('Hi {{name}}','name') -- 1"
+  },
+  "template_vars": {
+    "desc": "Lists the placeholder keys used in the text in first-appearance order without duplicates, joined with '|'.",
+    "example": "select template_vars('{{a}} ${b} {{a}}') -- a|b"
+  },
+  "template_missing": {
+    "desc": "Lists the placeholder keys not defined by the JSON variables object, joined with '|'. NULL when the variables document is not a JSON object.",
+    "example": "select template_missing('{{a}} {{b}}','{\"a\":1}') -- b"
+  },
+  "template_render_strict": {
+    "desc": "Like template but returns NULL as soon as one placeholder cannot be resolved.",
+    "example": "select template_render_strict('{{a}}','{\"a\":1}') -- 1"
+  },
+  "template_default": {
+    "desc": "Like template but fills undefined keys from a JSON defaults object (recursively); explicit values, including null, win over defaults. NULL when either document is not a JSON object.",
+    "example": "select template_default('{{a}} {{b}}','{\"b\":2}','{\"a\":\"x\"}') -- x 2"
+  },
+  "template_escape": {
+    "desc": "Escapes text so template copies it verbatim: backslashes are doubled and '{{' / '${' are prefixed with a backslash.",
+    "example": "select template_escape('{{a}} ${b}') -- \\{{a}} \\${b}"
+  },
+  "template_strip": {
+    "desc": "Like template but removes placeholders whose key is undefined instead of keeping them. NULL when the variables document is not a JSON object.",
+    "example": "select template_strip('a {{x}} b','{}') -- a  b"
+  },
+  "template_section": {
+    "desc": "Expands Mustache-style {{#key}}...{{/key}} and {{^key}}...{{/key}} sections from a JSON variables object, repeating arrays and honoring innermost-first scope lookup. NULL when the variables document is not a JSON object.",
+    "example": "select template_section('{{#x}}Y{{/x}}','{\"x\":true}') -- Y"
+  },
+  "template_invert": {
+    "desc": "Like template_section but expands only inverted {{^key}} sections, leaving {{#key}} blocks in place while still processing their bodies. NULL when the variables document is not a JSON object.",
+    "example": "select template_invert('{{^x}}N{{/x}}','{\"x\":false}') -- N"
+  },
+  "template_filter": {
+    "desc": "Renders {{key|filter|...}} placeholders applying upper, lower, trim, json, len and default:\"x\" filters left to right; unknown filters are ignored and a missing key without default stays as written. NULL for invalid JSON or a non-object variables document.",
+    "example": "select template_filter('{{name|upper}}|{{missing|default:\"x\"}}','{\"name\":\"ab\"}') -- AB|x"
+  },
+  "template_loop": {
+    "desc": "Repeats {{#key}}...{{/key}} blocks: arrays once per element with scoped lookup, other truthy values once, and falsy values not at all. NULL for invalid JSON or a non-object variables document.",
+    "example": "select template_loop('{{#items}}[{{.}}]{{/items}}','{\"items\":[1,2]}') -- [1][2]"
+  },
+  "template_if": {
+    "desc": "Renders {{#key}}...{{/key}} when the value is truthy and {{^key}}...{{/key}} when it is falsy or missing; null, false, 0, \"\" and [] are falsy. NULL for invalid JSON or a non-object variables document.",
+    "example": "select template_if('{{#ok}}yes{{/ok}}{{^ok}}no{{/ok}}','{\"ok\":true}') -- yes"
+  },
+  "template_partial": {
+    "desc": "Replaces {{>name}} tags with template strings from a JSON partials object, expanding nested partials up to depth 16 and keeping missing or non-string tags literally. NULL for invalid JSON or non-object documents.",
+    "example": "select template_partial('A {{>p}}','{\"p\":\"B\"}','{}') -- A B"
+  },
+  "template_escape_html": {
+    "desc": "HTML-escapes &, <, >, \" and ' while leaving braces intact so {{...}} placeholders still work.",
+    "example": "select template_escape_html('<a href=\"x\">') -- &lt;a href=&quot;x&quot;&gt;"
+  },
+  "template_compile": {
+    "desc": "Normalizes placeholders: trims tag contents, collapses whitespace and removes spaces around . | : # ^ / > < = &, leaving quoted text and literal text outside tags unchanged.",
+    "example": "select template_compile('{{ key | upper }} ${ a.b }') -- {{key|upper}} ${a.b}"
+  }
+}

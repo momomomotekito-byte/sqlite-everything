@@ -1,0 +1,858 @@
+{
+  "acronym": {
+    "desc": "Builds an acronym from the significant words of a phrase, skipping stopwords ('World Health Organization' -> 'WHO').",
+    "example": "select acronym('World Health Organization') -- WHO"
+  },
+  "ann_build": {
+    "desc": "Builds a serialized IVF (k-means) ANN index from 'id:vector;...' text and a cluster count (clamped to 1..256); returns a BLOB, or NULL when no valid vector remains.",
+    "example": "select hex(ann_build('a:1,2', 1)) -- 414E49560102000000010000000000803F000000400100000001000000610000803F00000040"
+  },
+  "ann_centroids": {
+    "desc": "Formats the centroids of a serialized ANN index as 'c1|c2|...' (each centroid 'a,b,c').",
+    "example": "select ann_centroids(ann_build('a:0,0;b:10,0', 0)) -- 5,0"
+  },
+  "ann_close": {
+    "desc": "Drops one registered index and returns 1 when it existed, 0 otherwise.",
+    "example": "select ann_close(123456) -- 0"
+  },
+  "ann_dim": {
+    "desc": "Vector dimension of a serialized ANN index; NULL for an invalid index.",
+    "example": "select ann_dim(ann_build('a:1,2;b:1,2,3', 2)) -- 2"
+  },
+  "ann_handle_valid": {
+    "desc": "Returns 1 when the handle is currently registered, 0 otherwise.",
+    "example": "select ann_handle_valid(123456) -- 0"
+  },
+  "ann_is_valid": {
+    "desc": "Returns 1 for a well-formed serialized ANN index, 0 otherwise; NULL input stays NULL.",
+    "example": "select ann_is_valid(x'0102') -- 0"
+  },
+  "ann_open": {
+    "desc": "Builds an ANN index like ann_build, registers it in the process-wide handle table and returns its integer handle; NULL on invalid input.",
+    "example": "select ann_handle_valid(ann_open('a:0,0;b:10,10', 2)) -- 1"
+  },
+  "ann_open_blob": {
+    "desc": "Registers an already serialized ANN index and returns its integer handle; NULL for an invalid index.",
+    "example": "select ann_handle_valid(ann_open_blob(ann_build('a:0,0;b:10,0', 2))) -- 1"
+  },
+  "ann_query": {
+    "desc": "Queries a serialized ANN index with a vector and k, adaptively visiting clusters and returning exact-L2-ranked matches as 'id:distance|...'; NULL for an invalid index or dimension mismatch.",
+    "example": "select ann_query(ann_build('a:0,0;b:10,0', 1), '0,0', 1) -- a:0"
+  },
+  "ann_query_handle": {
+    "desc": "Queries a registered index by handle exactly like ann_query, without loading the index BLOB; NULL for an unknown handle or bad query.",
+    "example": "select ann_query_handle(ann_open('a:0,0;b:10,0', 2), '0,0', 1) -- a:0"
+  },
+  "ann_query_n": {
+    "desc": "Like ann_query but probes the nprobe nearest centroid clusters (nprobe clamped to 1..clusters).",
+    "example": "select ann_query_n(ann_build('a:0,0;b:10,0;c:1,1', 2), '0,0', 1, 1) -- a:0"
+  },
+  "ann_recall": {
+    "desc": "Averages, over the supplied query vectors, the fraction of the exact brute-force top-k ids that the approximate search found (0..1).",
+    "example": "select ann_recall(ann_build('a:0,0;b:10,0', 1), 'a:0,0;b:10,0', 1) -- 1.0"
+  },
+  "ann_registry_size": {
+    "desc": "Number of indexes currently registered in the process-wide handle table.",
+    "example": "select ann_registry_size() -- 3"
+  },
+  "ann_registry_stats": {
+    "desc": "Returns 'count:N,bytes:N' describing the number and estimated heap footprint of registered indexes.",
+    "example": "select ann_registry_stats() -- count:3,bytes:666"
+  },
+  "ann_size": {
+    "desc": "Number of entries stored in a serialized ANN index; NULL for an invalid index.",
+    "example": "select ann_size(ann_build('a:0,0;b:10,0', 2)) -- 2"
+  },
+  "ann_stats": {
+    "desc": "Summarizes a serialized ANN index as 'dim:..,clusters:..,entries:..,min:..,max:..,avg:..' where min/max/avg are cluster sizes.",
+    "example": "select ann_stats(ann_build('a:0,0;b:10,0', 2)) -- dim:2,clusters:2,entries:2,min:1,max:1,avg:1"
+  },
+  "ansi_256": {
+    "desc": "Wraps text in a 256-color foreground sequence (38;5;n); n must be in 0..255.",
+    "example": "select ansi_256('hi', 196) = char(27)||'[38;5;196mhi'||char(27)||'[0m' -- 1"
+  },
+  "ansi_clean": {
+    "desc": "Removes ANSI escape sequences (colors, cursor codes, OSC hyperlinks/titles) and returns the visible text.",
+    "example": "select ansi_clean(ansi_color('hi', 31)) -- hi"
+  },
+  "ansi_color": {
+    "desc": "Wraps text in an ANSI SGR sequence from a numeric code or a color/style name (case-insensitive, '-' equals '_'); an unknown name is an error.",
+    "example": "select ansi_color('hi', 'red') = char(27)||'[31mhi'||char(27)||'[0m' -- 1"
+  },
+  "append_file": {
+    "desc": "Appends content to a file and returns the number of bytes appended; NULL on failure."
+  },
+  "bar_chart": {
+    "desc": "Draws one 'label: ███ value' line per entry from 'label=value' or bare numbers; bar width is capped at 200 cells.",
+    "example": "select bar_chart('sales=4,costs=2', 4) -- sales: ████ 4\\ncosts: ██ 2"
+  },
+  "batch_apply": {
+    "desc": "Applies a named unary text function to every '|'-separated value in one call and joins the results with '|'; NULL for an unknown name.",
+    "example": "select batch_apply('slugify', 'Hello World|Foo, Bar') -- hello-world|foo-bar"
+  },
+  "batch_apply_args": {
+    "desc": "Applies a named function to every list element with constant extra arguments taken from a JSON array (the element is always the first argument).",
+    "example": "select batch_apply_args('clamp', '5|-3|12', '[0, 10]') -- 5|0|10"
+  },
+  "batch_apply_sep": {
+    "desc": "Like batch_apply but splits the input list on a custom separator.",
+    "example": "select batch_apply_sep('reverse', 'ab,cd,ef', ',') -- ba|dc|fe"
+  },
+  "batch_count": {
+    "desc": "Counts how many elements of a '|'-separated list a named unary function converts successfully.",
+    "example": "select batch_count('slugify', 'a|b|c') -- 3"
+  },
+  "batch_map_json": {
+    "desc": "Applies a named unary function to every element of a JSON array and returns a JSON array of strings, with null for elements that cannot be converted.",
+    "example": "select batch_map_json('upper', '[\"a\",\"b\"]') -- [\"A\",\"B\"]"
+  },
+  "batch_map_object": {
+    "desc": "Applies a named unary function to every value of a JSON object and returns an object whose values are all strings.",
+    "example": "select batch_map_object('upper', '{\"x\":\"a\",\"y\":\"b\"}') -- {\"x\":\"A\",\"y\":\"B\"}"
+  },
+  "batch_median": {
+    "desc": "Median of the numbers in a '|'-separated list; NULL unless every element is a number.",
+    "example": "select batch_median('1|2|3|4') -- 2.5"
+  },
+  "batch_ops": {
+    "desc": "Returns every batch operation with its arity as 'name:arity|...'.",
+    "example": "select batch_ops() like '%slugify:1%' -- 1"
+  },
+  "batch_percentile": {
+    "desc": "Type-7 percentile (p in 0..100, clamped) of a '|'-separated numeric list; a NULL or NaN p means 50.",
+    "example": "select batch_percentile('1|2|3|4', 50) -- 2.5"
+  },
+  "batch_sort_by": {
+    "desc": "Stable-sorts the '|'-separated values by the key produced by a named unary function.",
+    "example": "select batch_sort_by('slugify', 'b a|c b|a c') -- a c|b a|c b"
+  },
+  "batch_stddev": {
+    "desc": "Sample standard deviation (n-1) of a '|'-separated numeric list; NULL unless every element is a number.",
+    "example": "select batch_stddev('1|2|3|4') -- 1.2909944487358056"
+  },
+  "batch_supported": {
+    "desc": "Returns the '|'-joined names of the unary operations accepted by the batch functions.",
+    "example": "select instr(batch_supported(), 'slugify') > 0 -- 1"
+  },
+  "batch_zip_apply": {
+    "desc": "Applies a named binary function element-wise to two '|'-separated lists; a one-element side is broadcast, and pairs stop at the shorter list.",
+    "example": "select batch_zip_apply('levenshtein', 'kitten|sitting', 'sitting|kitten') -- 3|3"
+  },
+  "bitmap_and": {
+    "desc": "Intersection of two bitmaps, returned as a bitmap BLOB.",
+    "example": "select bitmap_to_list(bitmap_and(bitmap_from_list('1,2,3'), bitmap_from_list('2,3,4'))) -- 2|3"
+  },
+  "bitmap_andnot": {
+    "desc": "Difference of two bitmaps (bits in the first but not the second), returned as a bitmap BLOB.",
+    "example": "select bitmap_to_list(bitmap_andnot(bitmap_from_list('1,2,3'), bitmap_from_list('2'))) -- 1|3"
+  },
+  "bitmap_cardinality_estimate": {
+    "desc": "Estimates the bitmap cardinality from its popcount and highest set bit (a linear-counting style estimate), as a REAL.",
+    "example": "select bitmap_cardinality_estimate(bitmap_from_range(0, 1000)) > 0 -- 1"
+  },
+  "bitmap_contains": {
+    "desc": "Returns 1 when the position is set in the bitmap, 0 otherwise.",
+    "example": "select bitmap_contains(bitmap_from_list('1,5,9'), 5) -- 1"
+  },
+  "bitmap_from_list": {
+    "desc": "Builds a Roaring-style bitmap BLOB from a comma-separated list of non-negative bit positions.",
+    "example": "select bitmap_to_list(bitmap_from_list('5,1,5')) -- 1|5"
+  },
+  "bitmap_from_range": {
+    "desc": "Builds a bitmap containing the half-open range [start, end), clamped to non-negative positions and the maximum bit count.",
+    "example": "select bitmap_to_list(bitmap_from_range(3, 6)) -- 3|4|5"
+  },
+  "bitmap_next_set": {
+    "desc": "Smallest set bit at or after the given position, or -1 when there is none.",
+    "example": "select bitmap_next_set(bitmap_from_list('1,5,9'), 5) -- 9"
+  },
+  "bitmap_or": {
+    "desc": "Union of two bitmaps, returned as a bitmap BLOB.",
+    "example": "select bitmap_to_list(bitmap_or(bitmap_from_list('1,2'), bitmap_from_list('2,3'))) -- 1|2|3"
+  },
+  "bitmap_popcount": {
+    "desc": "Number of set bits in a bitmap.",
+    "example": "select bitmap_popcount(bitmap_from_range(0, 100000)) -- 100000"
+  },
+  "bitmap_rank": {
+    "desc": "Number of set bits at or below a 0-based position (rank).",
+    "example": "select bitmap_rank(bitmap_from_list('1,5,9'), 5) -- 2"
+  },
+  "bitmap_select": {
+    "desc": "Position of the n-th set bit (0-based n), or -1 when n is out of range.",
+    "example": "select bitmap_select(bitmap_from_list('1,5,9'), 2) -- 9"
+  },
+  "bitmap_to_list": {
+    "desc": "Returns the set bit positions of a bitmap as a '|'-separated sorted list.",
+    "example": "select bitmap_to_list(bitmap_from_list('1,5,9')) -- 1|5|9"
+  },
+  "bitmap_xor": {
+    "desc": "Symmetric difference of two bitmaps, returned as a bitmap BLOB.",
+    "example": "select bitmap_to_list(bitmap_xor(bitmap_from_list('1,2'), bitmap_from_list('2,3'))) -- 1|3"
+  },
+  "blob_concat": {
+    "desc": "Concatenates two arrays into one BLOB.",
+    "example": "select blob_to_list(blob_concat(blob_from_list('1,2'), blob_from_list('3'))) -- 1,2,3"
+  },
+  "blob_each": {
+    "desc": "Formats an array as a '|'-separated list of its u32 elements.",
+    "example": "select blob_each(blob_from_list(' 4 , 5 ')) -- 4|5"
+  },
+  "blob_from_list": {
+    "desc": "Parses a comma-separated numeric list into an array BLOB; a non-numeric element is an error.",
+    "example": "select blob_to_list(blob_from_list('258')) -- 258"
+  },
+  "blob_get": {
+    "desc": "Reads the u32 element at a 0-based index, or NULL when the index is out of range.",
+    "example": "select blob_get(x'02010000', 0) -- 258"
+  },
+  "blob_len": {
+    "desc": "Number of u32 elements in an array BLOB (or in a comma-separated text list); an invalid length or element raises an error.",
+    "example": "select blob_len(blob_new(3)) -- 3"
+  },
+  "blob_new": {
+    "desc": "Creates a BLOB holding n zeroed unsigned 32-bit elements (4*n bytes); a negative n gives an empty array and n above 1,000,000 is an error.",
+    "example": "select hex(blob_new(3)) -- 000000000000000000000000"
+  },
+  "blob_push": {
+    "desc": "Returns a copy of the array with one value (clamped to u32) appended.",
+    "example": "select blob_to_list(blob_push(blob_from_list('1,2'), 3)) -- 1,2,3"
+  },
+  "blob_set": {
+    "desc": "Returns a copy of the array with the element at the index replaced (value clamped to u32), or NULL when the index is out of range.",
+    "example": "select blob_to_list(blob_set(blob_new(3), 1, 7)) -- 0,7,0"
+  },
+  "blob_slice": {
+    "desc": "Returns the half-open slice starting at start with at most len elements, with both bounds clamped to the array.",
+    "example": "select blob_to_list(blob_slice(blob_from_list('1,2,3,4,5'), 1, 3)) -- 2,3,4"
+  },
+  "blob_to_list": {
+    "desc": "Formats an array as a comma-separated list of its u32 elements.",
+    "example": "select blob_to_list(blob_slice(blob_from_list('1,2,3,4,5'), 1, 3)) -- 2,3,4"
+  },
+  "capitalize_words": {
+    "desc": "Uppercases the first letter of every word.",
+    "example": "select capitalize_words('hello world') -- Hello World"
+  },
+  "caverphone": {
+    "desc": "Caverphone 2.0 phonetic code of a word.",
+    "example": "select caverphone('Stevenson') -- STFNSN1111"
+  },
+  "col_store_get": {
+    "desc": "Extracts one 0-based field from a '|'-joined value (as produced by the col_store virtual table); out-of-range or negative indexes and NULL input give an empty string.",
+    "example": "select col_store_get('a|b|c', 1) -- b"
+  },
+  "colorize_status": {
+    "desc": "Colors an HTTP status code by class (2xx green, 3xx cyan, 4xx yellow, 5xx red, 1xx blue); codes outside 100..599 are returned unchanged.",
+    "example": "select colorize_status(200) = char(27)||'[32m200'||char(27)||'[0m' -- 1"
+  },
+  "common_prefix": {
+    "desc": "Longest common prefix of two strings, compared by character.",
+    "example": "select common_prefix('foobar', 'foobaz') -- fooba"
+  },
+  "common_suffix": {
+    "desc": "Longest common suffix of two strings, compared by character.",
+    "example": "select common_suffix('running', 'swimming') -- ing"
+  },
+  "copy_file": {
+    "desc": "Copies src to dst (replacing dst) and returns the number of bytes copied; NULL on failure or when src exceeds 64 MiB."
+  },
+  "csv_file_column_names": {
+    "desc": "Returns the header column names of a CSV file as a '|'-joined string, or NULL when the file cannot be read; DIRECTONLY like the csv_file virtual table.",
+    "example": "select csv_file_column_names('data.csv') -- name|age"
+  },
+  "delete_file": {
+    "desc": "Deletes a file and returns 1 on success, 0 on failure."
+  },
+  "diff_apply_reverse": {
+    "desc": "Applies a unified patch backward to the text; NULL when the patch is malformed or its context does not match.",
+    "example": "select diff_apply_reverse('a'||char(10)||'c', diff_unified('a'||char(10)||'b', 'a'||char(10)||'c')) -- a\\nb"
+  },
+  "diff_chars": {
+    "desc": "Compact character diff: equal text verbatim, removed runs as '[-...-]' and added runs as '[+...+]'.",
+    "example": "select diff_chars('cat', 'cut') -- c[-a-][+u+]t"
+  },
+  "diff_summary": {
+    "desc": "Per-line summary of a diff as '+added -removed' using the line-level LCS.",
+    "example": "select diff_summary('a'||char(10)||'b', 'a'||char(10)||'c') -- +1 -1"
+  },
+  "diff_unified": {
+    "desc": "Renders a standard unified diff with '---'/'+++' headers and '@@' hunks; the optional third argument sets the context (default 3), and identical inputs give an empty string.",
+    "example": "select diff_unified('a', 'b') -- --- a\\n+++ b\\n@@ -1 +1 @@\\n-a\\n+b\\n"
+  },
+  "diff_words": {
+    "desc": "Word-level diff in the same marker style as diff_chars, preserving whitespace and punctuation exactly.",
+    "example": "select diff_words('the quick brown fox', 'the slow brown fox') -- the [-quick-][+slow+] brown fox"
+  },
+  "editdist_weighted": {
+    "desc": "Weighted Levenshtein distance in characters with explicit insertion, deletion and substitution costs (costs may be negative and arithmetic saturates).",
+    "example": "select editdist_weighted('kitten', 'sitting', 1, 1, 1) -- 3"
+  },
+  "ewma": {
+    "desc": "Window aggregate returning the exponentially weighted moving average of the values with a smoothing factor alpha (second argument).",
+    "example": "select group_concat(v, '|') from (select ewma(value, 0.5) over (order by n) v from (select 1 n, 10 value union all select 2, 20 union all select 3, 30)) -- 5.0|12.5|21.25"
+  },
+  "file_exists": {
+    "desc": "Returns 1 when the path exists, 0 otherwise."
+  },
+  "file_ext_list": {
+    "desc": "Distinct extensions of the files directly inside a directory, sorted and joined by '|'; NULL when the directory cannot be read."
+  },
+  "file_mtime": {
+    "desc": "Modification time of a file as Unix seconds, or NULL when it cannot be read."
+  },
+  "file_size": {
+    "desc": "Size of a file in bytes, or NULL when it cannot be read."
+  },
+  "flesch_reading_ease": {
+    "desc": "Flesch reading-ease score for English text (higher is easier to read).",
+    "example": "select flesch_reading_ease('The cat sat on the mat.') -- 116.14500000000001"
+  },
+  "fuzzy_ratio": {
+    "desc": "Normalized fuzzy similarity ratio of two strings in 0..1 (1 for identical strings).",
+    "example": "select fuzzy_ratio('abc', 'abc') -- 1.0"
+  },
+  "glob_dir": {
+    "desc": "Expands a glob pattern ('*' and '?', case-sensitive, never crossing a separator) into sorted matches joined by '|'; NULL when the literal parent directory is missing."
+  },
+  "graph_bfs": {
+    "desc": "Breadth-first traversal from a start node over a directed edge list ('a-b,a-c'), returning the visit order joined by '|'; NULL when the start node is unknown or the edge list is invalid.",
+    "example": "select graph_bfs('a-b,a-c,b-d', 'a') -- a|b|c|d"
+  },
+  "graph_components": {
+    "desc": "Connected components of the undirected graph, each sorted and joined by ',', with components joined by '|'.",
+    "example": "select graph_components('b-a,d-c,a-e') -- a,b,e|c,d"
+  },
+  "graph_degree": {
+    "desc": "Undirected degree of a node (a self loop counts twice; an absent node has degree 0).",
+    "example": "select graph_degree('a-b,a-c,a-d', 'a') -- 3"
+  },
+  "graph_dfs": {
+    "desc": "Depth-first traversal from a start node over a directed edge list, returning the visit order joined by '|'; NULL for an unknown start or invalid edges.",
+    "example": "select graph_dfs('a-b,a-c,b-d', 'a') -- a|b|d|c"
+  },
+  "graph_dijkstra": {
+    "desc": "Shortest weighted path in 'a-b:2,b-c:3' form, returned as 'a->b->c:5'; NULL when unreachable or when a weight is negative or non-finite.",
+    "example": "select graph_dijkstra('a-b:2,b-c:3,a-c:10', 'a', 'c') -- a->b->c:5"
+  },
+  "graph_has_cycle": {
+    "desc": "Returns 1 when the directed graph contains a cycle, 0 otherwise.",
+    "example": "select graph_has_cycle('a-b,b-c,c-a') -- 1"
+  },
+  "graph_is_dag": {
+    "desc": "Returns 1 when the directed graph is acyclic (a DAG), 0 otherwise.",
+    "example": "select graph_is_dag('a-b,b-c') -- 1"
+  },
+  "graph_pagerank": {
+    "desc": "PageRank of the directed graph as 'node:score|...' ordered by node name; iterations are clamped to 1..1000 and damping to 0..1, and a non-finite damping yields NULL.",
+    "example": "select graph_pagerank('a-b,b-a', 10, 0.85) -- a:0.5|b:0.5"
+  },
+  "graph_shortest_path": {
+    "desc": "Fewest-edge path between two nodes in the undirected view of an edge list, returned as 'a->b->c'; NULL when unreachable or unknown.",
+    "example": "select graph_shortest_path('a-b,b-c,c-d', 'a', 'd') -- a->b->c->d"
+  },
+  "graph_topo_sort": {
+    "desc": "Topological order of the directed graph joined by '|', or NULL when the graph has a cycle.",
+    "example": "select graph_topo_sort('b-c,a-c,c-d') -- a|b|c|d"
+  },
+  "graph_undirected": {
+    "desc": "Expands an edge list into both directions ('a-b,b-a,...').",
+    "example": "select graph_undirected('a-b,b-c') -- a-b,b-a,b-c,c-b"
+  },
+  "hnsw_ef_search": {
+    "desc": "Sets the HNSW KNN beam width for the current connection and returns the effective value (clamped to 1..max); a NULL argument only reports the current width.",
+    "example": "select hnsw_ef_search(64) -- 64"
+  },
+  "hnsw_tx_stats": {
+    "desc": "Returns the connection's HNSW transaction counters as 'begin:N,sync:N,commit:N,rollback:N' for diagnostics.",
+    "example": "select hnsw_tx_stats() -- begin:0,sync:0,commit:0,rollback:0"
+  },
+  "human_bytes": {
+    "desc": "Formats a byte count with 1024-based units (1536 -> '1.5 KB'); a non-finite value is an error.",
+    "example": "select human_bytes(1536) -- 1.5 KB"
+  },
+  "human_count": {
+    "desc": "Formats a count with 1000-based units (1234 -> '1.2K'); a non-finite value is an error.",
+    "example": "select human_count(1234) -- 1.2K"
+  },
+  "lcs_length": {
+    "desc": "Length of the longest common subsequence of two strings, compared by character.",
+    "example": "select lcs_length('abcde', 'ace') -- 3"
+  },
+  "list_avg": {
+    "desc": "Arithmetic mean of the numeric elements as a REAL, or NULL for an empty list.",
+    "example": "select list_avg('1,2,3,4') -- 2.5"
+  },
+  "list_contains": {
+    "desc": "Returns 1 when the value occurs in the list, 0 otherwise (optional separator argument).",
+    "example": "select list_contains('a,b,c', ',', 'b') -- 1"
+  },
+  "list_dir": {
+    "desc": "Directory entries joined by '|' (sorted, capped at 10000 entries / 64 MiB), or NULL when the directory cannot be read."
+  },
+  "list_flatten": {
+    "desc": "Flattens one level of nested lists: '1,2;3,4' with inner separator ';' becomes '1,2,3,4' (the one-argument form uses ',' and '|').",
+    "example": "select list_flatten('1,2|3,4') -- 1,2,3,4"
+  },
+  "list_get": {
+    "desc": "Element at an index in a delimited list (negative indexes count from the end); NULL when out of range.",
+    "example": "select list_get('a,b,c', 0) -- a"
+  },
+  "list_index": {
+    "desc": "0-based index of the first occurrence of a value, or -1 when absent (optional separator argument).",
+    "example": "select list_index('a,b,c', 'a') -- 0"
+  },
+  "list_intersect": {
+    "desc": "Elements of the first list that also occur in the second, in first-list order and without duplicates.",
+    "example": "select list_intersect('a,b,c,b', 'c,b') -- b,c"
+  },
+  "list_len": {
+    "desc": "Number of elements in a delimited list (default separator ',', or an explicit second argument).",
+    "example": "select list_len('a,b,c') -- 3"
+  },
+  "list_max": {
+    "desc": "Largest numeric element, or NULL for an empty list.",
+    "example": "select list_max('3,1,2.5') -- 3"
+  },
+  "list_min": {
+    "desc": "Smallest numeric element, or NULL for an empty list.",
+    "example": "select list_min('3,1,2') -- 1"
+  },
+  "list_reverse": {
+    "desc": "Reverses the element order (optional separator argument).",
+    "example": "select list_reverse('a,b,c') -- c,b,a"
+  },
+  "list_slice": {
+    "desc": "Half-open Python-style slice with clamped bounds; negative indexes count from the end (optional separator argument).",
+    "example": "select list_slice('a,b,c,d', 1, 3) -- b,c"
+  },
+  "list_sort": {
+    "desc": "Sorts the elements lexicographically (optional separator argument).",
+    "example": "select list_sort('b,c,a') -- a,b,c"
+  },
+  "list_sum": {
+    "desc": "Sum of the numeric elements; 0 for an empty list and an error for a non-numeric element.",
+    "example": "select list_sum('1,2,3') -- 6"
+  },
+  "list_unique": {
+    "desc": "Removes duplicates while keeping the first occurrence order (optional separator argument).",
+    "example": "select list_unique('b,a,b,c,a') -- b,a,c"
+  },
+  "metaphone": {
+    "desc": "Metaphone phonetic code of a word.",
+    "example": "select metaphone('Knight') -- NT"
+  },
+  "mkdir_p": {
+    "desc": "Creates a directory and any missing parents, returning 1 when it exists afterwards and 0 on failure (including an empty path)."
+  },
+  "move_file": {
+    "desc": "Moves src to dst, falling back to copy+delete across volumes, and returns 1 on success; NULL on failure."
+  },
+  "number_to_words": {
+    "desc": "Spells an integer in English words (for example 42 -> 'forty-two').",
+    "example": "select number_to_words(0) -- zero"
+  },
+  "nysiis": {
+    "desc": "NYSIIS phonetic code of a word.",
+    "example": "select nysiis('Bishop') -- BASAP"
+  },
+  "ordinal": {
+    "desc": "Ordinal form of an integer: 1 -> '1st', 2 -> '2nd', 11 -> '11th' (works for negatives too).",
+    "example": "select ordinal(1) -- 1st"
+  },
+  "ordinal_words": {
+    "desc": "Ordinal number as words (3 -> 'third').",
+    "example": "select ordinal_words(3) -- third"
+  },
+  "parse_argv": {
+    "desc": "Splits a command line into a JSON array of arguments, honoring single and double quotes; NULL on missing input.",
+    "example": "select parse_argv('a ''b c''') -- [\"a\",\"b c\"]"
+  },
+  "parse_bool": {
+    "desc": "Parses a boolean word or number ('yes', 'true', '1', 'no', ...) into 1 or 0; NULL when unrecognized.",
+    "example": "select parse_bool('yes') -- 1"
+  },
+  "parse_bytes": {
+    "desc": "Parses a human byte size such as '10MB' or '1.5GiB' into an integer number of bytes; NULL when unparseable.",
+    "example": "select parse_bytes('10MB') -- 10000000"
+  },
+  "parse_cookie": {
+    "desc": "Parses a Cookie header ('a=1; b=2') into a JSON object; NULL on missing input.",
+    "example": "select parse_cookie('a=1; b=2') -- {\"a\":\"1\",\"b\":\"2\"}"
+  },
+  "parse_env": {
+    "desc": "Parses dotenv-style text into a JSON object; comments and blank lines are ignored and NULL is returned on missing input.",
+    "example": "select parse_env('A=1'||char(10)||'B=2') -- {\"A\":\"1\",\"B\":\"2\"}"
+  },
+  "parse_headers": {
+    "desc": "Parses a block of HTTP header lines into a JSON object; NULL on missing input.",
+    "example": "select parse_headers('A: 1'||char(10)||'B: 2') -- {\"A\":\"1\",\"B\":\"2\"}"
+  },
+  "parse_http_header": {
+    "desc": "Parses one HTTP header line into 'name|value', or NULL when it has no colon.",
+    "example": "select parse_http_header('Content-Type: application/json') -- Content-Type|application/json"
+  },
+  "parse_jsonl": {
+    "desc": "Parses newline-delimited JSON into a JSON array; NULL on missing input.",
+    "example": "select parse_jsonl('') -- []"
+  },
+  "parse_kv": {
+    "desc": "Parses a key/value list ('a=1;b=2') into a compact JSON object; duplicate keys keep the last value and malformed input yields NULL.",
+    "example": "select parse_kv('a=1;b=2') -- {\"a\":\"1\",\"b\":\"2\"}"
+  },
+  "parse_logfmt": {
+    "desc": "Parses a logfmt line ('level=info msg=\"hello world\"') into a JSON object; NULL on missing input.",
+    "example": "select parse_logfmt('level=info msg=\"hello world\"') -- {\"level\":\"info\",\"msg\":\"hello world\"}"
+  },
+  "parse_query": {
+    "desc": "Parses a URL query string into a JSON object with percent-decoding and '+' as space; NULL on missing input.",
+    "example": "select parse_query('q=rust+sqlite') -- {\"q\":\"rust sqlite\"}"
+  },
+  "parse_size_human": {
+    "desc": "Formats a byte count with 1024-based units ('1572864' -> '1.5 MB'); NULL for non-numeric input.",
+    "example": "select parse_size_human(1572864) -- 1.5 MB"
+  },
+  "parse_tsv": {
+    "desc": "Parses TSV text into a JSON array of arrays of strings; NULL on missing input.",
+    "example": "select parse_tsv('') -- []"
+  },
+  "patch_apply": {
+    "desc": "Applies a unified patch forward to the original text; NULL when the patch is malformed or its context does not match.",
+    "example": "select patch_apply('abc', '') -- abc"
+  },
+  "patch_files": {
+    "desc": "Returns the 'old|new' file names from the first '---'/'+++' header pair, or NULL when there is none.",
+    "example": "select patch_files('--- old.txt'||char(10)||'+++ new.txt'||char(10)||'@@ -1 +1 @@'||char(10)||'-a'||char(10)||'+b') -- old.txt|new.txt"
+  },
+  "patch_hunks": {
+    "desc": "Number of well-formed '@@' hunk headers in a patch.",
+    "example": "select patch_hunks(diff_unified('x' || char(10) || 'y', 'x' || char(10) || 'z')) -- 1"
+  },
+  "patch_is_valid": {
+    "desc": "Returns 1 when the patch parses into at least one well-formed hunk, 0 otherwise.",
+    "example": "select patch_is_valid('not a patch') -- 0"
+  },
+  "patch_lines": {
+    "desc": "Changed lines only, as a '-old'/'+new' patch body without context; identical inputs give an empty string.",
+    "example": "select patch_lines('a'||char(10)||'b', 'a'||char(10)||'c') -- -b\\n+c"
+  },
+  "patch_stats": {
+    "desc": "Summarizes a patch as 'added:removed:hunks'; NULL for malformed text (an empty patch is '0:0:0').",
+    "example": "select patch_stats(diff_unified('a'||char(10)||'b', 'a'||char(10)||'c')) -- 1:1:1"
+  },
+  "pluralize": {
+    "desc": "Pluralizes an English word for a count (count 1 keeps the singular); irregular endings such as -y, -f/-fe and -s are handled.",
+    "example": "select pluralize('cat', 1) -- cat"
+  },
+  "progress_bar": {
+    "desc": "Renders a filled progress bar such as '[####----] 50%'; the ratio is clamped to 0..1 and a non-positive max renders as 0%.",
+    "example": "select progress_bar(50, 100, 8) -- [####----] 50%"
+  },
+  "read_file": {
+    "desc": "Contents of a file as TEXT, or as BLOB when the bytes are not valid UTF-8; NULL when the file is missing, unreadable or larger than 64 MiB."
+  },
+  "read_lines": {
+    "desc": "File text split into lines and rejoined with '\\n' (CRLF normalized, trailing newline dropped); NULL on I/O error, oversized file or non-UTF-8 content."
+  },
+  "reading_time": {
+    "desc": "Estimated reading time in minutes from the text and a words-per-minute rate.",
+    "example": "select reading_time('one two three', 200) -- 1"
+  },
+  "regex_captures": {
+    "desc": "First match as a JSON array [whole, group1, ...]; NULL when there is no match or the pattern is invalid.",
+    "example": "select regex_captures('2024-05', '(\\d{4})-(\\d{2})') -- [\"2024-05\",\"2024\",\"05\"]"
+  },
+  "regex_captures_all": {
+    "desc": "All matches as a JSON array of arrays ([whole, group1, ...] per match); '[]' when nothing matches.",
+    "example": "select regex_captures_all('a1b2', '([a-z])(\\d)') -- [[\"a1\",\"a\",\"1\"],[\"b2\",\"b\",\"2\"]]"
+  },
+  "regex_count": {
+    "desc": "Counts non-overlapping matches of a pattern in text; NULL for an invalid pattern.",
+    "example": "select regex_count('a1b22', '\\d+') -- 2"
+  },
+  "regex_escape": {
+    "desc": "Escapes regex metacharacters so the text matches literally.",
+    "example": "select regex_escape('a.b') -- a\\.b"
+  },
+  "regex_find_all_text": {
+    "desc": "All matched substrings joined by '|'; NULL for an invalid pattern and an empty string when nothing matches.",
+    "example": "select regex_find_all_text('a12b345', '\\d+') -- 12|345"
+  },
+  "regex_full_match": {
+    "desc": "Returns 1 when the whole text matches the pattern, 0 otherwise; NULL for an invalid pattern.",
+    "example": "select regex_full_match('abc', 'a.c') -- 1"
+  },
+  "regex_is_valid": {
+    "desc": "Returns 1 when the pattern compiles, 0 otherwise.",
+    "example": "select regex_is_valid('[') -- 0"
+  },
+  "regex_nth_capture": {
+    "desc": "Capture group n of the first match (0 is the whole match); NULL when there is no match or the group did not participate.",
+    "example": "select regex_nth_capture('2024-05', '(\\d{4})-(\\d{2})', 2) -- 05"
+  },
+  "regex_positions": {
+    "desc": "Half-open 0-based byte spans of all matches as 'start:end|...'; empty when nothing matches.",
+    "example": "select regex_positions('a1b22', '\\d+') -- 1:2|3:5"
+  },
+  "regex_split": {
+    "desc": "Splits text on every match and joins the pieces with '|'; returns the text unchanged when nothing matches.",
+    "example": "select regex_split('a1b22', '\\d+') -- a|b|"
+  },
+  "remove_stopwords": {
+    "desc": "Removes common English stopwords from a phrase and joins the remaining words with single spaces.",
+    "example": "select remove_stopwords('The quick brown fox is in the garden') -- quick brown fox garden"
+  },
+  "running_avg": {
+    "desc": "Window aggregate returning the running average of the numeric values in the current window; NULL and NaN are ignored.",
+    "example": "select group_concat(v, '|') from (select running_avg(value) over (order by n) v from (select 1 n, 10 value union all select 2, 20 union all select 3, 30)) -- 10.0|15.0|20.0"
+  },
+  "running_max": {
+    "desc": "Window aggregate returning the maximum of the numeric values in the current window; NULL and NaN are ignored.",
+    "example": "select group_concat(v, '|') from (select running_max(value) over (order by n) v from (select 1 n, 10 value union all select 2, 30 union all select 3, 20)) -- 10.0|30.0|30.0"
+  },
+  "running_min": {
+    "desc": "Window aggregate returning the minimum of the numeric values in the current window; NULL and NaN are ignored.",
+    "example": "select group_concat(v, '|') from (select running_min(value) over (order by n) v from (select 1 n, 30 value union all select 2, 10 union all select 3, 20)) -- 30.0|10.0|10.0"
+  },
+  "running_sum": {
+    "desc": "Window aggregate returning the running sum of the numeric values in the current window; NULL and NaN are ignored and an empty window gives NULL.",
+    "example": "select group_concat(v, '|') from (select running_sum(value) over (order by n) v from (select 1 n, 10 value union all select 2, 20 union all select 3, 30)) -- 10.0|30.0|60.0"
+  },
+  "sentence_count": {
+    "desc": "Counts sentences in text, treating an unterminated tail as one sentence.",
+    "example": "select sentence_count('No terminator') -- 1"
+  },
+  "similarity_ratio": {
+    "desc": "Line similarity in 0..1: line-level LCS length divided by the longer line count (two empty inputs score 1.0).",
+    "example": "select similarity_ratio('a'||char(10)||'b', 'a'||char(10)||'c') -- 0.5"
+  },
+  "similarity_tokens": {
+    "desc": "Jaccard similarity of the lowercased word sets, in 0..1 (two wordless texts score 1.0).",
+    "example": "select similarity_tokens('the quick fox', 'the slow fox') -- 0.5"
+  },
+  "sparkline": {
+    "desc": "Maps a loose list of numbers to sparkline block characters scaled between the minimum and maximum; empty or unparsable input gives an empty string.",
+    "example": "select sparkline('0,1,2,3,4,5,6,7') -- ▁▂▃▄▅▆▇█"
+  },
+  "spell_score": {
+    "desc": "Normalized similarity score between two words in 0..1 (1 means identical).",
+    "example": "select spell_score('kitten', 'sitting') -- 0.5714285714285714"
+  },
+  "spell_suggest": {
+    "desc": "Suggests corrections for a word from a comma-separated dictionary, ranked by edit distance then lexicographically, as 'word:score|...' with max_results clamped to 1..100.",
+    "example": "select spell_suggest('cat', 'cat,cats,cut,car,dog', 3) -- cat:1.0000|car:0.6667|cats:0.7500"
+  },
+  "syllable_count": {
+    "desc": "Estimates the number of syllables in an English word by counting vowel groups.",
+    "example": "select syllable_count('banana') -- 3"
+  },
+  "table_render": {
+    "desc": "Renders a JSON array of arrays as an ASCII table with an optional comma-separated header row; widths are measured in terminal cells so CJK and colored cells align.",
+    "example": "select table_render('[[\"a\",1],[\"b\",2]]', 'x,y') -- +---+---+\\n| x | y |\\n+---+---+\\n| a | 1 |\\n| b | 2 |\\n+---+---+"
+  },
+  "text_entropy": {
+    "desc": "Shannon entropy of the characters of a text, in bits per character (0 for empty input).",
+    "example": "select text_entropy('') -- 0.0"
+  },
+  "unified_diff": {
+    "desc": "Unified-diff body (no headers) with 3 lines of context; unchanged lines are prefixed by a space, removals by '-' and additions by '+', and identical inputs give an empty string.",
+    "example": "select unified_diff('', 'x') -- +x"
+  },
+  "vec_add": {
+    "desc": "Element-wise sum of two equal-length vectors; NULL on a dimension mismatch.",
+    "example": "select vec_add('1,2', '3,4') -- 4,6"
+  },
+  "vec_binary_hamming": {
+    "desc": "Hamming distance between two equal-length bit BLOBs (number of differing bits).",
+    "example": "select vec_binary_hamming(x'FF', x'0F') -- 4"
+  },
+  "vec_binary_pack": {
+    "desc": "Packs a vector into a bit BLOB, setting a bit when the component is at least the threshold (MSB first).",
+    "example": "select hex(vec_binary_pack('1,2,3,-1', 1.5)) -- 60"
+  },
+  "vec_center": {
+    "desc": "Subtracts the mean from every component and returns the centered vector as text.",
+    "example": "select vec_center('1,2,3') -- -1,0,1"
+  },
+  "vec_cosine": {
+    "desc": "Cosine similarity of two equal-length vectors; NULL for a zero vector or a dimension mismatch.",
+    "example": "select vec_cosine('1,0', '1,0') -- 1.0"
+  },
+  "vec_covariance": {
+    "desc": "Population covariance of two equal-length vectors (mean-centered product averaged over the components).",
+    "example": "select vec_covariance('1,2,3', '2,4,6') -- 1.3333333333333333"
+  },
+  "vec_dim": {
+    "desc": "Number of usable components in a comma-separated vector; NULL when no component parses.",
+    "example": "select vec_dim('1.5,2,3') -- 3"
+  },
+  "vec_dot": {
+    "desc": "Dot product of two equal-length vectors; NULL on a dimension mismatch.",
+    "example": "select vec_dot('1,2,3', '4,5,6') -- 32.0"
+  },
+  "vec_f32_decode": {
+    "desc": "Decodes a little-endian f32 BLOB back to a comma-separated text vector; NULL for an invalid BLOB.",
+    "example": "select vec_f32_decode(vec_f32_encode('1.5,2,3')) -- 1.5,2,3"
+  },
+  "vec_f32_dot": {
+    "desc": "Dot product of two f32-encoded BLOBs of equal length, without a text round trip.",
+    "example": "select vec_f32_dot(vec_f32_encode('1,2,3'), vec_f32_encode('4,5,6')) -- 32.0"
+  },
+  "vec_f32_encode": {
+    "desc": "Encodes a text vector as a BLOB of little-endian f32 components.",
+    "example": "select hex(vec_f32_encode('1.5,2,3')) -- 0000C03F0000004000004040"
+  },
+  "vec_int8_decode": {
+    "desc": "Decodes an i8 BLOB to a comma-separated text vector.",
+    "example": "select vec_int8_decode(x'01FD7F80') -- 1,-3,127,-128"
+  },
+  "vec_int8_dot": {
+    "desc": "Integer dot product of two equal-length i8 BLOBs.",
+    "example": "select vec_int8_dot(x'0102', x'0304') -- 11"
+  },
+  "vec_int8_encode": {
+    "desc": "Encodes a text vector as one i8 byte per component (rounded and clamped to -128..127).",
+    "example": "select hex(vec_int8_encode('1.4,-2.6,300,-300')) -- 01FD7F80"
+  },
+  "vec_int8_l2": {
+    "desc": "Euclidean distance between two equal-length i8 BLOBs.",
+    "example": "select vec_int8_l2(x'0300', x'0004') -- 5.0"
+  },
+  "vec_l2": {
+    "desc": "Euclidean distance between two equal-length vectors; NULL on a dimension mismatch.",
+    "example": "select vec_l2('0,0', '3,4') -- 5.0"
+  },
+  "vec_manhattan": {
+    "desc": "Manhattan (L1) distance between two equal-length vectors; NULL on a dimension mismatch.",
+    "example": "select vec_manhattan('0,0', '3,-4') -- 7.0"
+  },
+  "vec_metric": {
+    "desc": "Computes a named vector metric between two vectors; names are l2, cosine, dot, manhattan and chebyshev (case-insensitive), and an unknown name yields NULL.",
+    "example": "select vec_metric('0,0', '3,4', 'l2') -- 5.0"
+  },
+  "vec_norm": {
+    "desc": "Euclidean (L2) norm of a comma-separated vector.",
+    "example": "select vec_norm('3,4') -- 5.0"
+  },
+  "vec_normalize": {
+    "desc": "Unit vector in the same direction, with components formatted to six decimals; NULL for a zero vector.",
+    "example": "select vec_normalize('3,4') -- 0.600000,0.800000"
+  },
+  "vec_pearson": {
+    "desc": "Pearson correlation coefficient of two equal-length vectors; NULL for a constant vector or a dimension mismatch.",
+    "example": "select vec_pearson('1,2,3', '2,4,6') -- 0.9999999999999998"
+  },
+  "vec_quantize": {
+    "desc": "Quantizes each component (clamped to 0..1) to round(x*(levels-1)), returning integers in 0..levels-1.",
+    "example": "select vec_quantize('0,0.5,1', 3) -- 0,1,2"
+  },
+  "vec_scale": {
+    "desc": "Multiplies every component of a vector by a scalar.",
+    "example": "select vec_scale('1,2', 0.5) -- 0.5,1"
+  },
+  "vec_sub": {
+    "desc": "Element-wise difference of two equal-length vectors; NULL on a dimension mismatch.",
+    "example": "select vec_sub('5,7', '2,3') -- 3,4"
+  },
+  "vec_topk": {
+    "desc": "Ranks ';'-separated candidates 'id:vector' by descending cosine similarity and returns the best k as 'id:score|...'.",
+    "example": "select vec_topk('1,0', 'a:1,0;b:0,1;c:2,0', 2) -- a:1|c:1"
+  },
+  "vec_topk_l2": {
+    "desc": "Ranks ';'-separated candidates 'id:vector' by ascending Euclidean distance and returns the best k as 'id:distance|...'.",
+    "example": "select vec_topk_l2('1,0', 'a:1,0;b:1,0', 1) -- a:0"
+  },
+  "walk_dir": {
+    "desc": "Every file below a directory recursively, sorted and joined by '|', capped at 10000 entries / 64 MiB; NULL when the path is missing."
+  },
+  "write_file": {
+    "desc": "Writes content to a path (TEXT/BLOB directly, INTEGER as decimal text), replacing the file, and returns the number of bytes written; NULL on failure."
+  },
+  "write_lines": {
+    "desc": "Writes text line by line with '\\n' terminators, replacing the file, and returns the number of bytes written; NULL on failure."
+  },
+  "xlsx_append_row": {
+    "desc": "Appends a JSON array of cell values as the last row of a sheet and returns the updated workbook BLOB; NULL for an unknown sheet or bad JSON.",
+    "example": "select xlsx_get(xlsx_append_row(xlsx_create('[[1]]'), 'Sheet1', '[2,3]'), 'Sheet1', 'B2') -- 3"
+  },
+  "xlsx_cell_date": {
+    "desc": "Converts a date-formatted cell's Excel serial number to ISO text (date, time or both); NULL when the cell is missing or not date-formatted.",
+    "example": "select xlsx_cell_date(xlsx_create_dates('[[\"2024-01-02\"]]'), 'Sheet1', 'A1') -- 2024-01-02"
+  },
+  "xlsx_cell_ref": {
+    "desc": "Value of the cell at a 1-based row and column, addressed geometrically instead of by A1 reference; NULL when out of range or missing.",
+    "example": "select xlsx_cell_ref(xlsx_create('[[1,2],[3,4]]'), 'Sheet1', 2, 2) -- 4"
+  },
+  "xlsx_cell_type": {
+    "desc": "Stored type of a cell: 'n', 's', 'inlineStr', 'str', 'b', 'e' or 'd'; NULL when the cell is missing.",
+    "example": "select xlsx_cell_type(xlsx_create('[[1,2],[3,4]]'), 'Sheet1', 'B2') -- n"
+  },
+  "xlsx_create": {
+    "desc": "Builds a single-sheet XLSX workbook BLOB from a JSON array of row arrays ('[[1,\"a\"],[2,\"b\"]]'); NULL for invalid JSON or non-array rows.",
+    "example": "select xlsx_is_xlsx(xlsx_create('[[1,2],[3,4]]')) -- 1"
+  },
+  "xlsx_create_dates": {
+    "desc": "Like xlsx_create but 'YYYY-MM-DD' strings become date cells with Excel's date style.",
+    "example": "select xlsx_cell_date(xlsx_create_dates('[[\"2024-01-02\"]]'), 'Sheet1', 'A1') -- 2024-01-02"
+  },
+  "xlsx_create_sheets": {
+    "desc": "Builds a multi-sheet XLSX workbook BLOB from a JSON object mapping valid sheet names to row arrays; NULL when the object is empty or a sheet is invalid.",
+    "example": "select xlsx_sheets(xlsx_create_sheets('{\"One\":[[1]],\"Two\":[[2]]}')) -- One|Two"
+  },
+  "xlsx_dimensions": {
+    "desc": "Used range of the first sheet as 'rows:cols' (1-based bottom-right corner, '0:0' for an empty sheet).",
+    "example": "select xlsx_dimensions(xlsx_create('[[1,2],[3,4]]')) -- 2:2"
+  },
+  "xlsx_formula": {
+    "desc": "Formula expression of a cell (shared formulas expanded), or NULL when it has none.",
+    "example": "select xlsx_formula(xlsx_create('[[1,2],[3,4]]'), 'Sheet1', 'B2') -- NULL"
+  },
+  "xlsx_get": {
+    "desc": "Value of a cell addressed by sheet name and A1-style reference, as TEXT; NULL when the sheet or cell is missing.",
+    "example": "select xlsx_get(xlsx_create('[[1,2],[3,4]]'), 'Sheet1', 'B2') -- 4"
+  },
+  "xlsx_is_xlsx": {
+    "desc": "Returns 1 when the ZIP contains 'xl/workbook.xml', 0 for a readable ZIP without it, and NULL for non-ZIP input.",
+    "example": "select xlsx_is_xlsx(xlsx_create('[[1,2]]')) -- 1"
+  },
+  "xlsx_merged_cells": {
+    "desc": "Merged ranges of a sheet joined by '|' (for example 'A1:B2|C3:D4'); an empty string when there are no merges.",
+    "example": "select xlsx_merged_cells(xlsx_create('[[1,2],[3,4]]'), 'Sheet1') -- (empty string)"
+  },
+  "xlsx_row": {
+    "desc": "Row values joined by '|' (gaps as empty strings) for a 1-based row number; NULL when the row has no cells.",
+    "example": "select xlsx_row(xlsx_create('[[1,2],[3,4]]'), 'Sheet1', 2) -- 3|4"
+  },
+  "xlsx_set_cell": {
+    "desc": "Writes a value into an A1-style cell of a sheet (INTEGER/REAL stay numeric, TEXT becomes an inline string) and returns the updated workbook; NULL for an invalid reference or sheet.",
+    "example": "select xlsx_get(xlsx_set_cell(xlsx_create('[[1]]'), 'Sheet1', 'B2', 'hi'), 'Sheet1', 'B2') -- hi"
+  },
+  "xlsx_set_row": {
+    "desc": "Replaces (or inserts) a 1-based row of a sheet with a JSON array of values and returns the updated workbook; NULL for invalid input.",
+    "example": "select xlsx_row(xlsx_set_row(xlsx_create('[[1],[2]]'), 'Sheet1', 1, '[7,8]'), 'Sheet1', 1) -- 7|8"
+  },
+  "xlsx_shared_strings": {
+    "desc": "Shared string table entries joined by '|' (empty when the workbook has none); NULL for a malformed archive.",
+    "example": "select xlsx_shared_strings(xlsx_create('[[1,2],[3,4]]')) -- (empty string)"
+  },
+  "xlsx_sheet_names_count": {
+    "desc": "Number of sheets in an XLSX BLOB; NULL for a malformed archive.",
+    "example": "select xlsx_sheet_names_count(xlsx_create('[[1,2],[3,4]]')) -- 1"
+  },
+  "xlsx_sheets": {
+    "desc": "Sheet names of an XLSX BLOB joined by '|'; NULL for a malformed archive or missing workbook.",
+    "example": "select xlsx_sheets(xlsx_create('[[1,2],[3,4]]')) -- Sheet1"
+  },
+  "xlsx_to_json": {
+    "desc": "Sheet contents as a JSON array of arrays (one per non-empty row, padded with empty strings); '[]' for an empty sheet.",
+    "example": "select xlsx_to_json(xlsx_create('[[1,2],[3,4]]'), 'Sheet1') -- [[\"1\",\"2\"],[\"3\",\"4\"]]"
+  },
+  "xlsx_validate": {
+    "desc": "Returns 1 when the BLOB is a structurally valid XLSX package with at least one resolvable worksheet, 0 otherwise; NULL input stays NULL.",
+    "example": "select xlsx_validate(xlsx_create('[[1,2]]')) -- 1"
+  },
+  "xlsx_write_to_file": {
+    "desc": "Writes a workbook BLOB to a path and returns the byte count; NULL when the path is empty, the BLOB is not an archive, or the write fails.",
+    "example": "select xlsx_write_to_file(xlsx_create('[[1,2]]'), 'vtab_out.xlsx') > 0 -- 1"
+  }
+}

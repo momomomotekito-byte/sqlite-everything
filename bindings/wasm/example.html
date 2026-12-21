@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SQLite in the browser (sql.js)</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 52rem;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      line-height: 1.5;
+    }
+    label { font-weight: 600; }
+    textarea {
+      width: 100%;
+      min-height: 8rem;
+      box-sizing: border-box;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.9rem;
+      padding: 0.5rem;
+    }
+    button { padding: 0.45rem 0.9rem; margin: 0.5rem 0 1rem; }
+    #output { overflow-x: auto; }
+    table { border-collapse: collapse; margin-bottom: 1rem; }
+    th, td {
+      border: 1px solid rgba(128, 128, 128, 0.5);
+      padding: 0.25rem 0.5rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: rgba(128, 128, 128, 0.15); }
+    .error { color: #d33; white-space: pre-wrap; }
+    .muted { opacity: 0.7; }
+  </style>
+</head>
+<body>
+  <h1>SQLite in the browser</h1>
+  <p class="muted">
+    Minimal <a href="https://sql.js.org/">sql.js</a> example: plain SQLite
+    compiled to WebAssembly. No extension is loaded.
+  </p>
+
+  <label for="sql">SQL</label>
+  <textarea id="sql">select name, score, round(score * 2, 2) as doubled
+from people
+order by score desc;
+
+select count(*) as people from people;</textarea>
+  <button id="run" type="button">Run SQL</button>
+  <div id="output" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/sql-wasm.js"></script>
+  <script>
+    // TODO(wasm): sqlite-everything is NOT available in this page.
+    // sql.js cannot load a separate .wasm extension at runtime. Using this
+    // extension requires a custom SQLite wasm build with the extension
+    // statically linked in; see README.md in this directory.
+    (async () => {
+      const SQL_VERSION = '1.17.0';
+      const sqlInput = document.getElementById('sql');
+      const runButton = document.getElementById('run');
+      const output = document.getElementById('output');
+
+      function formatValue(value) {
+        if (value === null) return 'NULL';
+        if (value instanceof Uint8Array) {
+          const hex = Array.from(value, b => b.toString(16).padStart(2, '0')).join('');
+          return "x'" + hex + "'";
+        }
+        return String(value);
+      }
+
+      function showError(err) {
+        const pre = document.createElement('pre');
+        pre.className = 'error';
+        pre.textContent = String(err && err.message ? err.message : err);
+        output.replaceChildren(pre);
+      }
+
+      function render(results) {
+        output.replaceChildren();
+        if (results.length === 0) {
+          const p = document.createElement('p');
+          p.className = 'muted';
+          p.textContent = 'Statement executed. No rows returned.';
+          output.appendChild(p);
+          return;
+        }
+        for (const result of results) {
+          const table = document.createElement('table');
+          const headRow = table.createTHead().insertRow();
+          for (const column of result.columns) {
+            const th = document.createElement('th');
+            th.textContent = column;
+            headRow.appendChild(th);
+          }
+          const body = table.createTBody();
+          for (const row of result.values) {
+            const tr = body.insertRow();
+            for (const value of row) {
+              tr.insertCell().textContent = formatValue(value);
+            }
+          }
+          output.appendChild(table);
+        }
+      }
+
+      let db;
+      try {
+        const SQL = await initSqlJs({
+          locateFile: file =>
+            `https://cdn.jsdelivr.net/npm/sql.js@${SQL_VERSION}/dist/${file}`
+        });
+        db = new SQL.Database();
+        db.run(`
+          create table people (id integer primary key, name text, score real);
+          insert into people (name, score) values
+            ('Ada', 9.5),
+            ('Grace', 8.75),
+            ('Linus', 7.25);
+        `);
+      } catch (err) {
+        showError(err);
+        return;
+      }
+
+      function run() {
+        try {
+          render(db.exec(sqlInput.value));
+        } catch (err) {
+          showError(err);
+        }
+      }
+
+      runButton.addEventListener('click', run);
+      sqlInput.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+          event.preventDefault();
+          run();
+        }
+      });
+
+      run();
+    })();
+  </script>
+</body>
+</html>

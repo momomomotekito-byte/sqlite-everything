@@ -1,0 +1,3 @@
+[build]
+# GNU ld on Windows cannot handle non-ASCII paths, so keep target/ on an ASCII path.
+target-dir = "C:/Users/Administrator/AppData/Local/Temp/opencode/sqlite-everything-target"

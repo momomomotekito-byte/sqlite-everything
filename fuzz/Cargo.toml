@@ -1,0 +1,30 @@
+[package]
+name = "sqlite-everything-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.sqlite_everything]
+path = ".."
+
+# 独立ワークスペースにする（親リポジトリの Cargo.toml は変更しない）。
+# 親が [workspace] を持つ構成なら、このセクションを外して
+# 親の workspace.members に "fuzz" を加える。
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "fuzz_sql"
+path = "fuzz_targets/fuzz_sql.rs"
+test = false
+doc = false
+bench = false
+
+[profile.release]
+debug = true

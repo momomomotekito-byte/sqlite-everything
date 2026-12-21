@@ -1,0 +1,486 @@
+{
+  "slugify": {
+    "desc": "Converts text into a URL slug: lowercases it, turns every run of non-alphanumeric characters into a single `-` and drops leading/trailing dashes. Unicode letters and digits are kept (`Café au lait` -> `café-au-lait`). NULL or REAL input is an error.",
+    "example": "select slugify('Hello, World!') -- hello-world"
+  },
+  "normalize_ws": {
+    "desc": "Collapses every run of whitespace into one space and trims both ends. NULL input is an error.",
+    "example": "select normalize_ws('  a   b  ') -- a b"
+  },
+  "title_case": {
+    "desc": "Uppercases the first alphanumeric character of every whitespace-separated word, leaving all other characters and the original whitespace untouched. NULL input is an error.",
+    "example": "select title_case('hello world') -- Hello World"
+  },
+  "camel_case": {
+    "desc": "Joins alphanumeric words in lower camel case: the first word is lowercase and every later word is capitalized (`hello world` -> `helloWorld`). NULL input is an error.",
+    "example": "select camel_case('hello world') -- helloWorld"
+  },
+  "snake_case": {
+    "desc": "Joins alphanumeric words in lowercase separated by `_` (`Hello, World!` -> `hello_world`). NULL input is an error.",
+    "example": "select snake_case('Hello, World!') -- hello_world"
+  },
+  "word_count": {
+    "desc": "Counts whitespace-separated words in the text. NULL input is an error.",
+    "example": "select word_count('one two three') -- 3"
+  },
+  "reverse": {
+    "desc": "Reverses the Unicode scalar values of the text; combining marks and emoji sequences may be split (use `reverse_graphemes` for those). NULL input is an error.",
+    "example": "select reverse('abc') -- cba"
+  },
+  "truncate": {
+    "desc": "Keeps at most `n` characters (Unicode scalar values, never splitting a UTF-8 character). `n` is truncated toward zero and negative values count as 0, so `n = 0` gives ''. NULL input or a non-finite count is an error.",
+    "example": "select truncate('abcdef', 3) -- abc"
+  },
+  "strip_html": {
+    "desc": "Removes HTML/XML tags but keeps text content; comments are dropped, CDATA content is kept, a `>` inside quotes does not close a tag and a `<` that does not start markup stays literal. NULL input is an error.",
+    "example": "select strip_html('<b>hi</b> there') -- hi there"
+  },
+  "split_part": {
+    "desc": "Splits on `sep` and returns the `n`-th part (1-based; negative counts from the end, -1 is the last). `n = 0` or an out-of-range index returns ''. An empty `sep` makes the whole string part 1 (and -1). NULL input is an error.",
+    "example": "select split_part('a,b,c', ',', 2) -- b"
+  },
+  "repeat": {
+    "desc": "Repeats the text `n` times; `n <= 0` or empty input returns ''. Raises an error when the result would exceed 16 MiB. NULL input is an error.",
+    "example": "select repeat('ab', 3) -- ababab"
+  },
+  "pad_left": {
+    "desc": "Left-pads the text to `width` characters by cycling `fill`. Text already wide enough and an empty `fill` are returned unchanged; width is clamped to 1,000,000. NULL input is an error.",
+    "example": "select pad_left('7', 3, '0') -- 007"
+  },
+  "pad_right": {
+    "desc": "Right-pads the text to `width` characters by cycling `fill`. Text already wide enough and an empty `fill` are returned unchanged; width is clamped to 1,000,000. NULL input is an error.",
+    "example": "select pad_right('7', 3, '0') -- 700"
+  },
+  "levenshtein": {
+    "desc": "Character-based Levenshtein edit distance between two texts. With an optional third argument `max` the search is bounded: the exact distance is returned when it is <= max, otherwise `max + 1`. NULL input is an error.",
+    "example": "select levenshtein('kitten', 'sitting') -- 3"
+  },
+  "jaro": {
+    "desc": "Jaro similarity in 0.0..=1.0 between two texts, counted in characters; two empty strings give 1.0 and one empty string gives 0.0. NULL input is an error.",
+    "example": "select jaro('martha', 'marhta') -- 0.9444444444444445"
+  },
+  "similarity": {
+    "desc": "Normalized Levenshtein similarity `1 - distance / max(char_len(a), char_len(b))` in 0..1; 1.0 when both are empty. NULL input is an error.",
+    "example": "select similarity('abc', 'abd') -- 0.6666666666666667"
+  },
+  "soundex": {
+    "desc": "American Soundex code (first letter plus three digits, e.g. `Robert` -> `R163`). Non-letters are ignored, H/W do not reset the previous code, and input without ASCII letters gives ''. NULL input is an error.",
+    "example": "select soundex('Robert') -- R163"
+  },
+  "unaccent": {
+    "desc": "Folds common accented Latin letters to their ASCII base letters and drops combining diacritical marks U+0300..U+036F; unmapped characters are kept unchanged. NULL input is an error.",
+    "example": "select unaccent('Crème brûlée') -- Creme brulee"
+  },
+  "casefold": {
+    "desc": "Unicode-aware case folding: lowercase plus special cases such as `ß` -> `ss`, final sigma -> `σ` and ligatures `ﬁ` -> `fi`. NULL input is an error.",
+    "example": "select casefold('HELLO ß') -- hello ss"
+  },
+  "starts_with_ci": {
+    "desc": "Returns 1 when the first text starts with the second, compared case-insensitively after case folding, else 0. NULL input is an error.",
+    "example": "select starts_with_ci('Hello', 'he') -- 1"
+  },
+  "ends_with_ci": {
+    "desc": "Returns 1 when the first text ends with the second, compared case-insensitively after case folding, else 0. NULL input is an error.",
+    "example": "select ends_with_ci('Hello', 'LO') -- 1"
+  },
+  "escape_like": {
+    "desc": "Escapes `\\`, `%` and `_` with a backslash so the text can be embedded literally in a LIKE pattern used with `ESCAPE '\\'`. NULL input is an error.",
+    "example": "select escape_like('50%_') -- 50\\%\\_"
+  },
+  "regexp": {
+    "desc": "Returns 1 when `arg2` matches the regular expression `arg1`, else 0 (the pattern comes first, matching the `regexp` operator). An invalid pattern yields 0. NULL input is an error.",
+    "example": "select regexp('^a', 'abc') -- 1"
+  },
+  "regex_match": {
+    "desc": "Returns 1 when the first argument (text) matches the second (pattern), else 0. An invalid pattern yields 0. NULL input is an error.",
+    "example": "select regex_match('abc', '^a') -- 1"
+  },
+  "regex_extract": {
+    "desc": "Returns the first capture group (or the whole match when there is none) of `pattern` in `text`, or NULL when there is no match or the pattern is invalid. NULL input is an error.",
+    "example": "select regex_extract('abc123', '(\\d+)') -- 123"
+  },
+  "regex_replace": {
+    "desc": "Replaces every match of `pattern` in `text` with `replacement` (regex replacement syntax such as `$1`). An invalid pattern returns the input unchanged. NULL input is an error.",
+    "example": "select regex_replace('abc123', '\\d+', '#') -- abc#"
+  },
+  "wrap_text": {
+    "desc": "Wraps each line at word boundaries to at most `width` characters, preserving existing newlines (including CRLF); words longer than `width` are left intact and width 0 disables wrapping. Widths accept REAL and are truncated; negative or NaN widths act as 0. NULL input is an error.",
+    "example": "select wrap_text('the quick brown fox', 10) -- the quick\\nbrown fox"
+  },
+  "wrap_hard": {
+    "desc": "Like `wrap_text` but breaks words longer than `width`, so every line is at most `width` characters except leading indentation on the first line. Width 0 disables wrapping. NULL input is an error.",
+    "example": "select wrap_hard('abcdefgh ij', 4) -- abcd\\nefgh\\nij"
+  },
+  "rewrap": {
+    "desc": "Collapses all whitespace (including newlines) to single spaces, then wraps at `width` like `wrap_text`; width 0 only collapses. NULL input is an error.",
+    "example": "select rewrap('one two'||char(10)||'three', 7) -- one two\\nthree"
+  },
+  "indent_text": {
+    "desc": "Prefixes every non-empty line with `n` spaces, preserving line endings; total added padding is capped at 8 MiB so a huge `n` cannot exhaust memory. NULL input is an error.",
+    "example": "select indent_text('a'||char(10)||'b', 2) -- '  a\\n  b'"
+  },
+  "dedent_text": {
+    "desc": "Removes the longest common leading run of spaces/tabs from all non-blank lines, matching the prefix exactly (mixing tabs and spaces removes only what both share). Text without common indentation is returned unchanged. NULL input is an error.",
+    "example": "select dedent_text('  a'||char(10)||'  b') -- 'a\\nb'"
+  },
+  "center_text": {
+    "desc": "Centers every line within `width` characters using `fill` (spaces when empty); wider and empty lines are left unchanged, an odd remainder goes to the right, and padding is capped. NULL input is an error.",
+    "example": "select center_text('ab', 6, '-') -- --ab--"
+  },
+  "quote_text": {
+    "desc": "Wraps the text in double quotes, escaping embedded backslashes and double quotes with a backslash, so `unquote_text` can restore it. NULL input is an error.",
+    "example": "select quote_text('say \"hi\"') -- \"say \\\"hi\\\"\""
+  },
+  "unquote_text": {
+    "desc": "Removes one matching pair of surrounding single/double quotes and resolves backslash escapes (`\\n`, `\\t`, `\\r`, `\\\"`, `\\\\`); unknown escapes keep the escaped character and a dangling backslash is kept. NULL input is an error.",
+    "example": "select unquote_text('\"abc\"') -- abc"
+  },
+  "common_prefix_lines": {
+    "desc": "Longest common prefix of the two texts measured in whole lines, joined with newlines (no trailing newline unless the shared part itself ends with one). NULL input is an error.",
+    "example": "select common_prefix_lines('a'||char(10)||'b'||char(10)||'c', 'a'||char(10)||'b'||char(10)||'d') -- 'a\\nb'"
+  },
+  "squish": {
+    "desc": "Collapses every run of whitespace to a single space and trims both ends. NULL input is an error.",
+    "example": "select squish('  a   b ') -- a b"
+  },
+  "ellipsis": {
+    "desc": "Shortens the text to at most `n` characters and appends `…` when it was longer; `n = 0` gives '' and strings already within `n` are returned as-is. Counts characters, never bytes. NULL input is an error.",
+    "example": "select ellipsis('abcdef', 3) -- abc…"
+  },
+  "strip_prefix": {
+    "desc": "Removes `prefix` from the start of the text when present, otherwise returns the text unchanged. NULL input is an error.",
+    "example": "select strip_prefix('foobar', 'foo') -- bar"
+  },
+  "strip_suffix": {
+    "desc": "Removes `suffix` from the end of the text when present, otherwise returns the text unchanged. NULL input is an error.",
+    "example": "select strip_suffix('foobar', 'bar') -- foo"
+  },
+  "strip_accents_deep": {
+    "desc": "Removes diacritics: drops combining marks U+0300..U+036F and folds precomposed Latin-1 letters to base letters (`Crème brûlée` -> `Creme brulee`); other characters are kept. NULL input is an error.",
+    "example": "select strip_accents_deep('Crème brûlée') -- Creme brulee"
+  },
+  "script_counts": {
+    "desc": "Counts letters per script and returns a compact JSON object with the keys latin, cjk, hiragana, katakana, hangul, cyrillic, arabic and other; digits, punctuation, symbols and combining marks are ignored, and letters of unlisted scripts count as other. NULL input is an error.",
+    "example": "select script_counts('abc 日本') -- {\"latin\":3,\"cjk\":2,\"hiragana\":0,\"katakana\":0,\"hangul\":0,\"cyrillic\":0,\"arabic\":0,\"other\":0}"
+  },
+  "is_rtl": {
+    "desc": "Returns 1 when the text contains a character from the Hebrew or Arabic script blocks, else 0. NULL input is an error.",
+    "example": "select is_rtl('hello مرحبا') -- 1"
+  },
+  "bidi_strip": {
+    "desc": "Removes bidirectional control characters: LRM/RLM (U+200E/U+200F), embeddings/overrides (U+202A..U+202E) and isolates (U+2066..U+2069). NULL input is an error.",
+    "example": "select bidi_strip('a'||char(8206)||'b') -- ab"
+  },
+  "zero_width_strip": {
+    "desc": "Removes zero-width characters ZWSP/ZWNJ/ZWJ (U+200B..U+200D), the word joiner (U+2060) and the BOM / zero-width no-break space (U+FEFF). NULL input is an error.",
+    "example": "select zero_width_strip('a'||char(8203)||'b') -- ab"
+  },
+  "normalize_newlines": {
+    "desc": "Converts CRLF and lone CR line endings to LF. NULL input is an error.",
+    "example": "select normalize_newlines('a'||char(13,10)||'b'||char(13)||'c') -- 'a\\nb\\nc'"
+  },
+  "visible_width": {
+    "desc": "Approximate terminal display width: 0 for combining/zero-width/control characters, 2 for CJK/emoji/fullwidth characters and 1 otherwise, skipping ANSI escape sequences. Emoji ZWJ sequences are counted per code point. NULL input is an error.",
+    "example": "select visible_width('日本') -- 4"
+  },
+  "ansi_strip": {
+    "desc": "Removes ANSI escape sequences (CSI like `ESC[31m`, OSC like `ESC]8;;url`, and simple two-character escapes), keeping all other text untouched. NULL input is an error.",
+    "example": "select ansi_strip(char(27)||'[31mred'||char(27)||'[0m') -- red"
+  },
+  "ansi_len": {
+    "desc": "Number of characters left after ANSI escape sequences are removed. NULL input is an error.",
+    "example": "select ansi_len(char(27)||'[31mred'||char(27)||'[0m') -- 3"
+  },
+  "truncate_width": {
+    "desc": "Truncates to at most `width` terminal cells and appends `…` when something was cut; strings that already fit are returned unchanged (ANSI included), one cell is reserved for the ellipsis, and a non-positive width yields ''. Width accepts REAL and is truncated. NULL input is an error.",
+    "example": "select truncate_width('abcdef', 3) -- ab…"
+  },
+  "char_count": {
+    "desc": "Number of Unicode scalar values (characters) in the text. NULL input is an error.",
+    "example": "select char_count('日本語') -- 3"
+  },
+  "byte_len": {
+    "desc": "Length of the text in UTF-8 bytes. NULL input is an error.",
+    "example": "select byte_len('日本語') -- 9"
+  },
+  "codepoint": {
+    "desc": "Code point of the first character, or -1 for empty text. NULL input is an error.",
+    "example": "select codepoint('A') -- 65"
+  },
+  "from_codepoint": {
+    "desc": "Character for a code point, or NULL when it is invalid (negative, above U+10FFFF or a lone surrogate). Accepts REAL and numeric TEXT like CAST-to-INTEGER; NULL, BLOB or non-numeric TEXT is an error.",
+    "example": "select from_codepoint(65) -- A"
+  },
+  "to_codepoints": {
+    "desc": "Space-separated decimal code points of every character (`65 66 67`). NULL input is an error.",
+    "example": "select to_codepoints('AB') -- '65 66'"
+  },
+  "from_codepoints": {
+    "desc": "Builds a string from whitespace-separated decimal code points, skipping tokens that are not valid code points (non-numeric, negative, overflowing, surrogates or above U+10FFFF). NULL input is an error.",
+    "example": "select from_codepoints('65 66') -- AB"
+  },
+  "is_ascii_text": {
+    "desc": "Returns 1 when every character is ASCII, else 0. NULL input is an error.",
+    "example": "select is_ascii_text('abc') -- 1"
+  },
+  "char_at": {
+    "desc": "Returns the `i`-th character (0-based; negative counts from the end, -1 is the last), or '' when out of range. NULL input is an error.",
+    "example": "select char_at('abc', -1) -- c"
+  },
+  "display_width": {
+    "desc": "Approximate terminal width: 0 for combining marks, 2 for wide CJK/fullwidth/emoji characters and 1 otherwise (East Asian Ambiguous counts as 1). NULL input is an error.",
+    "example": "select display_width('日本') -- 4"
+  },
+  "reverse_graphemes": {
+    "desc": "Reverses the text at an approximate grapheme level, keeping combining marks, variation selectors, emoji modifiers, ZWJ sequences and regional-indicator flag pairs attached to their base. NULL input is an error.",
+    "example": "select reverse_graphemes('abc') -- cba"
+  },
+  "to_fullwidth": {
+    "desc": "Maps printable ASCII U+0021..U+007E to fullwidth U+FF01..U+FF5E and the ASCII space to U+3000; other characters (including kana) are unchanged. NULL input is an error.",
+    "example": "select to_fullwidth('ABC') -- ＡＢＣ"
+  },
+  "to_halfwidth": {
+    "desc": "Maps fullwidth ASCII U+FF01..U+FF5E back to ASCII and U+3000 to a space; kana is left unchanged. NULL input is an error.",
+    "example": "select to_halfwidth('ＡＢＣ') -- ABC"
+  },
+  "normalize_width": {
+    "desc": "Folds fullwidth ASCII letters and digits to halfwidth and U+3000 to a space while preserving kana and fullwidth punctuation, for search normalization. NULL input is an error.",
+    "example": "select normalize_width('ＡＢ１') -- AB1"
+  },
+  "is_cjk": {
+    "desc": "Returns 1 when the first character is CJK (Han ideograph, kana, Hangul, Bopomofo, CJK punctuation or fullwidth forms), else 0 including empty text. NULL input is an error.",
+    "example": "select is_cjk('日本') -- 1"
+  },
+  "is_control": {
+    "desc": "Returns 1 when the first character is a Unicode control character (general category Cc, e.g. tab/newline), else 0 including empty text. NULL input is an error.",
+    "example": "select is_control(char(9)) -- 1"
+  },
+  "entropy_bits": {
+    "desc": "Total Shannon entropy in bits (per-symbol entropy times symbol count) of the text; empty input gives 0. NULL input is an error.",
+    "example": "select entropy_bits('aabb') -- 4.0"
+  },
+  "hamming_hex": {
+    "desc": "Hamming distance between two hex strings compared nibble by nibble; non-hex characters are ignored entirely and a length difference adds one penalty per extra nibble (so odd lengths are handled like any mismatch). NULL input is an error.",
+    "example": "select hamming_hex('ff', '00') -- 8"
+  },
+  "hamming_text": {
+    "desc": "Number of differing characters over the common prefix plus the length difference, so the result is at least the difference in character counts. NULL input is an error.",
+    "example": "select hamming_text('abc', 'abd') -- 1"
+  },
+  "jaccard_tokens": {
+    "desc": "Jaccard similarity of the whitespace-separated token sets; two empty inputs give 1.0 and one empty input gives 0.0. NULL input is an error.",
+    "example": "select jaccard_tokens('a b c', 'b c d') -- 0.5"
+  },
+  "dice_coefficient": {
+    "desc": "Sørensen–Dice coefficient over whitespace token multisets: `2*sum(min(count_a,count_b)) / (total_a + total_b)`; two empty inputs give 1.0 and one empty gives 0.0. NULL input is an error.",
+    "example": "select dice_coefficient('a b a', 'a b b') -- 0.6666666666666666"
+  },
+  "cosine_tokens": {
+    "desc": "Cosine similarity of the whitespace-token frequency vectors, clamped to [-1, 1]; returns 0.0 when either vector is empty. NULL input is an error.",
+    "example": "select cosine_tokens('a b', 'b a') -- 0.9999999999999998"
+  },
+  "levenshtein_ratio": {
+    "desc": "Normalized Levenshtein similarity `1 - distance / max(len(a), len(b))` in 0..1; two empty strings give 1.0. NULL input is an error.",
+    "example": "select levenshtein_ratio('kitten', 'sitting') -- 0.5714285714285714"
+  },
+  "tf_most_common": {
+    "desc": "The `n` most frequent whitespace tokens as `word:count|word2:count2`, with ties ordered by token; `n <= 0` gives ''. Tokens are emitted verbatim. NULL input is an error.",
+    "example": "select tf_most_common('b a b c b a', 2) -- b:3|a:2"
+  },
+  "char_frequency": {
+    "desc": "JSON object of per-character counts, ordered by count descending then character ascending, with JSON-escaped keys; empty input gives `{}`. NULL input is an error.",
+    "example": "select char_frequency('aba') -- {\"a\":2,\"b\":1}"
+  },
+  "compression_estimate": {
+    "desc": "Crude compressibility estimate in 0..1: per-symbol Shannon entropy divided by 8 (the entropy of uniform bytes); lower means more compressible. NULL input is an error.",
+    "example": "select compression_estimate('ab') -- 0.125"
+  },
+  "unique_ratio": {
+    "desc": "Distinct characters divided by total characters; 0.0 for empty input. NULL input is an error.",
+    "example": "select unique_ratio('aabb') -- 0.5"
+  },
+  "simhash": {
+    "desc": "64-bit SimHash of the whitespace tokens (FNV-1a per token) returned as the signed i64 reinterpretation; order-independent, 0 for empty input, intended for near-duplicate detection. NULL input is an error.",
+    "example": "select simhash('a b') -- -5808556873153912700"
+  },
+  "minhash_signature": {
+    "desc": "MinHash signature `h0|h1|...` with one minimum hash per seed; `n` is clamped to 1..=256, and `n <= 0` or empty input gives ''. Order-independent and duplicate-insensitive. NULL input is an error.",
+    "example": "select minhash_signature('a b', 2) -- '6973244871359608700|4969992940600680304'"
+  },
+  "token_overlap_ratio": {
+    "desc": "Overlap coefficient `|A∩B| / min(|A|,|B|)` of the whitespace token sets (1.0 when one set contains the other); two empty inputs give 1.0 and one empty gives 0.0. NULL input is an error.",
+    "example": "select token_overlap_ratio('a b', 'b c') -- 0.5"
+  },
+  "md_to_text": {
+    "desc": "Converts Markdown to plain text, removing heading, emphasis, link/image, code and list markers while keeping content; fenced code bodies stay verbatim and a leading BOM is ignored. NULL input is an error.",
+    "example": "select md_to_text('# Title **bold**') -- Title bold"
+  },
+  "md_headings": {
+    "desc": "All ATX headings outside fenced code blocks as `h1:Title|h2:Sub` in document order; closing hash sequences are removed from titles. NULL input is an error.",
+    "example": "select md_headings('# A'||char(10)||'## B') -- h1:A|h2:B"
+  },
+  "md_links": {
+    "desc": "All inline links (images excluded) as `text:url|text2:url2`; link titles are dropped and escaped brackets are not openers. NULL input is an error.",
+    "example": "select md_links('[x](y)') -- x:y"
+  },
+  "md_code_blocks": {
+    "desc": "Number of complete fenced code blocks; a closer must use the same fence character and be at least as long, and unterminated blocks are not counted. NULL input is an error.",
+    "example": "select md_code_blocks('```'||char(10)||'x'||char(10)||'```') -- 1"
+  },
+  "md_word_count": {
+    "desc": "Counts runs of alphanumeric characters (punctuation excluded) in the Markdown text. NULL input is an error.",
+    "example": "select md_word_count('Hello, world!') -- 2"
+  },
+  "md_is_heading": {
+    "desc": "Returns 1 when the line is an ATX heading (`#`..`######` followed by a space or end of line), else 0; `#hashtag` and seven or more hashes are not headings. NULL input is an error.",
+    "example": "select md_is_heading('## Sub') -- 1"
+  },
+  "md_strip_comments": {
+    "desc": "Removes every `<!-- ... -->` HTML comment; an unterminated comment drops the remainder of the input. NULL input is an error.",
+    "example": "select md_strip_comments('a<!-- x -->b') -- ab"
+  },
+  "md_tables": {
+    "desc": "Pipe tables outside code blocks as one JSON-ish object per data row (e.g. `{\"name\":\"Alice\"}`), using header cells as keys and escaping `\\|` as a literal pipe. NULL input is an error.",
+    "example": "select md_tables('|a|b|'||char(10)||'|---|---|'||char(10)||'|1|2|') -- {\"a\":\"1\",\"b\":\"2\"}"
+  },
+  "md_tasks": {
+    "desc": "Task list items as `- [x] done|- [ ] todo`, accepting `-`, `*` or `+` bullets, `x`/`X` as checked, and skipping items inside code blocks. NULL input is an error.",
+    "example": "select md_tasks('- [x] done'||char(10)||'- [ ] todo') -- - [x] done|- [ ] todo"
+  },
+  "md_frontmatter": {
+    "desc": "Contents of a leading YAML front-matter block (`---` ... `---` or `...`) without the fences, or '' when there is no terminated block; a leading BOM is ignored. NULL input is an error.",
+    "example": "select md_frontmatter('---'||char(10)||'a: 1'||char(10)||'---') -- 'a: 1'"
+  },
+  "md_headings_count": {
+    "desc": "Number of ATX headings outside fenced code blocks. NULL input is an error.",
+    "example": "select md_headings_count('# A'||char(10)||'## B') -- 2"
+  },
+  "md_anchor": {
+    "desc": "GitHub-style heading anchor: trims, lowercases, keeps letters/digits/`_`/`-` and turns whitespace into `-` (other punctuation is dropped). NULL input is an error.",
+    "example": "select md_anchor('Hello World!') -- hello-world"
+  },
+  "html_title": {
+    "desc": "Inner text of the first `<title>` element, whitespace-collapsed and entity-decoded, or NULL when there is no title. NULL input is an error.",
+    "example": "select html_title('<title>Hi</title>') -- Hi"
+  },
+  "html_text": {
+    "desc": "Visible text: tags are dropped, script/style/title contents are skipped, CDATA is kept, entities are decoded and whitespace is collapsed; block elements act as word breaks. NULL input is an error.",
+    "example": "select html_text('<p>a <b>b</b></p>') -- a b"
+  },
+  "html_elements": {
+    "desc": "Every start tag named `tag` (case-insensitive) as raw text including its attributes, joined with `|`; '' when there is none or `tag` is empty. NULL input is an error.",
+    "example": "select html_elements('<p>a</p><p>b</p>', 'p') -- <p>|<p>"
+  },
+  "html_attr": {
+    "desc": "Attribute value `attr` of the first `tag` element that carries it (`tag` and `attr` match case-insensitively, the value is entity-decoded), or NULL when no such attribute exists. NULL input is an error.",
+    "example": "select html_attr('<a href=\"x\">1</a>', 'a', 'href') -- x"
+  },
+  "html_links": {
+    "desc": "Distinct `href` values of `<a>` tags in document order, joined with `|`; empty values are ignored. NULL input is an error.",
+    "example": "select html_links('<a href=\"x\">1</a><a href=\"y\">2</a>') -- x|y"
+  },
+  "html_meta": {
+    "desc": "`content` of the first `<meta name=\"...\">` whose name matches case-insensitively, entity-decoded, or NULL when there is none. NULL input is an error.",
+    "example": "select html_meta('<meta name=\"description\" content=\"d\">', 'description') -- d"
+  },
+  "html_strip_scripts": {
+    "desc": "Removes `<script>...</script>` and `<style>...</style>` elements with their contents; everything else is left byte-for-byte intact (a self-closing `<script/>` is not removed, an unterminated script runs to the end). NULL input is an error.",
+    "example": "select html_strip_scripts('a<script>x</script>b') -- ab"
+  },
+  "html_table_rows": {
+    "desc": "Table rows as text: cells of one row joined with `|`, rows joined with `:`; only `td`/`th` are collected, cell text is tag-stripped, entity-decoded and whitespace-collapsed, and empty cells are kept. NULL input is an error.",
+    "example": "select html_table_rows('<table><tr><td>a</td><td>b</td></tr><tr><td>c</td></tr></table>') -- a|b:c"
+  },
+  "html_img_srcs": {
+    "desc": "`src` values of `<img>` tags in document order, joined with `|`; empty values are ignored and duplicates are kept. NULL input is an error.",
+    "example": "select html_img_srcs('<img src=\"a.png\"><img src=\"b.png\">') -- a.png|b.png"
+  },
+  "html_is_well_formed": {
+    "desc": "Shallow balance check: 1 when every start tag is closed by a same-name end tag (void and self-closing elements excepted), else 0; empty input is 1. Optional HTML end tags are not inferred, so ordinary tag soup often yields 0. NULL input is an error.",
+    "example": "select html_is_well_formed('<p>x</p>') -- 1"
+  },
+  "html_pro_select": {
+    "desc": "Whitespace-collapsed text of every element matching the CSS selector, joined with `|` in document order (elements without text contribute an empty part). Returns NULL when the selector is invalid or an argument is NULL, non-text or over 64 MiB.",
+    "example": "select html_pro_select('<p>a</p><p>b</p>', 'p') -- a|b"
+  },
+  "html_pro_select_attr": {
+    "desc": "Value of attribute `attr` (matched case-insensitively) for every element matching `css`, joined with `|`; elements without the attribute are skipped and empty values are kept. Returns NULL when `css` is invalid, `attr` is empty, or an argument is NULL/non-text/too large.",
+    "example": "select html_pro_select_attr('<a href=\"x\">1</a>', 'a', 'href') -- x"
+  },
+  "html_pro_select_count": {
+    "desc": "Number of elements matching `css`, or NULL when the selector is invalid or an argument is NULL/non-text/too large.",
+    "example": "select html_pro_select_count('<p>a</p><p>b</p>', 'p') -- 2"
+  },
+  "html_pro_select_html": {
+    "desc": "Outer HTML of every element matching `css`, re-serialized by html5ever and joined with `|` in document order; NULL when the selector is invalid or an argument is invalid.",
+    "example": "select html_pro_select_html('<p>a</p>', 'p') -- <p>a</p>"
+  },
+  "html_pro_text": {
+    "desc": "Visible text of `<body>`: script/style contents removed, block elements act as word breaks and whitespace is collapsed. Returns NULL for NULL, non-text or oversized input.",
+    "example": "select html_pro_text('<body><p>a</p><p>b</p></body>') -- a b"
+  },
+  "html_pro_links": {
+    "desc": "`href` values of `<a href>` elements in document order joined with `|`; empty values are dropped and duplicates kept. Returns NULL for NULL, non-text or oversized input.",
+    "example": "select html_pro_links('<a href=\"x\">1</a>') -- x"
+  },
+  "html_pro_meta": {
+    "desc": "`<meta name=\"...\">` entries as `name=content` joined with `|` in document order; metas without a name are ignored, a missing content becomes an empty value, and `property`/`http-equiv` metas are not reported. Returns NULL for NULL, non-text or oversized input.",
+    "example": "select html_pro_meta('<meta name=\"d\" content=\"v\">') -- d=v"
+  },
+  "html_pro_tables": {
+    "desc": "Every `<table>` as a JSON array of `{\"headers\":[...],\"rows\":[[...]]}` objects in document order; the first row becomes headers when it contains a `<th>`, all other rows are data, and nested table rows stay with their own table. Returns NULL for NULL, non-text or oversized input.",
+    "example": "select html_pro_tables('<table><tr><th>h</th></tr><tr><td>1</td></tr></table>') -- [{\"headers\":[\"h\"],\"rows\":[[\"1\"]]}]"
+  },
+  "html_pro_parse_ok": {
+    "desc": "Returns 1 for a non-empty document and 0 for empty or whitespace-only input (html5ever never fails to parse). Returns NULL for NULL, non-text or oversized input.",
+    "example": "select html_pro_parse_ok('<p>x</p>') -- 1"
+  },
+  "html_pro_clean": {
+    "desc": "The document parsed and re-serialized by html5ever: normalized nesting, implied html/head/body elements made explicit and attributes re-quoted. Empty or whitespace-only input gives '', and NULL/non-text/oversized input gives NULL.",
+    "example": "select html_pro_clean('<p>x</p>') -- <html><head></head><body><p>x</p></body></html>"
+  },
+  "xml_escape": {
+    "desc": "Escapes the five XML special characters `& < > \" '` (`'` becomes `&#39;`). NULL input is an error.",
+    "example": "select xml_escape('<a&b>') -- &lt;a&amp;b&gt;"
+  },
+  "xml_unescape": {
+    "desc": "Reverses `xml_escape`: decodes the named XML entities and numeric references (`&#65;`, `&#x41;`); unknown references and characters outside the XML 1.0 range are left untouched. NULL input is an error.",
+    "example": "select xml_unescape('&lt;a&amp;b&gt;') -- <a&b>"
+  },
+  "xml_tag_text": {
+    "desc": "Inner text of every `<tag>...</tag>` pair joined with `|`; matching is case-sensitive, nested same-name tags are balanced by depth, and comments, CDATA and processing instructions are not treated as tags. NULL input is an error.",
+    "example": "select xml_tag_text('<a>1</a><a>2</a>', 'a') -- 1|2"
+  },
+  "xml_first_tag_text": {
+    "desc": "Inner text of the first `<tag>...</tag>` pair (same matching rules as `xml_tag_text`), or NULL when there is none. NULL input is an error.",
+    "example": "select xml_first_tag_text('<a>1</a><a>2</a>', 'a') -- 1"
+  },
+  "xml_has_tag": {
+    "desc": "Returns 1 when a start tag named `tag` exists (case-sensitive), else 0; an empty tag name gives 0. NULL input is an error.",
+    "example": "select xml_has_tag('<a/>', 'a') -- 1"
+  },
+  "xml_attr": {
+    "desc": "Value of the first `attr=\"value\"` (or single-quoted) attribute in a start tag, verbatim without entity decoding, or NULL when absent; text, comments, CDATA and processing instructions are ignored. NULL input is an error.",
+    "example": "select xml_attr('<a href=\"x\">t</a>', 'href') -- x"
+  },
+  "xml_tags": {
+    "desc": "Distinct start tag names in document order joined with `|`, keeping namespace prefixes; closing tags, comments, processing instructions, CDATA and declarations are skipped. NULL input is an error.",
+    "example": "select xml_tags('<a><b/></a>') -- a|b"
+  },
+  "xml_root": {
+    "desc": "Name of the root element (the first start tag, skipping comments/PIs/declarations/CDATA), keeping namespace prefixes, or NULL when the document has no element. NULL input is an error.",
+    "example": "select xml_root('<?xml version=\"1.0\"?><root><a/></root>') -- root"
+  },
+  "xml_cdata": {
+    "desc": "Contents of every CDATA section joined with `|`; empty sections are kept (two empty sections give `|`) and an unterminated section runs to the end of the input. NULL input is an error.",
+    "example": "select xml_cdata('<![CDATA[x]]>') -- x"
+  },
+  "xml_strip_comments": {
+    "desc": "Removes `<!-- ... -->` comments and leaves every other byte untouched (including comment-like text inside CDATA); an unterminated comment removes the rest of the input. NULL input is an error.",
+    "example": "select xml_strip_comments('a<!-- x -->b') -- ab"
+  },
+  "xml_well_formed": {
+    "desc": "Shallow check: 1 when start and end tags are balanced and the document has exactly one top-level element, else 0; comments, CDATA, PIs and declarations are skipped and tag names are case-sensitive. Text content, attribute syntax and namespaces are not validated. NULL input is an error.",
+    "example": "select xml_well_formed('<a><b/></a>') -- 1"
+  }
+}

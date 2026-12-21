@@ -1,0 +1,378 @@
+{
+  "sha256": {
+    "desc": "Returns the lowercase hex SHA-256 digest (64 characters) of the argument bytes. Accepts TEXT or BLOB; NULL or any other type raises an SQL error.",
+    "example": "select sha256('abc') -- ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+  },
+  "sha512": {
+    "desc": "Returns the lowercase hex SHA-512 digest (128 characters) of the argument bytes. Accepts TEXT or BLOB; NULL or any other type raises an SQL error.",
+    "example": "select sha512('abc') -- ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"
+  },
+  "blake3": {
+    "desc": "Returns the lowercase hex BLAKE3 digest (64 characters) of the argument bytes. Accepts TEXT or BLOB; NULL or any other type raises an SQL error.",
+    "example": "select blake3('abc') -- 6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85"
+  },
+  "hmac_sha256": {
+    "desc": "Computes HMAC-SHA256 of the message (second argument) with the key (first argument) and returns 64 lowercase hex characters. Both arguments accept TEXT or BLOB, and any key length including empty is valid.",
+    "example": "select hmac_sha256('key','msg') -- 2d93cbc1be167bcb1637a4a23cbff01a7878f0c50ee833954ea5221bb1b8c628"
+  },
+  "hmac_sha512": {
+    "desc": "Computes HMAC-SHA512 of the message (second argument) with the key (first argument) and returns 128 lowercase hex characters. Both arguments accept TEXT or BLOB, and any key length including empty is valid.",
+    "example": "select hmac_sha512('key','msg') -- 1e4b55b925ccc28ed90d9d18fc2393fcbe164c0d84e67e173cc5aa486b7afc106633c66bdc309076f5f8d9fdbbb62456f894f2c23377fbcc12f4ab2940eb6d70"
+  },
+  "hex_encode": {
+    "desc": "Encodes the argument bytes as lowercase hexadecimal TEXT. Accepts TEXT or BLOB; NULL or any other type raises an SQL error.",
+    "example": "select hex_encode('hi') -- 6869"
+  },
+  "hex_decode": {
+    "desc": "Decodes hexadecimal TEXT, ignoring ASCII whitespace, and returns TEXT when the bytes are valid UTF-8 and BLOB otherwise. Returns NULL for odd length or non-hex input.",
+    "example": "select hex_decode('6869') -- hi"
+  },
+  "base64_encode": {
+    "desc": "Encodes the argument bytes as standard padded Base64 TEXT. Accepts TEXT or BLOB; NULL or any other type raises an SQL error.",
+    "example": "select base64_encode('hello') -- aGVsbG8="
+  },
+  "base64_decode": {
+    "desc": "Decodes standard Base64 TEXT (padding optional, ASCII whitespace ignored) and returns TEXT when the bytes are valid UTF-8 and BLOB otherwise. Returns NULL for malformed input.",
+    "example": "select base64_decode('aGVsbG8=') -- hello"
+  },
+  "base64url_encode": {
+    "desc": "Encodes the argument bytes as URL-safe Base64 TEXT without padding. Accepts TEXT or BLOB; NULL or any other type raises an SQL error.",
+    "example": "select base64url_encode('hello?') -- aGVsbG8_"
+  },
+  "base64url_decode": {
+    "desc": "Decodes URL-safe unpadded Base64 TEXT (ASCII whitespace ignored) and returns TEXT when the bytes are valid UTF-8 and BLOB otherwise. Returns NULL for malformed input.",
+    "example": "select base64url_decode('aGVsbG8_') -- hello?"
+  },
+  "url_encode": {
+    "desc": "Percent-encodes the argument bytes per RFC 3986: only A-Z a-z 0-9 - . _ ~ pass through and every other byte becomes uppercase %XX (space is %20, never +). Returns TEXT.",
+    "example": "select url_encode('a b&c') -- a%20b%26c"
+  },
+  "url_decode": {
+    "desc": "Decodes %XX escapes in the argument, keeping invalid escapes verbatim and leaving + as a literal plus. Returns TEXT when the result is valid UTF-8 and BLOB otherwise.",
+    "example": "select url_decode('a%20b%26c') -- a b&c"
+  },
+  "html_escape": {
+    "desc": "Escapes &, <, >, \" and ' in a TEXT argument as &amp;, &lt;, &gt;, &quot; and &#39; and returns TEXT. Non-TEXT input raises an SQL error.",
+    "example": "select html_escape('<a href=\"x\">&</a>') -- &lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;"
+  },
+  "constant_time_eq": {
+    "desc": "Compares two byte strings without early exit (the length itself is not hidden) and returns 1 when equal or 0 otherwise. Arguments accept TEXT or BLOB.",
+    "example": "select constant_time_eq('abc','abc') -- 1"
+  },
+  "pbkdf2_sha256": {
+    "desc": "Derives a 32-byte key with PBKDF2-HMAC-SHA256 from password, salt and iteration count and returns it as 64 lowercase hex characters. The iteration count must be 1..10000000, otherwise an SQL error is raised.",
+    "example": "select pbkdf2_sha256('pw','salt',1) -- 6f4ad8c78ec365c060e648eb694ee40dea58484b0371fbd61715ac4410b7380a"
+  },
+  "pbkdf2_sha512": {
+    "desc": "Derives a 64-byte key with PBKDF2-HMAC-SHA512 from password, salt and iteration count and returns it as 128 lowercase hex characters. The iteration count must be 1..10000000, otherwise an SQL error is raised.",
+    "example": "select pbkdf2_sha512('pw','salt',1) -- 9bbcdf4f0b03e358d9a6f311a95c29f8df1dfac308b5b4734bb2a52f712fd3f3380a648301abd4796bbc873c3c18c2d7ee5ce68818d1eeb631a59ba9208eb3a5"
+  },
+  "hkdf_sha256": {
+    "desc": "Performs HKDF-SHA256 (extract then expand) over ikm, salt, info and output length and returns the derived bytes as lowercase hex TEXT. The length must be 0..8160, otherwise an SQL error is raised.",
+    "example": "select hkdf_sha256('ikm','salt','info',16) -- fe8f9615d2374c0d17f77d1aeaf408c2"
+  },
+  "crc32": {
+    "desc": "Returns the CRC-32 (IEEE 802.3) checksum of the argument bytes as a non-negative integer. TEXT is hashed as UTF-8 bytes, BLOB as raw bytes and INTEGER as its decimal ASCII; NULL or REAL raises an SQL error.",
+    "example": "select crc32('123456789') -- 3421780262"
+  },
+  "adler32": {
+    "desc": "Returns the Adler-32 checksum of the argument bytes as a non-negative integer. TEXT is hashed as UTF-8 bytes, BLOB as raw bytes and INTEGER as its decimal ASCII; NULL or REAL raises an SQL error.",
+    "example": "select adler32('hello') -- 103547413"
+  },
+  "fnv1a_32": {
+    "desc": "Returns the 32-bit FNV-1a hash of the argument bytes as a non-negative integer. TEXT is hashed as UTF-8 bytes, BLOB as raw bytes and INTEGER as its decimal ASCII; NULL or REAL raises an SQL error.",
+    "example": "select fnv1a_32('hello') -- 1335831723"
+  },
+  "fnv1_32": {
+    "desc": "Returns the 32-bit FNV-1 hash (multiply then XOR) of the argument bytes as a non-negative integer. TEXT is hashed as UTF-8 bytes, BLOB as raw bytes and INTEGER as its decimal ASCII; NULL or REAL raises an SQL error.",
+    "example": "select fnv1_32('hello') -- 3069866343"
+  },
+  "djb2": {
+    "desc": "Returns the 32-bit djb2 hash (seed 5381, hash*33 + byte) of the argument bytes as a non-negative integer. TEXT is hashed as UTF-8 bytes, BLOB as raw bytes and INTEGER as its decimal ASCII; NULL or REAL raises an SQL error.",
+    "example": "select djb2('abc') -- 193485963"
+  },
+  "djb2_xor": {
+    "desc": "Returns the 32-bit djb2 XOR variant (seed 5381, hash*33 ^ byte) of the argument bytes as a non-negative integer. TEXT is hashed as UTF-8 bytes, BLOB as raw bytes and INTEGER as its decimal ASCII; NULL or REAL raises an SQL error.",
+    "example": "select djb2_xor('abc') -- 193409669"
+  },
+  "sdbm": {
+    "desc": "Returns the 32-bit sdbm hash (hash = byte + hash*65599) of the argument bytes as a non-negative integer. TEXT is hashed as UTF-8 bytes, BLOB as raw bytes and INTEGER as its decimal ASCII; NULL or REAL raises an SQL error.",
+    "example": "select sdbm('abc') -- 807794786"
+  },
+  "murmur3_32": {
+    "desc": "Returns the MurmurHash3 x86 32-bit hash (seed 0) of the argument bytes as a non-negative integer. TEXT is hashed as UTF-8 bytes, BLOB as raw bytes and INTEGER as its decimal ASCII; NULL or REAL raises an SQL error.",
+    "example": "select murmur3_32('hello') -- 613153351"
+  },
+  "xxhash32": {
+    "desc": "Returns the xxHash32 hash (seed 0) of the argument bytes as a non-negative integer. TEXT is hashed as UTF-8 bytes, BLOB as raw bytes and INTEGER as its decimal ASCII; NULL or REAL raises an SQL error.",
+    "example": "select xxhash32('abc') -- 852579327"
+  },
+  "crc16_ccitt": {
+    "desc": "Returns the CRC-16/CCITT-FALSE checksum (polynomial 0x1021, init 0xFFFF) of the argument bytes as a non-negative integer. TEXT is hashed as UTF-8 bytes, BLOB as raw bytes and INTEGER as its decimal ASCII; NULL or REAL raises an SQL error.",
+    "example": "select crc16_ccitt('123456789') -- 10673"
+  },
+  "crc8": {
+    "desc": "Returns the CRC-8 checksum (polynomial 0x07, CRC-8/SMBUS parameters) of the argument bytes as a non-negative integer. TEXT is hashed as UTF-8 bytes, BLOB as raw bytes and INTEGER as its decimal ASCII; NULL or REAL raises an SQL error.",
+    "example": "select crc8('123456789') -- 244"
+  },
+  "checksum_xor": {
+    "desc": "Returns the XOR of all argument bytes as a non-negative integer (0 for empty input). TEXT is hashed as UTF-8 bytes, BLOB as raw bytes and INTEGER as its decimal ASCII; NULL or REAL raises an SQL error.",
+    "example": "select checksum_xor('abc') -- 96"
+  },
+  "fnv1a_64": {
+    "desc": "Returns the 64-bit FNV-1a hash reinterpreted as a signed SQLite integer, so the result may be negative; cast it back to u64 for the unsigned value. TEXT is hashed as UTF-8 bytes, BLOB as raw bytes and INTEGER as its decimal ASCII; NULL or REAL raises an SQL error.",
+    "example": "select fnv1a_64('hello') -- -6615550055289275125"
+  },
+  "sha256_hw": {
+    "desc": "Returns the lowercase hex SHA-256 digest (64 characters) of a TEXT argument, using SHA-NI instructions when the CPU supports them and the portable sha2 path otherwise. NULL or non-TEXT input raises an SQL error.",
+    "example": "select sha256_hw('abc') -- ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+  },
+  "sha1_hw": {
+    "desc": "Returns the lowercase hex SHA-1 digest (40 characters) of a TEXT argument using a portable scalar implementation. NULL or non-TEXT input raises an SQL error.",
+    "example": "select sha1_hw('abc') -- a9993e364706816aba3e25717850c26c9cd0d89d"
+  },
+  "sha256_ni_available": {
+    "desc": "Returns 1 when the CPU supports SHA-NI together with SSSE3 and SSE4.1 at runtime, or 0 otherwise. Takes no arguments.",
+    "example": "select sha256_ni_available() -- 1"
+  },
+  "md5": {
+    "desc": "Returns the lowercase hex MD5 digest (32 characters) of the argument bytes. Accepts TEXT or BLOB; NULL raises an SQL error.",
+    "example": "select md5('abc') -- 900150983cd24fb0d6963f7d28e17f72"
+  },
+  "sha1": {
+    "desc": "Returns the lowercase hex SHA-1 digest (40 characters) of the argument bytes. Accepts TEXT or BLOB; NULL raises an SQL error.",
+    "example": "select sha1('abc') -- a9993e364706816aba3e25717850c26c9cd0d89d"
+  },
+  "sha3_256": {
+    "desc": "Returns the lowercase hex SHA3-256 digest (64 characters) of the argument bytes. Accepts TEXT or BLOB; NULL raises an SQL error.",
+    "example": "select sha3_256('abc') -- 3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532"
+  },
+  "keccak256": {
+    "desc": "Returns the lowercase hex Keccak-256 digest (64 characters, Ethereum's original padding) of the argument bytes. Accepts TEXT or BLOB; NULL raises an SQL error.",
+    "example": "select keccak256('abc') -- 4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45"
+  },
+  "sha384": {
+    "desc": "Returns the lowercase hex SHA-384 digest (96 characters) of the argument bytes. Accepts TEXT or BLOB; NULL raises an SQL error.",
+    "example": "select sha384('abc') -- cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7"
+  },
+  "blake2b_256": {
+    "desc": "Returns the lowercase hex BLAKE2b-256 digest (64 characters) of the argument bytes. Accepts TEXT or BLOB; NULL raises an SQL error.",
+    "example": "select blake2b_256('abc') -- bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319"
+  },
+  "hmac_sha1": {
+    "desc": "Computes HMAC-SHA1 of the message (second argument) with the key (first argument) and returns 40 lowercase hex characters. Both arguments accept TEXT or BLOB.",
+    "example": "select hmac_sha1('key','msg') -- 102900b72b7bf1031eec76b4804b66052376896b"
+  },
+  "base36_encode": {
+    "desc": "Encodes the UTF-8 bytes of a TEXT argument as lowercase Base36 TEXT. Non-TEXT input raises an SQL error.",
+    "example": "select base36_encode('abc') -- 3ssir"
+  },
+  "base36_decode": {
+    "desc": "Decodes Base36 TEXT (case-insensitive, surrounding whitespace ignored) and returns the decoded TEXT. Returns NULL when malformed or when the bytes are not valid UTF-8.",
+    "example": "select base36_decode('3ssir') -- abc"
+  },
+  "base62_encode": {
+    "desc": "Encodes the UTF-8 bytes of a TEXT argument as Base62 TEXT using the alphabet 0-9A-Za-z. Non-TEXT input raises an SQL error.",
+    "example": "select base62_encode('abc') -- QmIN"
+  },
+  "base62_decode": {
+    "desc": "Decodes case-sensitive Base62 TEXT (surrounding whitespace ignored) and returns the decoded TEXT. Returns NULL when malformed or when the bytes are not valid UTF-8.",
+    "example": "select base62_decode('QmIN') -- abc"
+  },
+  "z85_encode": {
+    "desc": "Encodes the UTF-8 bytes of a TEXT argument as ZeroMQ Z85 TEXT. Returns NULL unless the input byte length is a multiple of four; non-TEXT input raises an SQL error.",
+    "example": "select z85_encode('hell') -- xK#0@"
+  },
+  "z85_decode": {
+    "desc": "Decodes ZeroMQ Z85 TEXT and returns the decoded TEXT. Returns NULL when malformed or when the bytes are not valid UTF-8.",
+    "example": "select z85_decode('xK#0@') -- hell"
+  },
+  "base45_encode": {
+    "desc": "Encodes the UTF-8 bytes of a TEXT argument as QR Base45 TEXT (RFC 9285). Non-TEXT input raises an SQL error.",
+    "example": "select base45_encode('abc') -- 0EC92"
+  },
+  "base45_decode": {
+    "desc": "Decodes QR Base45 TEXT and returns the decoded TEXT. Returns NULL when malformed or when the bytes are not valid UTF-8.",
+    "example": "select base45_decode('0EC92') -- abc"
+  },
+  "base2_encode": {
+    "desc": "Encodes each byte of a TEXT argument as eight binary digits and returns TEXT (for example 'A' becomes '01000001'). Non-TEXT input raises an SQL error.",
+    "example": "select base2_encode('A') -- 01000001"
+  },
+  "base2_decode": {
+    "desc": "Decodes a TEXT string of binary digits and returns the decoded TEXT. Returns NULL when malformed or when the bytes are not valid UTF-8.",
+    "example": "select base2_decode('01000001') -- A"
+  },
+  "base32_encode": {
+    "desc": "Encodes the UTF-8 bytes of a TEXT argument as uppercase, '='-padded RFC 4648 Base32 TEXT. Non-TEXT input raises an SQL error.",
+    "example": "select base32_encode('abc') -- MFRGG==="
+  },
+  "base32_decode": {
+    "desc": "Decodes RFC 4648 Base32 TEXT (case-insensitive, padding optional) and returns TEXT. Returns NULL when malformed or when the bytes are not valid UTF-8.",
+    "example": "select base32_decode('MFRGG===') -- abc"
+  },
+  "base32hex_encode": {
+    "desc": "Encodes the UTF-8 bytes of a TEXT argument as uppercase, '='-padded RFC 4648 Base32hex TEXT. Non-TEXT input raises an SQL error.",
+    "example": "select base32hex_encode('abc') -- C5H66==="
+  },
+  "base32hex_decode": {
+    "desc": "Decodes RFC 4648 Base32hex TEXT (case-insensitive, padding optional) and returns TEXT. Returns NULL when malformed or when the bytes are not valid UTF-8.",
+    "example": "select base32hex_decode('C5H66===') -- abc"
+  },
+  "base58_encode": {
+    "desc": "Encodes the UTF-8 bytes of a TEXT argument as Base58 TEXT using the Bitcoin alphabet. Non-TEXT input raises an SQL error.",
+    "example": "select base58_encode('abc') -- ZiCa"
+  },
+  "base58_decode": {
+    "desc": "Decodes Bitcoin-alphabet Base58 TEXT and returns TEXT. Returns NULL when malformed or when the bytes are not valid UTF-8.",
+    "example": "select base58_decode('ZiCa') -- abc"
+  },
+  "ascii85_encode": {
+    "desc": "Encodes the UTF-8 bytes of a TEXT argument as btoa-style ASCII85 TEXT, where four zero bytes become 'z'. Non-TEXT input raises an SQL error.",
+    "example": "select ascii85_encode('hello') -- BOu!rDZ"
+  },
+  "ascii85_decode": {
+    "desc": "Decodes btoa-style ASCII85 TEXT and returns TEXT. Returns NULL when malformed or when the bytes are not valid UTF-8.",
+    "example": "select ascii85_decode('BOu!rDZ') -- hello"
+  },
+  "quoted_printable_encode": {
+    "desc": "Encodes a TEXT argument as quoted-printable TEXT (RFC 2045), using =XX escapes and '=' soft line breaks; a newline is kept as a hard line break. Non-TEXT input raises an SQL error.",
+    "example": "select quoted_printable_encode('héllo=world') -- h=C3=A9llo=3Dworld"
+  },
+  "quoted_printable_decode": {
+    "desc": "Decodes quoted-printable TEXT and returns TEXT. Returns NULL when malformed or when the bytes are not valid UTF-8.",
+    "example": "select quoted_printable_decode('h=C3=A9llo=3Dworld') -- héllo=world"
+  },
+  "binary_encode": {
+    "desc": "Renders an INTEGER argument in base 2 as TEXT with a '-' prefix for negatives (for example -5 becomes '-101'). Non-INTEGER input raises an SQL error.",
+    "example": "select binary_encode(-5) -- -101"
+  },
+  "binary_decode": {
+    "desc": "Parses a TEXT binary integer with an optional sign (surrounding whitespace ignored) and returns INTEGER. Returns NULL for empty input, non-binary digits or values outside the i64 range.",
+    "example": "select binary_decode('101') -- 5"
+  },
+  "rot13": {
+    "desc": "Applies ROT13 to the ASCII letters of a TEXT argument and leaves every other byte unchanged, returning TEXT.",
+    "example": "select rot13('Hello') -- Uryyb"
+  },
+  "rot47": {
+    "desc": "Applies ROT47 to the printable ASCII characters (! through ~) of a TEXT argument and leaves other characters unchanged, returning TEXT; the transform is its own inverse.",
+    "example": "select rot47('Hello, World!') -- w6==@[ (@C=5P"
+  },
+  "xor_hex": {
+    "desc": "XORs the bytes of the first TEXT argument with the repeating key in the second and returns the result as lowercase hex TEXT, or NULL when the key is empty.",
+    "example": "select xor_hex('abc','key') -- 0a071a"
+  },
+  "xor_unhex": {
+    "desc": "Decodes the first argument from hex, XORs it with the repeating key in the second and returns the result as TEXT. Returns NULL when the hex is invalid, the key is empty or the result is not valid UTF-8.",
+    "example": "select xor_unhex('0a071a','key') -- abc"
+  },
+  "zlib_compress": {
+    "desc": "Compresses TEXT or BLOB bytes into a zlib (RFC 1950) stream returned as BLOB, using a fast default level. NULL or any other argument type raises an SQL error.",
+    "example": "select zlib_decompress(zlib_compress('hello')) -- hello"
+  },
+  "zlib_compress_fast": {
+    "desc": "Compresses TEXT or BLOB bytes into a zlib (RFC 1950) stream returned as BLOB at the fastest level. NULL or any other argument type raises an SQL error.",
+    "example": "select length(zlib_compress_fast('hello')) -- 13"
+  },
+  "zlib_compress_best": {
+    "desc": "Compresses TEXT or BLOB bytes into a zlib (RFC 1950) stream returned as BLOB at the best-compression level. NULL or any other argument type raises an SQL error.",
+    "example": "select zlib_decompress(zlib_compress_best('hello')) -- hello"
+  },
+  "zlib_decompress": {
+    "desc": "Decompresses a zlib stream given as TEXT or BLOB and returns TEXT when the result is valid UTF-8 and BLOB otherwise. Returns NULL for an invalid stream or when the output would exceed 64 MiB.",
+    "example": "select zlib_decompress(zlib_compress('hello')) -- hello"
+  },
+  "gzip_compress": {
+    "desc": "Compresses TEXT or BLOB bytes into a gzip (RFC 1952) stream returned as BLOB, using a fast default level. NULL or any other argument type raises an SQL error.",
+    "example": "select gzip_decompress(gzip_compress('hello')) -- hello"
+  },
+  "gzip_compress_fast": {
+    "desc": "Compresses TEXT or BLOB bytes into a gzip (RFC 1952) stream returned as BLOB at the fastest level. NULL or any other argument type raises an SQL error.",
+    "example": "select length(gzip_compress_fast('hello')) -- 25"
+  },
+  "gzip_compress_best": {
+    "desc": "Compresses TEXT or BLOB bytes into a gzip (RFC 1952) stream returned as BLOB at the best-compression level. NULL or any other argument type raises an SQL error.",
+    "example": "select gzip_decompress(gzip_compress_best('hello')) -- hello"
+  },
+  "gzip_decompress": {
+    "desc": "Decompresses a gzip stream given as TEXT or BLOB and returns TEXT when the result is valid UTF-8 and BLOB otherwise. Returns NULL for an invalid stream or when the output would exceed 64 MiB.",
+    "example": "select gzip_decompress(gzip_compress('hello')) -- hello"
+  },
+  "deflate_compress": {
+    "desc": "Compresses TEXT or BLOB bytes into a raw DEFLATE (RFC 1951) stream returned as BLOB, using a fast default level. NULL or any other argument type raises an SQL error.",
+    "example": "select deflate_decompress(deflate_compress('hello')) -- hello"
+  },
+  "deflate_compress_fast": {
+    "desc": "Compresses TEXT or BLOB bytes into a raw DEFLATE (RFC 1951) stream returned as BLOB at the fastest level. NULL or any other argument type raises an SQL error.",
+    "example": "select length(deflate_compress_fast('hello')) -- 7"
+  },
+  "deflate_compress_best": {
+    "desc": "Compresses TEXT or BLOB bytes into a raw DEFLATE (RFC 1951) stream returned as BLOB at the best-compression level. NULL or any other argument type raises an SQL error.",
+    "example": "select deflate_decompress(deflate_compress_best('hello')) -- hello"
+  },
+  "deflate_decompress": {
+    "desc": "Decompresses a raw DEFLATE stream given as TEXT or BLOB and returns TEXT when the result is valid UTF-8 and BLOB otherwise. Returns NULL for an invalid stream or when the output would exceed 64 MiB.",
+    "example": "select deflate_decompress(deflate_compress('hello')) -- hello"
+  },
+  "compression_ratio": {
+    "desc": "Returns the REAL ratio of zlib-compressed size to original size for TEXT or BLOB input as a compression estimate (1.0 for empty input). NULL or any other argument type raises an SQL error.",
+    "example": "select compression_ratio(printf('%.*c', 1000, 'a')) -- 0.02"
+  },
+  "zip_list": {
+    "desc": "Returns all entry names in the zip archive joined with '|' as TEXT, or NULL for a malformed archive or one with more than 10000 entries. The archive argument may be BLOB or TEXT, and a NULL archive yields NULL.",
+    "example": "select zip_list(zip_create('a.txt:hello|b.txt:world')) -- a.txt|b.txt"
+  },
+  "zip_has": {
+    "desc": "Returns 1 when the archive contains an entry with the given TEXT name, 0 when it does not, or NULL for a malformed archive. The archive may be BLOB or TEXT, and NULL yields NULL.",
+    "example": "select zip_has(zip_create('a.txt:hello'),'a.txt') -- 1"
+  },
+  "zip_read": {
+    "desc": "Returns the decompressed content of the named entry as TEXT when valid UTF-8 and BLOB otherwise, or NULL when the entry is missing, the archive is malformed or the content exceeds 64 MiB.",
+    "example": "select zip_read(zip_create('a.txt:hello'),'a.txt') -- hello"
+  },
+  "zip_size": {
+    "desc": "Returns the uncompressed size of the named entry as INTEGER, or NULL when the entry is missing or the archive is malformed.",
+    "example": "select zip_size(zip_create('a.txt:hello'),'a.txt') -- 5"
+  },
+  "zip_count": {
+    "desc": "Returns the number of entries in the archive as INTEGER, or NULL for a malformed archive or one with more than 10000 entries.",
+    "example": "select zip_count(zip_create('a.txt:hello|b.txt:world')) -- 2"
+  },
+  "zip_extract_all": {
+    "desc": "Returns 'name:size' pairs for every entry joined with '|' as TEXT without their contents, or NULL for a malformed archive.",
+    "example": "select zip_extract_all(zip_create('a.txt:hello|b.txt:world')) -- a.txt:5|b.txt:5"
+  },
+  "zip_comment": {
+    "desc": "Returns the archive-level comment as TEXT, or BLOB when it is not valid UTF-8; an archive without a comment yields an empty TEXT, and a malformed archive yields NULL.",
+    "example": "select zip_comment(zip_create('a.txt:hello')) -- ''"
+  },
+  "zip_create": {
+    "desc": "Builds a new in-memory zip archive returned as BLOB from a TEXT entry list 'name:content|name:content', where \\: and \\| are escapes and the first unescaped ':' splits each record. Returns NULL for a malformed list or more than 10000 entries.",
+    "example": "select zip_list(zip_create('a.txt:hello|b.txt:world')) -- a.txt|b.txt"
+  },
+  "zip_add": {
+    "desc": "Returns a new archive BLOB with the named entry added, replacing an existing entry of the same name. The name is TEXT and the content is TEXT or BLOB; NULL is returned for a malformed archive or an empty name.",
+    "example": "select zip_list(zip_add(zip_create('a.txt:hello'),'b.txt','world')) -- a.txt|b.txt"
+  },
+  "zip_remove": {
+    "desc": "Returns a new archive BLOB with every entry of the given name removed, or NULL when the archive is malformed or the name is absent.",
+    "example": "select zip_list(zip_remove(zip_create('a.txt:hello|b.txt:world'),'a.txt')) -- b.txt"
+  },
+  "zip_rename": {
+    "desc": "Returns a new archive BLOB with the first entry named old renamed to new, or NULL when the archive is malformed, the old name is missing or the new name already exists.",
+    "example": "select zip_list(zip_rename(zip_create('a.txt:hello'),'a.txt','c.txt')) -- c.txt"
+  },
+  "zip_entries_json": {
+    "desc": "Returns a TEXT JSON array of objects such as {\"name\":\"a.txt\",\"size\":5} describing every entry, or NULL for a malformed archive.",
+    "example": "select zip_entries_json(zip_create('a.txt:hello')) -- [{\"name\":\"a.txt\",\"size\":5}]"
+  },
+  "zip_compress_ratio": {
+    "desc": "Returns the REAL ratio of total uncompressed entry size to archive size, or NULL for an empty or malformed archive.",
+    "example": "select zip_compress_ratio(zip_create('a.txt:hello')) -- 0.043478260869565216"
+  },
+  "zip_write_to_file": {
+    "desc": "Writes the archive BLOB to the given TEXT filesystem path and returns the number of bytes written as INTEGER, or NULL when the archive is invalid or the write fails.",
+    "example": "select zip_write_to_file(zip_create('a.txt:hello'), 'out.zip') -- 115"
+  }
+}

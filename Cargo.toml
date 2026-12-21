@@ -1,0 +1,164 @@
+[package]
+name = "sqlite_everything"
+version = "0.1.0"
+edition = "2021"
+description = "One loadable SQLite extension with a broad, easy-to-use set of functions and aggregates."
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+base64 = "0.23.1"
+blake3 = "1.8.9"
+chrono = "0.4.46"
+flate2 = { version = "1.1.11", features = ["zlib-rs"] }
+hex = "0.4.3"
+hmac = "0.13.0"
+percent-encoding = "2.3.2"
+regex = "1.13.2"
+regex-automata = "0.4.19"
+rusqlite = { version = "0.44.0", features = ["collation", "functions", "vtab", "window"] }
+scraper = "0.29.0"
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+ureq = { version = "3.6.0", default-features = false, features = ["rustls", "gzip", "json"], optional = true }
+zip = { version = "9.10.0", default-features = false, features = ["deflate"] }
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["full", "loadable"]
+# Loadable-extension entry point (`sqlite3_extension_init`). Off for
+# static-link hosts that own the SQLite connection themselves.
+loadable = ["rusqlite/loadable_extension"]
+full = [
+  "text", "crypto", "time", "math", "geo", "stats", "ids", "json", "path", "validate",
+  "color", "roman", "semver", "finance", "ipnet", "diff", "unicode", "encoding_extra",
+  "hash_extra", "english", "markdown_text", "xml_text", "csv_text", "money_fmt",
+  "stats_scalar", "date_business", "timezone", "cron", "sql_format", "yaml_json",
+  "json_extra", "text_extra", "validate_extra", "net_extra", "math_extra",
+  "array_extra", "random_extra", "template", "parse_extra", "string_metrics",
+  "collations",
+  "table_functions",
+  "crypto_more", "window_functions", "vector", "compress",
+  "csv_vtab",
+  "vector_vtab", "csv_file_vtab", "zip_archive", "fts5_tokenizer",
+  "vector_deep", "blob_array", "uint64",
+  "ieee754", "text_wide",
+  "id_extra", "time_extra",
+  "csv_write", "money_i18n", "holiday", "base_extra",
+  "html_dom",
+  "spellfix", "decimal_type", "template_deep",
+  "regex_extra",
+  "geo_deep",
+  "sql_parse",
+  "terminal",
+  "math_big",
+  "diff_patch",
+  "toml_parse",
+  "json5", "validate_more",
+  "stat_rank",
+  "graph",
+  "ann_index", "column_store",
+  "xlsx",
+  "html_pro",
+  "sha_ni",
+  "batch_api",
+  "hnsw_index", "ann_registry", "bitmap_index", "quantile_sketch",
+  "ser_fmt",
+]
+text = []
+crypto = []
+time = []
+math = []
+geo = []
+stats = []
+ids = []
+json = []
+path = []
+validate = []
+color = []
+roman = []
+semver = []
+finance = []
+ipnet = []
+diff = []
+unicode = []
+encoding_extra = []
+hash_extra = []
+english = []
+markdown_text = []
+xml_text = []
+csv_text = []
+money_fmt = []
+stats_scalar = []
+date_business = []
+timezone = []
+cron = []
+sql_format = []
+yaml_json = []
+json_extra = []
+text_extra = []
+validate_extra = []
+net_extra = []
+math_extra = []
+array_extra = []
+random_extra = []
+template = []
+parse_extra = []
+string_metrics = []
+collations = []
+table_functions = []
+crypto_more = []
+window_functions = []
+vector = []
+compress = []
+file_io = []
+csv_vtab = []
+vector_vtab = []
+csv_file_vtab = []
+zip_archive = []
+fts5_tokenizer = []
+vector_deep = []
+blob_array = []
+uint64 = []
+ieee754 = []
+text_wide = []
+id_extra = []
+time_extra = []
+csv_write = []
+money_i18n = []
+holiday = []
+base_extra = []
+html_dom = []
+spellfix = []
+decimal_type = []
+template_deep = []
+regex_extra = []
+geo_deep = []
+sql_parse = []
+terminal = []
+math_big = []
+diff_patch = []
+toml_parse = []
+json5 = []
+validate_more = []
+stat_rank = []
+graph = []
+ann_index = []
+column_store = []
+xlsx = []
+html_pro = []
+http_client = ["ureq"]
+sha_ni = []
+batch_api = ["text"]
+hnsw_index = []
+ann_registry = ["ann_index"]
+bitmap_index = []
+quantile_sketch = []
+ser_fmt = []
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+

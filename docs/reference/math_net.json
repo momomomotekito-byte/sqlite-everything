@@ -1,0 +1,590 @@
+{
+  "dec_round": {
+    "desc": "Rounds a numeric value to the given number of decimal places (scale clamped to 0..12) using its shortest decimal representation, rounding half away from zero. Returns TEXT, or NULL when the value is NULL or non-finite.",
+    "example": "select dec_round(1.005, 2) -- 1.01"
+  },
+  "dec_add": {
+    "desc": "Adds two decimal string literals exactly and formats the sum with the requested scale (0..12). Returns TEXT, or NULL when either literal is invalid or any argument is NULL.",
+    "example": "select dec_add('0.1', '0.2', 2) -- 0.30"
+  },
+  "dec_sub": {
+    "desc": "Subtracts decimal string literal b from a exactly and formats the result with the requested scale (0..12). Returns TEXT, or NULL when either literal is invalid or any argument is NULL.",
+    "example": "select dec_sub('1', '0.005', 2) -- 1.00"
+  },
+  "dec_mul": {
+    "desc": "Multiplies two decimal string literals exactly and formats the product with the requested scale (0..12), rounding half away from zero. Returns TEXT, or NULL when either literal is invalid or any argument is NULL.",
+    "example": "select dec_mul('1.5', '2.5', 2) -- 3.75"
+  },
+  "dec_div": {
+    "desc": "Divides decimal string literal a by b and formats the quotient with the requested scale (0..12), rounding half away from zero. Returns TEXT, or NULL when a divisor is zero, a literal is invalid, or any argument is NULL.",
+    "example": "select dec_div('1', '3', 4) -- 0.3333"
+  },
+  "dec_cmp": {
+    "desc": "Numerically compares two decimal string literals and returns INTEGER -1, 0 or 1 (a<b, a=b, a>b). Returns NULL when either literal is invalid or NULL.",
+    "example": "select dec_cmp('1.5', '1.50') -- 0"
+  },
+  "pct": {
+    "desc": "Returns the percentage part/whole*100 as REAL. Returns NULL when whole is zero, either argument is non-finite, or either argument is NULL.",
+    "example": "select pct(25, 200) -- 12.5"
+  },
+  "clamp": {
+    "desc": "Clamps REAL x into the inclusive range [lo, hi] and returns REAL. Returns NULL when lo > hi, any argument is non-finite, or any argument is NULL.",
+    "example": "select clamp(15, 0, 10) -- 10.0"
+  },
+  "gcd": {
+    "desc": "Returns the greatest common divisor of |a| and |b| as INTEGER. Returns NULL when an argument is non-integer, NULL, or the true GCD does not fit in i64.",
+    "example": "select gcd(12, 18) -- 6"
+  },
+  "lcm": {
+    "desc": "Returns the least common multiple of |a| and |b| as INTEGER (0 when either is 0). Returns NULL when an argument is non-integer, NULL, or the result overflows i64.",
+    "example": "select lcm(4, 6) -- 12"
+  },
+  "is_prime": {
+    "desc": "Returns INTEGER 1 when n is prime and 0 otherwise (deterministic Miller-Rabin over the whole i64 range). Returns NULL for a non-integer or NULL argument.",
+    "example": "select is_prime(97) -- 1"
+  },
+  "factorial": {
+    "desc": "Returns n! as INTEGER for n in 0..=20 (the range that fits in i64). Returns NULL outside that range, for non-integer input, or NULL.",
+    "example": "select factorial(5) -- 120"
+  },
+  "fib": {
+    "desc": "Returns the n-th Fibonacci number as INTEGER for n in 0..=92. Returns NULL outside that range, for non-integer input, or NULL.",
+    "example": "select fib(10) -- 55"
+  },
+  "safe_div": {
+    "desc": "Returns a/b as REAL, guarding against division by zero and non-finite results. Returns NULL when b is zero, an argument is non-finite, or an argument is NULL.",
+    "example": "select safe_div(10, 4) -- 2.5"
+  },
+  "int_pow": {
+    "desc": "Returns base raised to exp as INTEGER (checked arithmetic). Returns NULL when exp is negative, the result overflows i64, an argument is non-integer, or an argument is NULL.",
+    "example": "select int_pow(2, 10) -- 1024"
+  },
+  "is_pow2": {
+    "desc": "Returns INTEGER 1 when n is a positive power of two and 0 otherwise. Returns NULL for a non-integer or NULL argument.",
+    "example": "select is_pow2(64) -- 1"
+  },
+  "next_pow2": {
+    "desc": "Returns the smallest power of two greater than or equal to n as INTEGER (1 for n <= 0). Returns NULL when it exceeds i64, for non-integer input, or NULL.",
+    "example": "select next_pow2(100) -- 128"
+  },
+  "bit_count": {
+    "desc": "Returns the number of set bits in the 64-bit two's-complement representation of n as INTEGER. Returns NULL for a non-integer or NULL argument.",
+    "example": "select bit_count(-1) -- 64"
+  },
+  "modpow": {
+    "desc": "Returns (base^exp) mod m as INTEGER, normalizing a negative base into [0, m). Returns NULL when exp is negative, m is not positive, an argument is non-integer, or an argument is NULL.",
+    "example": "select modpow(2, 10, 1000) -- 24"
+  },
+  "modinv": {
+    "desc": "Returns the modular inverse of a modulo m (in [0, m)) as INTEGER using the extended Euclidean algorithm. Returns NULL when m is not positive, a and m are not coprime, an argument is non-integer, or an argument is NULL.",
+    "example": "select modinv(3, 11) -- 4"
+  },
+  "binomial": {
+    "desc": "Returns the binomial coefficient C(n, k) as INTEGER, saturating at i64::MAX; 0 when n or k is negative or k > n. Returns NULL for non-integer or NULL arguments.",
+    "example": "select binomial(5, 2) -- 10"
+  },
+  "permutations": {
+    "desc": "Returns the number of k-permutations of n as INTEGER, saturating at i64::MAX; 0 when n or k is negative or k > n. Returns NULL for non-integer or NULL arguments.",
+    "example": "select permutations(5, 2) -- 20"
+  },
+  "to_base": {
+    "desc": "Renders an integer in the given base (2..36) as TEXT with lowercase digits and a leading '-' for negatives. Returns NULL for an unsupported base, a non-integer or NULL argument.",
+    "example": "select to_base(255, 16) -- ff"
+  },
+  "from_base": {
+    "desc": "Parses TEXT as a signed integer in the given base (2..36), accepting either case and surrounding whitespace, and returns INTEGER. Returns NULL for an unsupported base, empty or malformed digits, or a value outside the i64 range.",
+    "example": "select from_base('ff', 16) -- 255"
+  },
+  "digit_sum": {
+    "desc": "Returns the sum of the decimal digits of |n| as INTEGER. Returns NULL for a non-integer or NULL argument.",
+    "example": "select digit_sum(1234) -- 10"
+  },
+  "digital_root": {
+    "desc": "Repeatedly sums the decimal digits of |n| until one digit remains and returns it as INTEGER (0 for 0). Returns NULL for a non-integer or NULL argument.",
+    "example": "select digital_root(9875) -- 2"
+  },
+  "signum": {
+    "desc": "Returns INTEGER -1, 0 or 1 depending on the sign of the numeric argument (fractional values keep their sign; -0.0 and NaN count as zero). Returns NULL for a NULL argument.",
+    "example": "select signum(-0.5) -- -1"
+  },
+  "isqrt": {
+    "desc": "Returns the floor integer square root of n as INTEGER. Returns NULL for a negative, non-integer or NULL argument.",
+    "example": "select isqrt(17) -- 4"
+  },
+  "divisor_count": {
+    "desc": "Returns the number of positive divisors of |n| as INTEGER, saturating at i64::MAX; 0 for n = 0. Returns NULL for a non-integer or NULL argument.",
+    "example": "select divisor_count(28) -- 6"
+  },
+  "divisor_sum": {
+    "desc": "Returns the sum of the positive divisors of |n| as INTEGER, saturating at i64::MAX; 0 for n = 0. Returns NULL for a non-integer or NULL argument.",
+    "example": "select divisor_sum(28) -- 56"
+  },
+  "prime_factors": {
+    "desc": "Returns the comma-separated prime factors of |n| with multiplicity as TEXT (empty string for -1, 0 and 1), using trial division plus Pollard's rho for large cofactors. Returns NULL for a non-integer or NULL argument.",
+    "example": "select prime_factors(12) -- 2,2,3"
+  },
+  "euler_totient": {
+    "desc": "Returns Euler's totient phi(|n|) as INTEGER (phi(0) = 0, phi(1) = 1), i.e. the count of integers in 1..=|n| coprime to |n|. Returns NULL for a non-integer or NULL argument.",
+    "example": "select euler_totient(36) -- 12"
+  },
+  "collatz_steps": {
+    "desc": "Returns the number of Collatz steps needed to reach 1 from n as INTEGER (0 for n = 1). Returns NULL for n <= 0, on overflow, if more than 1,000,000 steps are needed, or for NULL.",
+    "example": "select collatz_steps(27) -- 111"
+  },
+  "big_add": {
+    "desc": "Adds two arbitrary-precision signed decimal integers given as TEXT and returns the sum as TEXT. Returns NULL for malformed input, a value longer than 10,000 digits, or NULL input.",
+    "example": "select big_add('999999999999999999999', '1') -- 1000000000000000000000"
+  },
+  "big_sub": {
+    "desc": "Subtracts the second arbitrary-precision signed decimal integer from the first and returns the difference as TEXT. Returns NULL for malformed input, a value longer than 10,000 digits, or NULL input.",
+    "example": "select big_sub('1', '999999999') -- -999999998"
+  },
+  "big_mul": {
+    "desc": "Multiplies two arbitrary-precision signed decimal integers given as TEXT and returns the product as TEXT. Returns NULL for malformed input, a value longer than 10,000 digits, or NULL input.",
+    "example": "select big_mul('12345678901234567890', '9876543210') -- 121932631124828532111263526900"
+  },
+  "big_div": {
+    "desc": "Divides the first arbitrary-precision decimal integer by the second (truncating toward zero) and returns the quotient as TEXT. Returns NULL when the divisor is zero, for malformed input, or for NULL input.",
+    "example": "select big_div('1000000000000000000000000000000', '7') -- 142857142857142857142857142857"
+  },
+  "big_mod": {
+    "desc": "Returns the remainder of truncating division of the first arbitrary-precision decimal integer by the second as TEXT, keeping the dividend's sign. Returns NULL when the divisor is zero, for malformed input, or for NULL input.",
+    "example": "select big_mod('1000000000000000000000000000000', '7') -- 1"
+  },
+  "big_cmp": {
+    "desc": "Numerically compares two arbitrary-precision decimal integers and returns INTEGER -1, 0 or 1. Returns NULL for malformed input or NULL input.",
+    "example": "select big_cmp('10', '9') -- 1"
+  },
+  "big_pow": {
+    "desc": "Returns base raised to exp as TEXT using arbitrary-precision arithmetic; exp must be INTEGER in 0..=10000. Returns NULL when exp is outside that range, the result exceeds 10,000 digits, an argument is malformed, or an argument is NULL.",
+    "example": "select big_pow('2', 10) -- 1024"
+  },
+  "big_gcd": {
+    "desc": "Returns the greatest common divisor of two arbitrary-precision decimal integers as TEXT (0 for gcd(0,0)). Returns NULL for malformed input or NULL input.",
+    "example": "select big_gcd('12345678901234567890', '9876543210') -- 90"
+  },
+  "big_factorial": {
+    "desc": "Returns n! as TEXT using arbitrary-precision arithmetic for n in 0..=1000. Returns NULL outside that range, for a non-integer or NULL argument, or when the result exceeds 10,000 digits.",
+    "example": "select big_factorial(20) -- 2432902008176640000"
+  },
+  "big_is_prime": {
+    "desc": "Returns INTEGER 1 when the decimal string is prime and 0 otherwise (trial division plus 20 Miller-Rabin rounds; probabilistic above the small-prime range). Returns NULL for malformed input, NULL input, or numbers over 1,000 digits that pass trial division.",
+    "example": "select big_is_prime('1000000007') -- 1"
+  },
+  "ieee754_mantissa": {
+    "desc": "Returns the binary64 significand as INTEGER; the implicit leading bit is included for normal numbers and special values (up to 53 bits) but not for subnormals or zero. A NULL or non-numeric argument raises an error.",
+    "example": "select ieee754_mantissa(1.5) -- 6755399441055744"
+  },
+  "ieee754_exponent": {
+    "desc": "Returns the raw biased binary64 exponent field (0..=2047) as INTEGER. A NULL or non-numeric argument raises an error.",
+    "example": "select ieee754_exponent(1.0) -- 1023"
+  },
+  "ieee754_sign": {
+    "desc": "Returns INTEGER -1, 0 or 1 for the sign of a REAL; both zeros return 0 while NaN follows its sign bit. A NULL or non-numeric argument raises an error.",
+    "example": "select ieee754_sign(-2.5) -- -1"
+  },
+  "ieee754_from_parts": {
+    "desc": "Builds a REAL as sign * mantissa * 2^exponent from three INTEGER arguments (overflow yields +/-infinity, 0 * infinity yields NaN). A NULL or non-integer argument raises an error.",
+    "example": "select ieee754_from_parts(1, 1, 10) -- 1024.0"
+  },
+  "ieee754_to_blob": {
+    "desc": "Returns the 8-byte little-endian BLOB of the binary64 bit pattern of a REAL. A NULL or non-numeric argument raises an error.",
+    "example": "select hex(ieee754_to_blob(1.5)) -- 000000000000F83F"
+  },
+  "ieee754_from_blob": {
+    "desc": "Decodes an 8-byte little-endian BLOB into a REAL. Returns NULL for NULL input or any other blob length.",
+    "example": "select ieee754_from_blob(ieee754_to_blob(-123.25)) -- -123.25"
+  },
+  "ieee754_bits": {
+    "desc": "Returns the raw bit pattern of a REAL as 16 lowercase hexadecimal digits (TEXT). A NULL or non-numeric argument raises an error.",
+    "example": "select ieee754_bits(1.5) -- 3ff8000000000000"
+  },
+  "ieee754_from_bits": {
+    "desc": "Parses 1 to 16 hexadecimal digits (optional 0x prefix, surrounding whitespace allowed) into a REAL. A malformed string raises an error; NULL raises an error too.",
+    "example": "select ieee754_from_bits('3FF8000000000000') -- 1.5"
+  },
+  "ieee754_next": {
+    "desc": "Returns the next representable REAL toward +infinity (saturating at +infinity; NaN and infinity are returned unchanged; next(0.0) is the smallest positive subnormal). A NULL or non-numeric argument raises an error.",
+    "example": "select ieee754_next(1.0) -- 1.0000000000000002"
+  },
+  "ieee754_prev": {
+    "desc": "Returns the next representable REAL toward -infinity (saturating at -infinity; NaN and -infinity are returned unchanged; prev(0.0) is the smallest negative subnormal). A NULL or non-numeric argument raises an error.",
+    "example": "select ieee754_prev(1.0) -- 0.99999999999999989"
+  },
+  "ieee754_is_subnormal": {
+    "desc": "Returns INTEGER 1 when the REAL is nonzero with a zero exponent field (subnormal) and 0 otherwise (zero itself is not subnormal). A NULL or non-numeric argument raises an error.",
+    "example": "select ieee754_is_subnormal(ieee754_from_bits('1')) -- 1"
+  },
+  "ieee754_ulp": {
+    "desc": "Returns the spacing of representable values around the argument (unit in the last place) as REAL: 2^-1074 for zero and subnormals, 2^(exponent-1075) for normals; NaN and infinity are returned unchanged. A NULL or non-numeric argument raises an error.",
+    "example": "select ieee754_ulp(1.0) -- 2.2204460492503131e-16"
+  },
+  "uint64_from_hex": {
+    "desc": "Converts an unsigned 64-bit value to its 8-byte big-endian BLOB form. Accepts an 8-byte big-endian BLOB, an INTEGER (two's-complement bits), a non-negative REAL (truncated) or hexadecimal TEXT (optional 0x prefix and _ separators); invalid input, including NULL, raises an error.",
+    "example": "select hex(uint64_from_hex('deadbeefcafebabe')) -- DEADBEEFCAFEBABE"
+  },
+  "uint64_to_hex": {
+    "desc": "Formats an unsigned 64-bit value as 16 lowercase hexadecimal digits (TEXT). Accepts the same BLOB/INTEGER/REAL/hex TEXT inputs; invalid input, including NULL, raises an error.",
+    "example": "select uint64_to_hex(i64_to_uint64(-1)) -- ffffffffffffffff"
+  },
+  "uint64_add": {
+    "desc": "Adds two unsigned 64-bit values with wrapping modulo 2^64 and returns the result as an 8-byte big-endian BLOB. Invalid input, including NULL, raises an error.",
+    "example": "select uint64_to_hex(uint64_add('ffffffffffffffff', 1)) -- 0000000000000000"
+  },
+  "uint64_sub": {
+    "desc": "Subtracts two unsigned 64-bit values with wrapping modulo 2^64 and returns the result as an 8-byte big-endian BLOB. Invalid input, including NULL, raises an error.",
+    "example": "select uint64_to_hex(uint64_sub(0, 1)) -- ffffffffffffffff"
+  },
+  "uint64_mul": {
+    "desc": "Multiplies two unsigned 64-bit values with wrapping modulo 2^64 and returns the result as an 8-byte big-endian BLOB. Invalid input, including NULL, raises an error.",
+    "example": "select uint64_to_hex(uint64_mul('ffffffff', 'ffffffff')) -- fffffffe00000001"
+  },
+  "uint64_cmp": {
+    "desc": "Compares two unsigned 64-bit values (unlike SQLite's signed INTEGER order) and returns INTEGER -1, 0 or 1. Invalid input, including NULL, raises an error.",
+    "example": "select uint64_cmp('ffffffffffffffff', 1) -- 1"
+  },
+  "uint64_to_i64": {
+    "desc": "Reinterprets an unsigned 64-bit value as SQLite's signed INTEGER (values >= 2^63 become negative). Invalid input, including NULL, raises an error.",
+    "example": "select uint64_to_i64('ffffffffffffffff') -- -1"
+  },
+  "i64_to_uint64": {
+    "desc": "Reinterprets a signed INTEGER as an unsigned 64-bit value and returns its 8-byte big-endian BLOB form. Invalid input, including NULL, raises an error.",
+    "example": "select uint64_to_hex(i64_to_uint64(-1)) -- ffffffffffffffff"
+  },
+  "uint64_div": {
+    "desc": "Divides two unsigned 64-bit values and returns the quotient as an 8-byte big-endian BLOB. Returns NULL when the divisor is zero; invalid input raises an error.",
+    "example": "select uint64_to_hex(uint64_div(10, 4)) -- 0000000000000002"
+  },
+  "decimal_parse": {
+    "desc": "Parses a decimal literal (optional sign, digits, one dot, optional e/E exponent, surrounding whitespace ignored) and returns its canonical TEXT form: leading zeros removed, exponent expanded, trailing fraction zeros dropped and zero rendered as '0'. Returns NULL for malformed literals, values outside the i128/scale limits, or NULL input.",
+    "example": "select decimal_parse('001.2300') -- 1.23"
+  },
+  "decimal_add": {
+    "desc": "Adds two decimal literals exactly, aligning both to the larger scale and keeping that scale in the TEXT result (e.g. 1.50 + 0.50 = 2.00). Returns NULL for invalid literals, i128 overflow, or NULL input.",
+    "example": "select decimal_add('1.50', '0.50') -- 2.00"
+  },
+  "decimal_sub": {
+    "desc": "Subtracts the second decimal literal from the first exactly, aligning both to the larger scale and keeping that scale in the TEXT result. Returns NULL for invalid literals, i128 overflow, or NULL input.",
+    "example": "select decimal_sub('1', '1.5') -- -0.5"
+  },
+  "decimal_mul": {
+    "desc": "Multiplies two decimal literals exactly; the TEXT result keeps the sum of both scales (0.10 * 0.10 = 0.0100). Returns NULL for invalid literals, i128 overflow, a scale above the limit, or NULL input.",
+    "example": "select decimal_mul('0.10', '0.10') -- 0.0100"
+  },
+  "decimal_div": {
+    "desc": "Divides the first decimal literal by the second and renders exactly `scale` fraction digits (0..=10000), rounding ties away from zero, as TEXT. Returns NULL for a zero divisor, an out-of-range scale, invalid literals, i128 overflow, or NULL input.",
+    "example": "select decimal_div('1', '3', 5) -- 0.33333"
+  },
+  "decimal_mod": {
+    "desc": "Returns the truncating remainder of two decimal literals at their common scale as TEXT; the sign follows the dividend, like SQL %. Returns NULL for a zero divisor, invalid literals, or NULL input.",
+    "example": "select decimal_mod('10.5', '3') -- 1.5"
+  },
+  "decimal_cmp": {
+    "desc": "Numerically compares two decimal literals without losing digits and returns INTEGER -1, 0 or 1. Returns NULL for invalid literals or NULL input.",
+    "example": "select decimal_cmp('1.5', '1.50') -- 0"
+  },
+  "decimal_round": {
+    "desc": "Rounds a decimal literal to exactly `scale` fraction digits (0..=10000), ties away from zero, and returns TEXT. Returns NULL for an out-of-range scale, invalid literal, i128 overflow, or NULL input.",
+    "example": "select decimal_round('1.005', 2) -- 1.01"
+  },
+  "decimal_abs": {
+    "desc": "Returns the absolute value of a decimal literal as TEXT, preserving its scale. Returns NULL for an invalid literal, i128 overflow (i128::MIN), or NULL input.",
+    "example": "select decimal_abs('-1.50') -- 1.50"
+  },
+  "decimal_neg": {
+    "desc": "Returns the negation of a decimal literal as TEXT, preserving its scale. Returns NULL for an invalid literal, i128 overflow (i128::MIN), or NULL input.",
+    "example": "select decimal_neg('1.50') -- -1.50"
+  },
+  "decimal_to_int": {
+    "desc": "Truncates a decimal literal toward zero and returns it as INTEGER. Returns NULL when the result does not fit i64, for an invalid literal, or for NULL input.",
+    "example": "select decimal_to_int('12.9') -- 12"
+  },
+  "decimal_scale": {
+    "desc": "Returns the number of fraction digits of a decimal literal as INTEGER. Returns NULL for an invalid literal or NULL input.",
+    "example": "select decimal_scale('1.500') -- 3"
+  },
+  "decimal_precision": {
+    "desc": "Returns the number of significant digits of the mantissa of a decimal literal as INTEGER (zero counts as 1, so 1.500 has 4). Returns NULL for an invalid literal or NULL input.",
+    "example": "select decimal_precision('1.500') -- 4"
+  },
+  "compound_interest": {
+    "desc": "Returns principal * (1 + rate)^periods as REAL, where rate is a decimal fraction per period and periods may be fractional. Undefined results (non-finite input, rate below -100%) become NaN, which SQLite surfaces as NULL; a NULL argument raises an error.",
+    "example": "select compound_interest(1000.0, 0.1, 2.0) -- 1210.0000000000002"
+  },
+  "future_value": {
+    "desc": "Returns the future value principal * (1 + rate/n)^(n*years) as REAL, where rate is the nominal annual fraction and n = compounds_per_year is an INTEGER. Undefined results (n <= 0, non-finite input, periodic rate below -100%) become NaN/NULL; a NULL argument raises an error.",
+    "example": "select future_value(1000.0, 0.12, 1.0, 12) -- 1126.8250301319697"
+  },
+  "present_value": {
+    "desc": "Returns the present value of a future amount as REAL, i.e. future * discount_factor(rate, years) with rate as a decimal fraction per year. Undefined results (non-finite input, rate at or below -100%) become NaN/NULL; a NULL argument raises an error.",
+    "example": "select present_value(1100.0, 0.1, 1.0) -- 1000.0"
+  },
+  "npv": {
+    "desc": "Returns the net present value as REAL of a comma-separated cashflow list in TEXT, discounting at rate (decimal fraction per period); the first flow is at time 0 and is not discounted, empty fields are ignored. Returns 0 for an empty list; malformed flows or a rate at or below -100% yield NaN/NULL.",
+    "example": "select npv(0.0, '-100,30,30,30') -- -10.0"
+  },
+  "irr": {
+    "desc": "Returns the internal rate of return of a comma-separated cashflow list as a REAL decimal fraction per period, found by bisection on [-0.99, 10]. Returns NaN/NULL when parsing fails, the flows do not change sign, or no root is bracketed.",
+    "example": "select irr('-1000,500,500,500') -- 0.23375192852852395"
+  },
+  "loan_payment": {
+    "desc": "Returns the fixed monthly payment as REAL for a fully amortizing loan of `principal` over `years` at nominal annual rate `annual_rate_pct` percent (12 payments per year). Returns NaN/NULL for a negative principal, non-positive term, monthly rate at or below -100%, or non-finite input.",
+    "example": "select loan_payment(120000.0, 0.0, 10.0) -- 1000.0"
+  },
+  "effective_rate": {
+    "desc": "Returns the effective annual rate in percent as REAL for a nominal rate in percent compounded compounds_per_year times. Returns NaN/NULL for a non-positive compounding count, periodic rate at or below -100%, or non-finite input.",
+    "example": "select effective_rate(12.0, 12) -- 12.682503013196971"
+  },
+  "real_return": {
+    "desc": "Returns the real return in percent as REAL after inflation using Fisher's equation (both arguments are percentages). Returns NaN/NULL when inflation is at or below -100% or an input is non-finite.",
+    "example": "select real_return(5.0, 2.0) -- 2.9411764705882355"
+  },
+  "rule_of_72": {
+    "desc": "Returns the approximate number of years to double an investment as REAL using the rule of 72 (72 / rate_pct). Returns NaN/NULL for a non-positive or non-finite rate.",
+    "example": "select rule_of_72(8.0) -- 9.0"
+  },
+  "cagr": {
+    "desc": "Returns the compound annual growth rate in percent as REAL, ((end/begin)^(1/years) - 1) * 100. Returns NaN/NULL unless begin > 0, end >= 0, years > 0 and all inputs are finite; end = 0 gives -100%.",
+    "example": "select cagr(100.0, 121.0, 2.0) -- 9.9999999999999982"
+  },
+  "simple_interest": {
+    "desc": "Returns simple (non-compounding) interest as REAL: principal * rate_pct / 100 * years. Returns NaN/NULL for non-finite input; negative principal or years are treated algebraically.",
+    "example": "select simple_interest(1000.0, 5.0, 3.0) -- 150.0"
+  },
+  "discount_factor": {
+    "desc": "Returns the discount factor 1 / (1 + rate)^years as REAL, the multiplier turning a future amount into present value (rate is a decimal fraction per year). Returns NaN/NULL for non-finite input or a rate at or below -100%.",
+    "example": "select discount_factor(0.1, 2.0) -- 0.82644628099173556"
+  },
+  "amortization_interest": {
+    "desc": "Returns the cumulative interest paid as REAL after `months_paid` monthly payments of a fully amortizing loan (annual_rate_pct percent, `years` term; months_paid is clamped to the term and 0 before the first payment). Returns NaN/NULL for the same invalid inputs as loan_payment or when the balance computation overflows.",
+    "example": "select amortization_interest(1000000.0, 3.0, 30.0, 1) -- 2499.9999999999523"
+  },
+  "break_even": {
+    "desc": "Returns the break-even quantity as REAL, fixed / (price - variable), for total fixed cost, unit price and unit variable cost. Returns NaN/NULL when the contribution margin (price - variable) is not positive or an input is non-finite.",
+    "example": "select break_even(1000.0, 25.0, 5.0) -- 50.0"
+  },
+  "money_symbol": {
+    "desc": "Returns the currency symbol as TEXT for a known ISO code (USD $, EUR €, JPY ¥, GBP £, BTC ₿, case-insensitive); unknown codes are returned unchanged. NULL input raises an error.",
+    "example": "select money_symbol('EUR') -- €"
+  },
+  "money_fmt": {
+    "desc": "Formats an amount as TEXT with its currency symbol, thousands separators and two decimals (JPY uses zero decimals); unknown codes are shown upper-cased and non-finite amounts render as 'NaN', 'inf' or '-inf'. NULL arguments raise an error.",
+    "example": "select money_fmt(1234.56, 'USD') -- $1,234.56"
+  },
+  "money_parse": {
+    "desc": "Parses a human money string into REAL, stripping whitespace, commas and currency symbols first; a value wrapped in parentheses is negative (accounting notation). Returns NULL when the remainder is not a finite number; NULL input raises an error.",
+    "example": "select money_parse('¥1,234.56') -- 1234.56"
+  },
+  "money_round": {
+    "desc": "Rounds an amount to the given number of decimals (clamped to 0..10) half away from zero and returns REAL; non-finite amounts pass through unchanged. NULL arguments raise an error.",
+    "example": "select money_round(1.005, 2) -- 1.01"
+  },
+  "money_split": {
+    "desc": "Splits an amount into n fair parts at cent precision and returns them as TEXT joined by '|', with leftover cents going to the leading parts (10.00 over 3 -> '3.34|3.33|3.33'). Returns an empty string when n <= 0 or the amount is non-finite.",
+    "example": "select money_split(10.00, 3) -- 3.34|3.33|3.33"
+  },
+  "money_allocate": {
+    "desc": "Allocates an amount across comma-separated ratios at cent precision and returns the parts as TEXT joined by '|', with leftover cents going to the leading parts. Returns an empty string when the amount is non-finite or no ratio is positive.",
+    "example": "select money_allocate(10.00, '3,2,1') -- 5.01|3.33|1.66"
+  },
+  "money_abs": {
+    "desc": "Returns the absolute value of an amount as REAL; non-finite values pass through unchanged. NULL input raises an error.",
+    "example": "select money_abs(-2.5) -- 2.5"
+  },
+  "money_compare": {
+    "desc": "Compares two amounts at cent precision and returns INTEGER -1, 0 or 1; values differing by less than a cent compare equal, and non-finite values are ordered with f64 total order. NULL arguments raise an error.",
+    "example": "select money_compare(1.001, 1.004) -- 0"
+  },
+  "money_sum": {
+    "desc": "Sums a list of money values in TEXT separated by ',' (or ';'/'|' when present) and returns REAL, accumulating exact cents when possible to avoid float drift. Returns NULL when an entry cannot be parsed or the total is not finite.",
+    "example": "select money_sum('0.1,0.2') -- 0.3"
+  },
+  "money_to_cents": {
+    "desc": "Converts an amount to integer cents as INTEGER, rounding half away from zero; NaN maps to 0 and infinities or out-of-range values saturate at the i64 bounds. NULL input raises an error.",
+    "example": "select money_to_cents(1.005) -- 101"
+  },
+  "money_from_cents": {
+    "desc": "Converts integer cents back to an amount as REAL (1234 -> 12.34). NULL input raises an error.",
+    "example": "select money_from_cents(101) -- 1.01"
+  },
+  "money_fmt_locale": {
+    "desc": "Formats an amount as TEXT using the separators and symbol placement of a locale (en_US, de_DE, fr_FR and ja_JP are recognized by language; unknown locales behave like en_US), with decimals from currency_decimals. Non-finite amounts render as 'NaN', 'inf' or '-inf'; NULL arguments raise an error.",
+    "example": "select money_fmt_locale(1234.56, 'EUR', 'de_DE') -- 1.234,56 €"
+  },
+  "money_parse_locale": {
+    "desc": "Parses a money string written with a locale's separators into REAL: currency symbols, whitespace and the grouping separator are removed, the decimal separator becomes '.', and parentheses or Unicode minus signs mean negative. Unparseable text yields 0.0 (never an error); NULL input raises an error.",
+    "example": "select money_parse_locale('1.234,56 €', 'de_DE') -- 1234.56"
+  },
+  "currency_decimals": {
+    "desc": "Returns the number of minor-unit digits for a currency code as INTEGER: 0 for yen-like, 3 for dinar-like, 4 for CLF/UYW, 8 for BTC/XBT, 2 otherwise (including unknown codes). Matching is case-insensitive.",
+    "example": "select currency_decimals('JPY') -- 0"
+  },
+  "currency_name": {
+    "desc": "Returns the English name of a currency code as TEXT (case-insensitive, e.g. USD -> 'US Dollar'); unknown codes are returned in upper case. NULL input raises an error.",
+    "example": "select currency_name('USD') -- US Dollar"
+  },
+  "money_words": {
+    "desc": "Spells an amount in English words with its currency unit names as TEXT (minor units follow currency_decimals, e.g. JPY has none). Non-finite amounts render as 'NaN', 'inf' or '-inf'; NULL arguments raise an error.",
+    "example": "select money_words(1234.56, 'USD') -- one thousand two hundred thirty-four dollars and fifty-six cents"
+  },
+  "money_compact": {
+    "desc": "Returns a short human form as TEXT with a K/M/B/T/P/E suffix and at most one decimal (1234567 -> '1.2M'), promoting to the next suffix when rounding reaches 1000. Non-finite amounts render as 'NaN', 'inf' or '-inf'; NULL input raises an error.",
+    "example": "select money_compact(1234567) -- 1.2M"
+  },
+  "money_round_to": {
+    "desc": "Rounds an amount to the nearest multiple of step as REAL, half away from zero, snapping binary noise. Returns the amount unchanged when the amount is non-finite or the step is zero or non-finite; NULL arguments raise an error.",
+    "example": "select money_round_to(1.23, 0.05) -- 1.25"
+  },
+  "ip_to_int": {
+    "desc": "Returns the 32-bit integer value of an IPv4 address as INTEGER. Returns NULL for an IPv6 address, malformed text, or a NULL argument (NULL raises an error).",
+    "example": "select ip_to_int('192.168.1.1') -- 3232235777"
+  },
+  "int_to_ip": {
+    "desc": "Returns the dotted-quad IPv4 address TEXT for an integer in 0..=4294967295. Returns NULL when the value is out of range (NULL raises an error).",
+    "example": "select int_to_ip(3232235777) -- 192.168.1.1"
+  },
+  "cidr_contains": {
+    "desc": "Returns INTEGER 1 when the IP address lies inside the CIDR block and 0 otherwise (mismatched address families are 0). Returns NULL for malformed text.",
+    "example": "select cidr_contains('10.0.0.0/8', '10.1.2.3') -- 1"
+  },
+  "cidr_network": {
+    "desc": "Returns the normalized network address with prefix as TEXT, e.g. '10.1.2.3/8' -> '10.0.0.0/8'. Returns NULL for malformed CIDR text.",
+    "example": "select cidr_network('10.1.2.3/8') -- 10.0.0.0/8"
+  },
+  "cidr_broadcast": {
+    "desc": "Returns the last (broadcast) address of a CIDR block as TEXT. Returns NULL for malformed CIDR text.",
+    "example": "select cidr_broadcast('10.0.0.0/8') -- 10.255.255.255"
+  },
+  "cidr_size": {
+    "desc": "Returns the total number of addresses in a CIDR block (2^(bits-prefix)) as INTEGER. Returns NULL when the count does not fit a signed 64-bit integer (e.g. IPv6 /64) or for malformed CIDR text.",
+    "example": "select cidr_size('10.0.0.0/8') -- 16777216"
+  },
+  "ip_is_private": {
+    "desc": "Returns INTEGER 1 when the address is in a private or special-use range (RFC1918, CGNAT, loopback, link-local, unique-local, unspecified, IPv4-mapped classified as IPv4) and 0 otherwise. Returns NULL for malformed text.",
+    "example": "select ip_is_private('172.20.1.1') -- 1"
+  },
+  "ip_version": {
+    "desc": "Returns INTEGER 4 for an IPv4 address or 6 for an IPv6 address. Returns NULL for malformed text.",
+    "example": "select ip_version('2001:db8::1') -- 6"
+  },
+  "ip_is_loopback": {
+    "desc": "Returns INTEGER 1 when the address is a loopback address (127.0.0.0/8 or ::1) and 0 otherwise. Returns NULL for malformed text.",
+    "example": "select ip_is_loopback('127.0.0.1') -- 1"
+  },
+  "ip_in_range": {
+    "desc": "Returns INTEGER 1 when ip lies between start and end inclusive and 0 otherwise (reversed ranges and mismatched families are 0). Returns NULL for malformed text.",
+    "example": "select ip_in_range('10.0.0.5', '10.0.0.0', '10.0.0.255') -- 1"
+  },
+  "cidr_overlaps": {
+    "desc": "Returns INTEGER 1 when two CIDR blocks share at least one address and 0 otherwise (mismatched families are 0). Returns NULL for malformed CIDR text.",
+    "example": "select cidr_overlaps('10.0.0.0/8', '10.1.0.0/16') -- 1"
+  },
+  "cidr_to_range": {
+    "desc": "Returns the first and last address of a CIDR block as TEXT in 'start-end' form. Returns NULL for malformed CIDR text.",
+    "example": "select cidr_to_range('10.0.0.0/30') -- 10.0.0.0-10.0.0.3"
+  },
+  "cidr_split": {
+    "desc": "Splits a CIDR block into subnets of new_prefix (INTEGER) and returns them as TEXT joined by '|'. Returns NULL when new_prefix is outside prefix..=bits, more than 64 subnets would result, or the CIDR is malformed.",
+    "example": "select cidr_split('10.0.0.0/24', 26) -- 10.0.0.0/26|10.0.0.64/26|10.0.0.128/26|10.0.0.192/26"
+  },
+  "cidr_is_subnet": {
+    "desc": "Returns INTEGER 1 when every address of the first CIDR block is inside the second (parent) block and 0 otherwise (mismatched families are 0). Returns NULL for malformed CIDR text.",
+    "example": "select cidr_is_subnet('10.0.0.0/8', '10.0.0.0/0') -- 1"
+  },
+  "mac_normalize": {
+    "desc": "Normalizes a MAC address to uppercase colon-separated octets as TEXT; accepts colon/hyphen/space separated pairs, Cisco dotted quads and 12 plain hex digits. Returns NULL unless the input is exactly six octets.",
+    "example": "select mac_normalize('aabb.ccdd.eeff') -- AA:BB:CC:DD:EE:FF"
+  },
+  "url_host": {
+    "desc": "Returns the host part of a URL as lowercased TEXT (IPv6 without brackets), or NULL when the URL is malformed or has no host.",
+    "example": "select url_host('https://user:pass@Example.com:8443/a/b?x=1&y=2#frag') -- example.com"
+  },
+  "url_port": {
+    "desc": "Returns the URL port as INTEGER: the explicit port when present, otherwise the scheme default (80 for http, 443 for https). Returns NULL for other schemes without an explicit port or for invalid input.",
+    "example": "select url_port('https://example.com/a') -- 443"
+  },
+  "url_path": {
+    "desc": "Returns the path of a URL as TEXT ('/' when an authority is present but the path is empty), or NULL for invalid input.",
+    "example": "select url_path('https://example.com/a/b?x=1') -- /a/b"
+  },
+  "url_query": {
+    "desc": "Returns the query string of a URL without the leading '?' as TEXT (empty string when absent), or NULL for invalid input.",
+    "example": "select url_query('https://example.com/a?x=1&y=2') -- x=1&y=2"
+  },
+  "url_fragment": {
+    "desc": "Returns the fragment of a URL without the leading '#' as TEXT (empty string when absent), or NULL for invalid input.",
+    "example": "select url_fragment('https://example.com/a?x=1#section') -- section"
+  },
+  "url_strip_fragment": {
+    "desc": "Returns the URL TEXT with its fragment and the '#' removed, or NULL for invalid input.",
+    "example": "select url_strip_fragment('https://example.com/a?x=1#section') -- https://example.com/a?x=1"
+  },
+  "query_get": {
+    "desc": "Returns the percent-decoded value ('+' means space) of the first occurrence of key in the URL query string as TEXT; the key is matched in decoded form. Returns NULL when the key is absent or the URL is invalid.",
+    "example": "select query_get('https://example.com/?a=1&b=hello%20world', 'b') -- hello world"
+  },
+  "url_origin": {
+    "desc": "Returns the origin of a URL as TEXT (scheme://host with a non-default port only, userinfo dropped, IPv6 bracketed). Returns NULL when the URL has no scheme or host, or is invalid.",
+    "example": "select url_origin('https://example.com:443/a') -- https://example.com"
+  },
+  "url_scheme": {
+    "desc": "Returns the lowercased scheme of a URL as TEXT, or NULL when the reference has no scheme or is invalid.",
+    "example": "select url_scheme('HTTPS://Example.com/x') -- https"
+  },
+  "url_normalize": {
+    "desc": "Applies RFC 3986 syntax-based normalization and returns TEXT: lowercased scheme and host, normalized host percent-encoding, default port removed, dot segments resolved and an empty authority path turned into '/'. Returns NULL for invalid input.",
+    "example": "select url_normalize('HTTP://Example.COM:80/a/./b/../c') -- http://example.com/a/c"
+  },
+  "url_is_absolute": {
+    "desc": "Returns INTEGER 1 when the reference has a scheme and 0 otherwise (invalid input is 0).",
+    "example": "select url_is_absolute('https://example.com/a') -- 1"
+  },
+  "url_is_relative": {
+    "desc": "Returns INTEGER 1 when the reference has no scheme and 0 otherwise (invalid input is 0).",
+    "example": "select url_is_relative('/a/b') -- 1"
+  },
+  "url_join": {
+    "desc": "Resolves a relative reference against a base URL following RFC 3986 section 5 and returns TEXT; a reference with its own scheme is returned as-is. Returns NULL for invalid input.",
+    "example": "select url_join('https://example.com/a/b', '../c') -- https://example.com/c"
+  },
+  "host_is_localhost": {
+    "desc": "Returns INTEGER 1 when the host names the local machine (localhost, 127.0.0.1 or ::1, tolerating brackets and a trailing dot) and 0 otherwise.",
+    "example": "select host_is_localhost('localhost') -- 1"
+  },
+  "haversine": {
+    "desc": "Returns the great-circle distance between two lat/lon points as REAL meters (haversine formula, mean Earth radius 6,371,000 m). Latitudes are clamped to [-90, 90], longitudes to [-180, 180]; NaN input propagates NaN.",
+    "example": "select haversine(0, 0, 0, 1) -- 111194.92664455874"
+  },
+  "haversine_km": {
+    "desc": "Returns the great-circle distance between two lat/lon points as REAL kilometers (haversine distance divided by 1000). Latitudes and longitudes are clamped to their valid ranges; NaN input propagates NaN.",
+    "example": "select haversine_km(0, 0, 0, 1) -- 111.19492664455875"
+  },
+  "bearing": {
+    "desc": "Returns the initial bearing from point 1 to point 2 as REAL degrees in [0, 360). Identical points yield 0, and NaN input also yields 0.",
+    "example": "select bearing(0, 0, 0, 1) -- 90.0"
+  },
+  "geohash": {
+    "desc": "Encodes a latitude/longitude into a geohash TEXT of the requested precision (INTEGER, clamped to 1..12). NaN coordinates follow the all-lower branch.",
+    "example": "select geohash(0, 0, 5) -- s0000"
+  },
+  "geohash_decode": {
+    "desc": "Decodes a geohash (case-insensitive, surrounding whitespace allowed) to the center of its cell as 'lat,lon' TEXT. Returns NULL for an empty string or any character outside the base32 alphabet.",
+    "example": "select geohash_decode('s0000') -- 0.02197265625,0.02197265625"
+  },
+  "midpoint": {
+    "desc": "Returns the great-circle midpoint of two lat/lon points as 'lat,lon' TEXT, working across the antimeridian; for exactly antipodal points an arbitrary finite point on the great circle is returned.",
+    "example": "select midpoint(0, 0, 0, 90) -- 0,45"
+  },
+  "dms_to_decimal": {
+    "desc": "Parses a degrees/minutes/seconds coordinate ('35d41m23s', '35°41''23\"N', '-35 41 23' or a plain '35.5') into REAL decimal degrees; uppercase N/S/E/W set the sign. Returns NULL when the text has no parseable number.",
+    "example": "select dms_to_decimal('35°41''23\"N') -- 35.689722222222216"
+  },
+  "decimal_to_dms": {
+    "desc": "Formats 'lat,lon' decimal degrees as a DMS TEXT string such as '35°41'22.9\"N,139°46'1.6\"E'. Returns NULL when the input is not two finite comma-separated numbers.",
+    "example": "select decimal_to_dms('35.6897,139.7671') -- 35°41'22.9\"N,139°46'1.6\"E"
+  },
+  "antipode": {
+    "desc": "Returns the antipodal point as 'lat,lon' TEXT: latitude flipped (after clamping) and longitude rotated 180 degrees into [-180, 180), with -0 normalized to 0. NaN propagates.",
+    "example": "select antipode(35, 139) -- -35,-41"
+  }
+}

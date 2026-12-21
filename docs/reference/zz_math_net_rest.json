@@ -1,0 +1,390 @@
+{
+  "to_roman": {
+    "desc": "Converts a number to its canonical Roman numeral (1..=3999). The argument is read as a REAL; fractional, non-finite or out-of-range values return NULL, and NULL input raises an error.",
+    "example": "select to_roman(1994) -- MCMXCIV"
+  },
+  "from_roman": {
+    "desc": "Parses a Roman numeral into its integer value with the subtractive rule. Any sequence of the seven symbols is accepted (IIII=4, IM=999), but the total must be 1..=3999; empty, lowercase, unknown characters or an out-of-range total return NULL.",
+    "example": "select from_roman('MCMXCIV') -- 1994"
+  },
+  "is_roman": {
+    "desc": "Returns 1 only when the input is the canonical spelling of a numeral in 1..=3999, else 0 (empty or invalid input included).",
+    "example": "select is_roman('MCMXCIV') -- 1"
+  },
+  "roman_add": {
+    "desc": "Adds two Roman numerals and returns the canonical sum, or NULL when either operand is invalid or the sum is outside 1..=3999.",
+    "example": "select roman_add('IV', 'VI') -- X"
+  },
+  "roman_sub": {
+    "desc": "Subtracts Roman numeral b from a and returns the canonical difference, or NULL when either operand is invalid or the result is zero, negative or above 3999.",
+    "example": "select roman_sub('X', 'IV') -- VI"
+  },
+  "roman_compare": {
+    "desc": "Compares two Roman numerals numerically and returns -1, 0 or 1, or NULL when either operand is invalid.",
+    "example": "select roman_compare('IV', 'VI') -- -1"
+  },
+  "roman_max": {
+    "desc": "Returns the canonical numeral of the larger of two values, or NULL when either operand is invalid.",
+    "example": "select roman_max('IV', 'IX') -- IX"
+  },
+  "roman_min": {
+    "desc": "Returns the canonical numeral of the smaller of two values, or NULL when either operand is invalid.",
+    "example": "select roman_min('M', 'D') -- D"
+  },
+  "roman_mul": {
+    "desc": "Multiplies two Roman numerals and returns the canonical product, or NULL when either operand is invalid or the product is outside 1..=3999.",
+    "example": "select roman_mul('IV', 'VI') -- XXIV"
+  },
+  "roman_length": {
+    "desc": "Returns the character count of a parseable Roman numeral (non-canonical spellings such as IIII are accepted), or NULL when the input does not parse.",
+    "example": "select roman_length('MCMXCIV') -- 7"
+  },
+  "is_email": {
+    "desc": "Returns 1 for a practical e-mail address (one @, RFC 5322 dot-atom local part, DNS domain or address literal such as [192.0.2.1]), else 0. Surrounding whitespace is ignored; NULL raises an error.",
+    "example": "select is_email('a@b.com') -- 1"
+  },
+  "is_url": {
+    "desc": "Returns 1 for an http/https URL with a non-empty host and an optional valid port, else 0. NULL raises an error.",
+    "example": "select is_url('https://example.com/path?q=1') -- 1"
+  },
+  "is_ip": {
+    "desc": "Returns 1 for any IPv4 or IPv6 address (an IPv6 zone suffix such as fe80::1%eth0 is accepted), else 0.",
+    "example": "select is_ip('2001:db8::1') -- 1"
+  },
+  "is_hex": {
+    "desc": "Returns 1 for a non-empty string of hexadecimal digits of any length, else 0.",
+    "example": "select is_hex('deadBEEF') -- 1"
+  },
+  "is_uuid": {
+    "desc": "Returns 1 for a canonical 8-4-4-4-12 UUID in upper or lower case, else 0.",
+    "example": "select is_uuid('550e8400-e29b-41d4-a716-446655440000') -- 1"
+  },
+  "luhn": {
+    "desc": "Returns 1 when the digits pass the Luhn (mod-10) check. Spaces and hyphens between digits are ignored and at least two digits are required.",
+    "example": "select luhn('4111 1111 1111 1111') -- 1"
+  },
+  "is_ipv4": {
+    "desc": "Returns 1 for a dotted-quad IPv4 address, else 0.",
+    "example": "select is_ipv4('192.168.0.1') -- 1"
+  },
+  "is_ipv6": {
+    "desc": "Returns 1 for an IPv6 address with an optional zone suffix, else 0.",
+    "example": "select is_ipv6('::1') -- 1"
+  },
+  "is_domain": {
+    "desc": "Returns 1 for a DNS domain name (at least two host labels with an alphabetic top-level label of 2+ characters), else 0.",
+    "example": "select is_domain('example.com') -- 1"
+  },
+  "is_json": {
+    "desc": "Returns 1 when the text is well-formed JSON of any top-level type, else 0.",
+    "example": "select is_json('{\"a\":[1,true,null]}') -- 1"
+  },
+  "is_port": {
+    "desc": "Returns 1 for a port number in 1..=65535, accepting integers, reals and numeric text; returns 0 for NULL or anything else.",
+    "example": "select is_port(443) -- 1"
+  },
+  "is_isbn10": {
+    "desc": "Returns 1 for a valid ISBN-10 (9 digits plus a check digit that may be X), ignoring spaces and hyphens; NULL input returns NULL.",
+    "example": "select is_isbn10('0-306-40615-2') -- 1"
+  },
+  "is_isbn13": {
+    "desc": "Returns 1 for a valid ISBN-13 (an EAN-13 with a 978 or 979 prefix), ignoring spaces and hyphens; NULL returns NULL.",
+    "example": "select is_isbn13('978-0-306-40615-7') -- 1"
+  },
+  "is_ean13": {
+    "desc": "Returns 1 for a 13-digit EAN with a valid check digit, ignoring spaces and hyphens; NULL returns NULL.",
+    "example": "select is_ean13('4006381333931') -- 1"
+  },
+  "is_jwt": {
+    "desc": "Returns 1 for a JWT with exactly three non-empty, unpadded base64url segments separated by dots, else 0; NULL returns NULL.",
+    "example": "select is_jwt('eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc') -- 1"
+  },
+  "is_iban": {
+    "desc": "Returns 1 for an IBAN with valid structure, the country-specific length when known, and a mod-97 check equal to 1; spaces are ignored and NULL returns NULL.",
+    "example": "select is_iban('GB82WEST12345698765432') -- 1"
+  },
+  "is_bic": {
+    "desc": "Returns 1 for an 8- or 11-character BIC/SWIFT code (four letters, two-letter country, alphanumeric location and optional branch), else 0; NULL returns NULL.",
+    "example": "select is_bic('DEUTDEFF') -- 1"
+  },
+  "credit_card_brand": {
+    "desc": "Returns the lowercase card network inferred from the number (visa, mastercard, amex, discover, jcb, unionpay) or 'unknown'; non-digits are ignored and NULL returns NULL.",
+    "example": "select credit_card_brand('4111111111111111') -- visa"
+  },
+  "is_mac": {
+    "desc": "Returns 1 for a MAC-48 address of six two-digit hex octets sharing one separator (: or -), else 0; NULL returns NULL.",
+    "example": "select is_mac('00:1A:2B:3C:4D:5E') -- 1"
+  },
+  "is_iso8601": {
+    "desc": "Returns 1 for an ISO 8601 date, time of day or date-time in extended form (lowercase t/z allowed, optional zone), else 0; NULL returns NULL.",
+    "example": "select is_iso8601('2024-02-29T12:34:56Z') -- 1"
+  },
+  "is_duration_iso8601": {
+    "desc": "Returns 1 for an ISO 8601 duration such as P1Y2M3DT4H5M6S (ordered units, optional leading -, fraction only on the last component), else 0; NULL returns NULL.",
+    "example": "select is_duration_iso8601('P1Y2M3DT4H5M6S') -- 1"
+  },
+  "is_slug": {
+    "desc": "Returns 1 for a slug of lowercase ASCII letters/digits groups separated by single hyphens, else 0; NULL returns NULL.",
+    "example": "select is_slug('hello-world-2') -- 1"
+  },
+  "is_ipv4_cidr": {
+    "desc": "Returns 1 for an IPv4 CIDR block such as 192.168.0.0/24 (prefix 0..32, no leading zero), else 0; NULL returns NULL.",
+    "example": "select is_ipv4_cidr('192.168.0.1/24') -- 1"
+  },
+  "is_japanese_phone": {
+    "desc": "Returns 1 for a Japanese phone number (10 or 11 digits starting with 0 and a non-zero second digit, separators - space ( ) allowed), else 0; NULL returns NULL.",
+    "example": "select is_japanese_phone('03-1234-5678') -- 1"
+  },
+  "is_email_rfc": {
+    "desc": "Returns 1 for a strict RFC 5321/5322 e-mail (no address literals, alphabetic TLD, length limits enforced), else 0; NULL raises an error.",
+    "example": "select is_email_rfc('user.name+tag@example.co.jp') -- 1"
+  },
+  "is_domain_name": {
+    "desc": "Returns 1 for an RFC 1035 domain name of up to 253 characters (labels 1..63, no leading/trailing hyphen, no trailing root dot), else 0; NULL raises an error.",
+    "example": "select is_domain_name('example.com') -- 1"
+  },
+  "is_ipv4_mapped_ipv6": {
+    "desc": "Returns 1 when the text is an IPv6 address in ::ffff:0:0/96 (for example ::ffff:192.0.2.128), else 0; NULL raises an error.",
+    "example": "select is_ipv4_mapped_ipv6('::ffff:192.0.2.128') -- 1"
+  },
+  "is_iso8601_date": {
+    "desc": "Returns 1 for a valid YYYY-MM-DD calendar date (proleptic Gregorian, year 0000 allowed), else 0; NULL raises an error.",
+    "example": "select is_iso8601_date('2024-02-29') -- 1"
+  },
+  "is_iso8601_datetime": {
+    "desc": "Returns 1 for YYYY-MM-DDThh:mm:ss with an optional fraction (. or ,) and zone (Z, ±hh, ±hhmm or ±hh:mm), leap second allowed, else 0; NULL raises an error.",
+    "example": "select is_iso8601_datetime('2024-02-29T12:34:56+09:00') -- 1"
+  },
+  "is_rfc3339": {
+    "desc": "Returns 1 for an RFC 3339 timestamp (mandatory Z or ±hh:mm offset, dot fraction, leap second allowed), else 0; NULL raises an error.",
+    "example": "select is_rfc3339('2024-02-29T12:34:56Z') -- 1"
+  },
+  "is_iso639_language": {
+    "desc": "Returns 1 for a 2- or 3-letter lowercase ISO 639-shaped code (registry membership is not checked), else 0; NULL raises an error.",
+    "example": "select is_iso639_language('ja') -- 1"
+  },
+  "is_iso3166_country": {
+    "desc": "Returns 1 for exactly two uppercase ASCII letters (ISO 3166-1 alpha-2 shape, registry membership is not checked), else 0; NULL raises an error.",
+    "example": "select is_iso3166_country('JP') -- 1"
+  },
+  "is_color_hex": {
+    "desc": "Returns 1 for a CSS hex color #rgb, #rrggbb or #rrggbbaa, else 0; NULL raises an error.",
+    "example": "select is_color_hex('#FF000080') -- 1"
+  },
+  "is_credit_card_number": {
+    "desc": "Returns 1 for a 12- to 19-digit card number with a valid Luhn digit (spaces and hyphens allowed), else 0; NULL raises an error.",
+    "example": "select is_credit_card_number('4111 1111 1111 1111') -- 1"
+  },
+  "is_imei": {
+    "desc": "Returns 1 for a 15-digit IMEI with a valid Luhn check digit (separators allowed), else 0; NULL raises an error.",
+    "example": "select is_imei('490154203237518') -- 1"
+  },
+  "is_vin": {
+    "desc": "Returns 1 for a 17-character VIN of digits and uppercase letters excluding I, O and Q, else 0; NULL raises an error.",
+    "example": "select is_vin('1M8GDM9AXKP042788') -- 1"
+  },
+  "is_postal_code_jp": {
+    "desc": "Returns 1 for a Japanese postal code (seven digits, optionally written ddd-dddd), else 0; NULL raises an error.",
+    "example": "select is_postal_code_jp('123-4567') -- 1"
+  },
+  "is_my_number_jp": {
+    "desc": "Returns 1 for a 12-digit Japanese My Number with a valid check digit (spaces and hyphens allowed), else 0; NULL raises an error.",
+    "example": "select is_my_number_jp('123456789018') -- 1"
+  },
+  "is_uuid_urn": {
+    "desc": "Returns 1 for urn:uuid: followed by a canonical UUID (case-insensitive), else 0; NULL raises an error.",
+    "example": "select is_uuid_urn('urn:uuid:550e8400-e29b-41d4-a716-446655440000') -- 1"
+  },
+  "path_ext": {
+    "desc": "Returns the extension of the final component without the dot (empty text for a trailing dot, NULL for hidden files or no extension). Both / and \\ are separators; NULL or non-TEXT input returns NULL.",
+    "example": "select path_ext('archive.tar.gz') -- gz"
+  },
+  "path_stem": {
+    "desc": "Returns the final component without its extension (hidden files keep their leading dot). NULL or non-TEXT input returns NULL.",
+    "example": "select path_stem('archive.tar.gz') -- archive.tar"
+  },
+  "path_filename": {
+    "desc": "Returns the final non-empty component of the path, skipping '.', and NULL for a path ending in '..' or a bare root. NULL or non-TEXT input returns NULL.",
+    "example": "select path_filename('a\\b/c.txt') -- c.txt"
+  },
+  "path_dir": {
+    "desc": "Returns the parent directory (empty text for a single relative component, NULL when the path is only a root). NULL or non-TEXT input returns NULL.",
+    "example": "select path_dir('/a/b') -- /a"
+  },
+  "path_join": {
+    "desc": "Joins two paths with a single separator style; a rooted second argument replaces the first and an empty argument leaves the other unchanged. Returns NULL if either argument is NULL or non-TEXT.",
+    "example": "select path_join('a/b', 'c') -- a/b/c"
+  },
+  "path_is_absolute": {
+    "desc": "Returns 1 when the path starts at a root (leading separator, drive root or UNC share), 0 otherwise (drive-relative C:x is not absolute). NULL or non-TEXT input returns NULL.",
+    "example": "select path_is_absolute('C:\\x') -- 1"
+  },
+  "path_normalize": {
+    "desc": "Lexically folds '.' and '..' while keeping the root intact and preserving the separator style; a vanished relative path becomes '.'. NULL or non-TEXT input returns NULL.",
+    "example": "select path_normalize('a/./b/../c') -- a/c"
+  },
+  "path_parts": {
+    "desc": "Returns the meaningful path components (empty and '.' skipped, '..' kept) joined with '|'. NULL or non-TEXT input returns NULL.",
+    "example": "select path_parts('/a/./b/../c') -- a|b|..|c"
+  },
+  "path_with_ext": {
+    "desc": "Replaces the extension of the final component (one leading dot on the new extension is stripped, an empty extension removes it); paths with no component are returned unchanged. NULL or non-TEXT input returns NULL.",
+    "example": "select path_with_ext('a/b.txt', 'md') -- a/b.md"
+  },
+  "path_common_prefix": {
+    "desc": "Returns the longest common prefix ending on a component boundary; roots compare case-insensitively, components case-sensitively. NULL or non-TEXT input returns NULL.",
+    "example": "select path_common_prefix('a/b/c', 'a/b/d') -- a/b"
+  },
+  "hex_to_rgb": {
+    "desc": "Converts #rgb/#rrggbb (hash optional) to \"r,g,b\"; returns NULL for invalid hex, NULL or non-TEXT input.",
+    "example": "select hex_to_rgb('#ff8000') -- 255,128,0"
+  },
+  "rgb_to_hex": {
+    "desc": "Formats three channel values (rounded, clamped to 0..255) as lowercase #rrggbb; returns NULL if any channel is NULL.",
+    "example": "select rgb_to_hex(255, 128, 0) -- #ff8000"
+  },
+  "rgb_to_hsl": {
+    "desc": "Converts RGB channels to \"h,s,l\" with one decimal (hue in degrees, saturation and lightness in percent); returns NULL if any channel is NULL.",
+    "example": "select rgb_to_hsl(255, 0, 0) -- 0.0,100.0,50.0"
+  },
+  "hsl_to_rgb": {
+    "desc": "Converts hue (degrees, wrapped), saturation and lightness (percent, clamped) to #rrggbb; returns NULL if any argument is NULL.",
+    "example": "select hsl_to_rgb(120, 100, 50) -- #00ff00"
+  },
+  "hex_luminance": {
+    "desc": "Returns the WCAG relative luminance (0..1) of a hex color as REAL; NULL for invalid hex or NULL input.",
+    "example": "select hex_luminance('#ffffff') -- 1.0"
+  },
+  "contrast_ratio": {
+    "desc": "Returns the WCAG contrast ratio (1..21) between two hex colors; NULL if either color is invalid or NULL.",
+    "example": "select contrast_ratio('#000000', '#ffffff') -- 21.0"
+  },
+  "mix_color": {
+    "desc": "Blends two hex colors with t clamped to 0..1 (0 = first color, 1 = second) and returns #rrggbb; NULL if a color is invalid or any argument is NULL.",
+    "example": "select mix_color('#ff0000', '#0000ff', 0.5) -- #800080"
+  },
+  "lighten": {
+    "desc": "Raises the HSL lightness of a hex color by amount (0..1, clamped) and returns #rrggbb; NULL for invalid hex or NULL arguments.",
+    "example": "select lighten('#000000', 1.0) -- #ffffff"
+  },
+  "darken": {
+    "desc": "Lowers the HSL lightness of a hex color by amount (0..1, clamped) and returns #rrggbb; NULL for invalid hex or NULL arguments.",
+    "example": "select darken('#ffffff', 1.0) -- #000000"
+  },
+  "is_hex_color": {
+    "desc": "Returns 1 if the text is a valid #rgb/#rrggbb color (hash optional), else 0; NULL returns NULL.",
+    "example": "select is_hex_color('#abc') -- 1"
+  },
+  "rgb_to_cmyk": {
+    "desc": "Converts RGB channels to \"c,m,y,k\" percentages with one decimal; NULL if any channel is NULL.",
+    "example": "select rgb_to_cmyk(255, 0, 0) -- 0.0,100.0,100.0,0.0"
+  },
+  "cmyk_to_rgb": {
+    "desc": "Converts CMYK percentages (clamped to 0..100) to #rrggbb; NULL if any argument is NULL.",
+    "example": "select cmyk_to_rgb(0, 100, 100, 0) -- #ff0000"
+  },
+  "hex_alpha": {
+    "desc": "Appends an alpha channel (clamped to 0..1) to a hex color, producing #rrggbbaa; NULL for invalid hex or NULL arguments.",
+    "example": "select hex_alpha('#ff0000', 0.5) -- #ff000080"
+  },
+  "best_text_color": {
+    "desc": "Returns #000000 or #ffffff, whichever has the higher WCAG contrast against the given background color; NULL for invalid hex or NULL input.",
+    "example": "select best_text_color('#ffffff') -- #000000"
+  },
+  "color_distance": {
+    "desc": "Returns the Euclidean sRGB distance between two hex colors (0..~441.67); NULL if either color is invalid or NULL.",
+    "example": "select color_distance('#000000', '#ffffff') -- 441.67295593006372"
+  },
+  "semver_major": {
+    "desc": "Returns the major number of a SemVer 2.0.0 version as INTEGER (pre-release/build metadata ignored). Invalid input or NULL raises an error.",
+    "example": "select semver_major('1.2.3') -- 1"
+  },
+  "semver_minor": {
+    "desc": "Returns the minor number of a SemVer 2.0.0 version as INTEGER (pre-release/build metadata ignored). Invalid input or NULL raises an error.",
+    "example": "select semver_minor('1.2.3') -- 2"
+  },
+  "semver_patch": {
+    "desc": "Returns the patch number of a SemVer 2.0.0 version as INTEGER (pre-release/build metadata ignored). Invalid input or NULL raises an error.",
+    "example": "select semver_patch('1.2.3') -- 3"
+  },
+  "semver_valid": {
+    "desc": "Returns 1 for a strict SemVer 2.0.0 version, else 0 (a leading v is not accepted); NULL raises an error.",
+    "example": "select semver_valid('1.2.3-alpha.1+build.7') -- 1"
+  },
+  "semver_compare": {
+    "desc": "Compares two SemVer versions by precedence and returns -1, 0 or 1; invalid input or NULL raises an error.",
+    "example": "select semver_compare('1.0.0-alpha', '1.0.0') -- -1"
+  },
+  "semver_satisfies": {
+    "desc": "Returns 1 when the version matches the range (AND comparators, ^ ~ = wildcards, v prefix), else 0; malformed input simply does not match and NULL raises an error.",
+    "example": "select semver_satisfies('1.2.3', '>=1.2.0 <2.0.0') -- 1"
+  },
+  "semver_bump": {
+    "desc": "Increments the requested part (major, minor or patch, case-insensitive) and resets the lower parts, dropping pre-release/build metadata; an invalid part or version (or NULL) raises an error.",
+    "example": "select semver_bump('1.2.3', 'minor') -- 1.3.0"
+  },
+  "semver_coerce": {
+    "desc": "Extracts a version from loose text: a valid SemVer is normalized, otherwise the first one to three numeric components are taken and zero-filled. Returns NULL for NULL input or text without digits.",
+    "example": "select semver_coerce('v1.2') -- 1.2.0"
+  },
+  "semver_diff_type": {
+    "desc": "Returns which core component differs between two versions (major, minor, patch or none); invalid input or NULL raises an error.",
+    "example": "select semver_diff_type('1.2.3', '1.3.0') -- minor"
+  },
+  "semver_max_satisfying": {
+    "desc": "Returns the highest version in a comma/whitespace-separated list that satisfies the range, skipping invalid entries; NULL for NULL arguments or an invalid range.",
+    "example": "select semver_max_satisfying('1.2.0, 1.3.0, 2.0.0', '^1.0.0') -- 1.3.0"
+  },
+  "semver_range_valid": {
+    "desc": "Returns 1 when the range syntax is understood, else 0; NULL returns 0.",
+    "example": "select semver_range_valid('>=1.2.0 <2.0.0') -- 1"
+  },
+  "semver_sort_key": {
+    "desc": "Returns a fixed-width TEXT key whose lexicographic order equals SemVer precedence (usable in ORDER BY); NULL for invalid input or NULL.",
+    "example": "select semver_sort_key('1.2.3') -- 00000000000000000001.00000000000000000002.00000000000000000003~"
+  },
+  "vincenty_distance": {
+    "desc": "Returns the WGS84 geodesic distance in meters between two lat/lon points (Vincenty's inverse formula), falling back to a spherical haversine for nearly antipodal points; non-finite input returns NULL.",
+    "example": "select vincenty_distance(35.68, 139.77, 34.70, 135.50) -- 403769.52480995597"
+  },
+  "point_in_polygon": {
+    "desc": "Returns 1 when the point lies inside the \"lat,lon;...\" polygon, 0 outside, and NULL when the polygon is malformed (planar even-odd test without antimeridian wrap); non-finite coordinates return NULL.",
+    "example": "select point_in_polygon(35.5, 139.5, '35,139;35,140;36,140;36,139') -- 1"
+  },
+  "polygon_area": {
+    "desc": "Returns the approximate spherical area of the polygon in square meters, or NULL when the polygon is malformed.",
+    "example": "select polygon_area('35,139;35,140;36,140;36,139') -- 10065847302.553633"
+  },
+  "polygon_centroid": {
+    "desc": "Returns the vertex centroid of the spherical polygon as \"lat,lon\", or NULL when the polygon is malformed or the vertices cancel out.",
+    "example": "select polygon_centroid('35,139;35,140;36,140;36,139') -- 35.501031420251856,139.5"
+  },
+  "bbox_of": {
+    "desc": "Returns the polygon bounding box as \"minlat,minlon,maxlat,maxlon\", or NULL when the polygon is malformed.",
+    "example": "select bbox_of('35,139;35,140;36,140;36,139') -- 35,139,36,140"
+  },
+  "bbox_contains": {
+    "desc": "Returns 1 when the point is inside the \"minlat,minlon,maxlat,maxlon\" box (inclusive; minlon>maxlon wraps across the antimeridian), 0 outside, and NULL for a malformed box or non-finite coordinates.",
+    "example": "select bbox_contains('35,139,36,140', 35.5, 139.5) -- 1"
+  },
+  "geohash_neighbors": {
+    "desc": "Returns the eight neighbouring geohash cells in the order n,s,e,w,ne,nw,se,sw at the same precision (clamped at the poles, wrapping at the antimeridian), or NULL for an invalid geohash.",
+    "example": "select geohash_neighbors('u4pruyd') -- u4pruyf,u4pruy6,u4pruye,u4pruy9,u4pruyg,u4pruyc,u4pruy7,u4pruy3"
+  },
+  "geohash_precision": {
+    "desc": "Returns the number of characters (zoom level) of a valid geohash, or NULL for an empty or invalid hash.",
+    "example": "select geohash_precision('u4pruyd') -- 7"
+  },
+  "destination_point": {
+    "desc": "Returns the \"lat,lon\" reached by travelling distance_m meters along a great circle from (lat,lon) with the given initial bearing (normalized; negative distance goes backwards), or NULL for non-finite input.",
+    "example": "select destination_point(35, 139, 90, 100000) -- 34.99505823398137,140.09782476439648"
+  },
+  "bearing_to_compass": {
+    "desc": "Returns the 16-wind compass name (N, NNE, ...) for a bearing in degrees, normalized modulo 360, or NULL for a non-finite bearing.",
+    "example": "select bearing_to_compass(45) -- NE"
+  },
+  "latlon_validate": {
+    "desc": "Returns 1 when latitude is in -90..90 and longitude in -180..180 (finite, inclusive), else 0.",
+    "example": "select latlon_validate(35.68, 139.77) -- 1"
+  }
+}

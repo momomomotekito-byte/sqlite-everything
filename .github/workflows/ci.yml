@@ -1,0 +1,57 @@
+# CI for sqlite-everything.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Runtime verification (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            lib: target/release/libsqlite_everything.so
+          - os: windows-latest
+            lib: target/release/sqlite_everything.dll
+          - os: macos-latest
+            lib: target/release/libsqlite_everything.dylib
+    env:
+      # The Windows console is cp1252; the suites print Japanese labels.
+      PYTHONIOENCODING: utf-8
+      PYTHON: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        if: runner.os != 'macOS'
+        with:
+          python-version: "3.12"
+      # On macOS no preinstalled Python supports loadable extensions, but the
+      # Homebrew build (linked against brew's SQLite) does.
+      - name: Homebrew Python (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew list python@3.12 >/dev/null 2>&1 || brew install python@3.12
+          PY="$(brew --prefix python@3.12)/bin/python3.12"
+          "$PY" -c "import sqlite3, sys; print(sys.executable, sqlite3.sqlite_version, hasattr(sqlite3.Connection, 'enable_load_extension'))"
+          echo "PYTHON=$PY" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build (full)
+        run: cargo build --release --target-dir target
+      - name: Integration tests
+        run: |
+          $PYTHON test/test_all.py ${{ matrix.lib }}
+          $PYTHON test/test_modules.py ${{ matrix.lib }}
+      - name: Virtual-table and vector suites
+        run: |
+          $PYTHON test/hnsw_storage.py ${{ matrix.lib }}
+          $PYTHON test/col_store_vtab.py ${{ matrix.lib }}
+          $PYTHON test/vector_vtab.py ${{ matrix.lib }}
+          $PYTHON test/vector_scan.py ${{ matrix.lib }}
+          $PYTHON test/ser_fmt_vectors.py ${{ matrix.lib }}
+      - name: Fuzz smoke test
+        run: $PYTHON test/fuzz_smoke.py ${{ matrix.lib }}

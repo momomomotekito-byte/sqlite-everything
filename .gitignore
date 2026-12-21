@@ -1,0 +1,13 @@
+# Practical ignores for the extension project.
+# Rust build output
+target/
+# Editor / tool backups
+*.bak-*
+*.orig
+# Python caches
+__pycache__/
+*.pyc
+# Local databases and artifacts
+*.db
+*.db-wal
+*.db-shm

@@ -1,0 +1,10 @@
+{
+  "sx_help": {
+    "desc": "Returns a short multi-line summary of the function families this build provides.",
+    "example": "select substr(sx_help(), 1, 40) -- VERSION   sx_version"
+  },
+  "sx_version": {
+    "desc": "Returns the extension version string.",
+    "example": "select sx_version() -- 0.1.0"
+  }
+}
