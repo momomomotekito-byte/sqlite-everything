@@ -171,9 +171,9 @@ Notes:
 - `test/inventory.py` counts the custom functions via `pragma_function_list`.
 - CI (`.github/workflows/ci.yml`) builds the full and a slim configuration on
   Linux, Windows and macOS and runs these scripts against the built library.
-- On Windows the build output can land in an ASCII target directory pinned by
-  `.cargo/config.toml`, because GNU `ld` cannot handle the non-ASCII project
-  path.
+- On Windows, if the repository path contains non-ASCII characters, set
+  `CARGO_TARGET_DIR` to an ASCII path, because GNU `ld` cannot handle the
+  non-ASCII project path.
 
 ## How do I use the FTS5 tokenizers?
 

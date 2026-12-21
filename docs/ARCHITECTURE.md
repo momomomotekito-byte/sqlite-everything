@@ -29,7 +29,7 @@ tools/
   gen_functions_doc.py generates docs/FUNCTIONS.md from a built extension
 docs/                 user and design documentation
 build.ps1             Windows build + test driver
-.cargo/config.toml    ASCII target directory (see "Build environment")
+.cargo/config.toml    notes on ASCII target dirs (nothing pinned)
 .github/workflows/ci.yml  build matrix and integration tests
 ```
 
@@ -261,23 +261,17 @@ needed for `dlltool` during linking).
 
 ```powershell
 $env:Path = "$env:USERPROFILE\.cargo\bin;$mingw;$env:Path"
-$env:CARGO_TARGET_DIR = 'C:\Users\Administrator\AppData\Local\Temp\opencode\sqlite-everything-target'
+$env:CARGO_TARGET_DIR = 'C:\cargo-target'   # any ASCII path
 cargo build            # or cargo build --release with -Release
-python test\test_all.py <target>\debug\sqlite_everything.dll
+python test\test_all.py C:\cargo-target\debug\sqlite_everything.dll
 ```
 
-`.cargo/config.toml` pins the same directory:
-
-```toml
-[build]
-# GNU ld on Windows cannot handle non-ASCII paths, so keep target/ on an ASCII path.
-target-dir = "C:/Users/Administrator/AppData/Local/Temp/opencode/sqlite-everything-target"
-```
-
-The reason is the repository path itself: it lives under a directory whose name
-contains non-ASCII characters (`デフォルトプロジェクト`). The GNU linker used by
-the mingw toolchain fails on such paths, so all build artifacts are redirected
-to an ASCII-only target directory. The `[profile.release]` settings are
+`CARGO_TARGET_DIR` is only needed on Windows when the repository path contains
+non-ASCII characters (this checkout lives under `デフォルトプロジェクト`): the
+GNU linker of the mingw toolchain fails on such paths, so the artifacts go to an
+ASCII directory. `.cargo/config.toml` deliberately pins nothing so the setting
+is per user; on other hosts the normal `target/` directory is used. The
+`[profile.release]` settings are
 `lto = true`, `codegen-units = 1`, `strip = true` for a small, fully optimized
 extension DLL.
 

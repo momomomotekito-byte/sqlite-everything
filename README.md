@@ -15,6 +15,7 @@ set of scalar functions and aggregates. Load it once; call the functions with
 plain names, no prefix.
 
 [![CI](https://github.com/momomomotekito-byte/sqlite-everything/actions/workflows/ci.yml/badge.svg)](https://github.com/momomomotekito-byte/sqlite-everything/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/sqlite-everything)](https://pypi.org/project/sqlite-everything/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/momomomotekito-byte/sqlite-everything)](https://github.com/momomomotekito-byte/sqlite-everything/releases)
 

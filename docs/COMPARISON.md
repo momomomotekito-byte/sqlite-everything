@@ -132,10 +132,11 @@ competitive vector engine. At scale it will lose.
 
 Sqlean, sqlite-vec, sqlite-vss and the single-purpose extensions publish
 ready-to-load binaries for common platforms (several also publish WASM builds
-and language packages). This project publishes none. Building requires a Rust
-toolchain and, on Windows, the GNU toolchain plus mingw-w64 `dlltool`, with an
-ASCII-only target directory because GNU ld cannot handle non-ASCII paths (see
-`README.md` and `.cargo/config.toml`).
+and language packages). This project publishes PyPI wheels for Windows, Linux
+and macOS (plus release binaries on GitHub), but building from source still
+needs a Rust toolchain and, on Windows, the GNU toolchain plus mingw-w64
+`dlltool`; with a non-ASCII repository path, also an ASCII target directory
+because GNU ld cannot handle such paths (see `README.md`).
 
 ### 3. Maturity
 

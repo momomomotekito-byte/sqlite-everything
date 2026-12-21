@@ -43,7 +43,7 @@ In this repository the SQLite core (C code) is compiled with GCC, so it is outsi
 | LLVM tools | `rustup component add llvm-tools-preview` (the source of `llvm-profdata.exe`) |
 | Python | 3.x (to run workloads and benchmarks) |
 | Linker | MinGW-w64 on windows-gnu (same as `build.ps1`) |
-| Paths | The target dir must be **ASCII only** (GNU ld cannot handle non-ASCII paths; same reason as `.cargo/config.toml`) |
+| Paths | The target dir must be **ASCII only** on Windows when the repository path is non-ASCII (GNU ld cannot handle such paths; set `CARGO_TARGET_DIR`) |
 
 - Use an `llvm-profdata` from the **same LLVM version as rustc**. profdata from a different LLVM may be unreadable. `tools/pgo.ps1` prefers `$(rustc --print sysroot)\lib\rustlib\<host>\bin\llvm-profdata.exe` and searches the sysroot if it is missing.
 - Even if the working directory is non-ASCII (`デフォルトプロジェクト`), keeping the target dir ASCII is enough. The script validates that `-PgoRoot` is ASCII and enforces it.
