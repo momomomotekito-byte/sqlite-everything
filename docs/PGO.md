@@ -3,7 +3,7 @@
 - Date: 2026-12-19
 - Scope: sqlite-everything (a SQLite loadable extension written in Rust, `crate-type = ["cdylib", "rlib"]`)
 - Related: `docs/optimization/12-compiler.md` (proposal 6: PGO), `docs/PERFORMANCE.md`, `tools/pgo.ps1`
-- Policy on numbers: nothing is measured unless it is explicitly labeled "estimated". The measurement table in §7 stays deliberately "not measured" until it is actually measured (it is never filled in with guesses).
+- Policy on numbers: nothing is measured unless it is explicitly labeled "estimated". PGO has not been measured for this project yet, so no numbers are given (they are never filled in with guesses).
 
 ---
 
@@ -135,26 +135,6 @@ Same as `12-compiler.md` §6. A PGO difference (a few percent to a dozen percent
 
 ---
 
-## 7. Measurement example (placeholder)
-
-> This table is **not measured**. Do not fill in numbers by guessing. Once measured, add the actual values together with the measurement conditions (rustc/LLVM version, CPU, workload, repetition count).
-
-| Item | Value |
-|---|---|
-| Measurement date | not measured |
-| rustc / LLVM | not measured |
-| CPU | not measured |
-| Baseline DLL size | not measured (the existing release DLL is 7,292,416 bytes; a measurement from `12-compiler.md`) |
-| PGO DLL size | not measured |
-| Instrumented build time | not measured |
-| Use build time | not measured |
-| `tools\bench.py` median (baseline) | not measured |
-| `tools\bench.py` median (PGO) | not measured |
-| `tools\bench_compare.py` (PGO) | not measured |
-| Improvement on full SQL | not measured |
-| Improvement on pure-function micro-benchmarks | not measured |
-
----
 
 ## 8. Caveats
 

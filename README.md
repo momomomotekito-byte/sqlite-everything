@@ -721,6 +721,6 @@ details.
 
 ## License
 
-Licensed under either of MIT or Apache-2.0, at your option (see [LICENSE](LICENSE)).
-If the project is useful to you, the donation addresses are at the
+Licensed under the MIT License (see [LICENSE](LICENSE)). If the project is
+useful to you, the donation addresses are at the
 [top of this README](#support-the-project).

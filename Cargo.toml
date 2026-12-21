@@ -3,7 +3,7 @@ name = "sqlite_everything"
 version = "0.1.0"
 edition = "2021"
 description = "One loadable SQLite extension with a broad, easy-to-use set of functions and aggregates."
-license = "MIT OR Apache-2.0"
+license = "MIT"
 
 [dependencies]
 base64 = "0.23.1"

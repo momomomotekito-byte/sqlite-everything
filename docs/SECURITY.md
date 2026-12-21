@@ -103,16 +103,12 @@ declared size.
 
 ## Reporting a vulnerability
 
-Please report suspected vulnerabilities privately through GitHub's private
-vulnerability reporting on the repository (Security tab -> "Report a
-vulnerability"). Include the version, the platform, a minimal SQL
-reproduction, and the expected/actual behavior.
+Bugs and security reports can be filed in the repository's issue tracker.
+Include the version, the platform, a minimal SQL reproduction, and the
+expected/actual behavior.
 
-- Do **not** open a public issue for an unfixed vulnerability.
-- **Never put secrets in an issue or report**: no API keys, credentials,
-  tokens, personal data, or contents of real databases. Use synthetic data.
-- If you are unsure whether something is a vulnerability, report it privately
-  anyway; we would rather triage a false positive than miss a real one.
+- **Never put secrets in an issue**: no API keys, credentials, tokens, personal
+  data, or contents of real databases. Use synthetic data.
 
 ## Disclaimer
 
@@ -122,5 +118,4 @@ fitness for a particular purpose and noninfringement. In no event shall the
 authors or copyright holders be liable for any claim, damages or other
 liability arising from, out of or in connection with the software or its use.
 
-The project is licensed under the MIT License (see `LICENSE`);
-`Cargo.toml` declares `MIT OR Apache-2.0`.
+The project is licensed under the MIT License (see `LICENSE`).
