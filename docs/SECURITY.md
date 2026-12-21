@@ -1,7 +1,7 @@
 # Security
 
-This document describes the security model of `sqlite-everything`, the limits
-the implementation enforces, and how to report a problem.
+This document describes the security model of `sqlite-everything` and the
+limits the implementation enforces.
 
 ## Threat model
 
@@ -34,9 +34,10 @@ aborting the statement, but the access itself is unrestricted.
 
 ## Network access
 
-The extension performs **no network access**. It opens no sockets and depends
-on no networking crates; every function operates only on its SQL arguments
-(and, with `file_io`, on the local file system).
+The default build performs **no network access**: it opens no sockets and the
+`full` feature set contains no networking crate. The opt-in `http_client`
+feature (not part of `full`) adds `http_get`, `http_post` and related helpers
+backed by `ureq`, which does open network connections when it is enabled.
 
 ## Determinism
 
@@ -100,15 +101,6 @@ declared size.
 - **YAML support is a deliberately small subset.** Unsupported constructs
   (flow collections, anchors, aliases, tags, block scalars, tab indentation,
   multiple documents) return NULL rather than a guessed value.
-
-## Reporting a vulnerability
-
-Bugs and security reports can be filed in the repository's issue tracker.
-Include the version, the platform, a minimal SQL reproduction, and the
-expected/actual behavior.
-
-- **Never put secrets in an issue**: no API keys, credentials, tokens, personal
-  data, or contents of real databases. Use synthetic data.
 
 ## Disclaimer
 

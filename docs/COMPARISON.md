@@ -14,7 +14,7 @@ this project is ahead and where it is behind.
   should only be read as an order of magnitude for adoption.
 - **No benchmarks were run for this document.** It makes no performance
   claims in either direction.
-- **"540 functions" measures breadth, not depth.** It is the number of
+- **"926 functions" measures breadth, not depth.** It is the number of
   registered custom function names reported by `docs/FUNCTIONS.md`. It does
   not prove that any single function is as complete, fast, or numerically
   careful as a dedicated extension's implementation. Many entries are small
@@ -40,7 +40,7 @@ this project is ahead and where it is behind.
 
 ### 1. Breadth in a single loadable file
 
-`sqlite-everything` registers 540 custom function names in one extension, far
+`sqlite-everything` registers 926 custom function names in one extension, far
 more than any of the projects above individually (est.). Loading it once gives
 you text, crypto, time, math, geo, statistics, IDs, JSON, path, validation,
 color, Roman numerals, semver, finance, IP/CIDR, diffing, Unicode, encoding,
@@ -248,7 +248,7 @@ if regex is the main job.
 ## What this document does not claim
 
 - It is not a benchmark, a correctness comparison, or a security review.
-- Function counts for other projects are estimates; our own 540 comes from
+- Function counts for other projects are estimates; our own 926 comes from
   `docs/FUNCTIONS.md` and counts registered names.
 - Star counts are a snapshot from 2026-12-19 and will be stale quickly.
 - Having a module here does not mean parity with a dedicated tool. When in

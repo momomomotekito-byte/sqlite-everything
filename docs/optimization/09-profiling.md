@@ -19,7 +19,7 @@ This document answers one question: **which functions should we optimize to get 
 5× speedup, and how do we decide that with evidence instead of intuition?** The
 short answer is that we first have to build a trustworthy measurement harness,
 because the current benchmarks are single-shot, noisy, and cover only about 30 of
-the 779 functions. Once fixed overhead is measured and subtracted, the functions
+the 779 functions (count at the time of this analysis; the current build has 926). Once fixed overhead is measured and subtracted, the functions
 that do a lot of work per SQL call (aggregates, long inputs, row-proportional
 processing) are the realistic 5× candidates, while fast scalar functions are not.
 The sections below lay out the cost model, ten concrete measurement proposals, the

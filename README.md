@@ -36,7 +36,7 @@ functions and virtual tables in one load:
 - **No network or filesystem surprises.** The default build is deterministic;
   `file_io` and `http_client` are opt-in features.
 
-The current build registers **902 custom functions** (see
+The current build registers **926 custom functions** (see
 [docs/FUNCTIONS.md](docs/FUNCTIONS.md) for the complete list).
 
 ## Highlights
