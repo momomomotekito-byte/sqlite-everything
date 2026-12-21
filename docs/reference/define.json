@@ -1,0 +1,18 @@
+{
+  "sha256_agg": {"desc": "Aggregate: lowercase hex SHA-256 of the concatenation of every TEXT/BLOB argument in the group (a NULL argument is an error).", "example": "select sha256_agg(x) = sha256('ab') from (select 'a' x union all select 'b') -- 1"},
+  "sha384_agg": {"desc": "Aggregate: lowercase hex SHA-384 of the concatenated argument bytes.", "example": "select sha384_agg(x) = sha384('ab') from (select 'a' x union all select 'b') -- 1"},
+  "sha512_agg": {"desc": "Aggregate: lowercase hex SHA-512 of the concatenated argument bytes.", "example": "select sha512_agg(x) = sha512('ab') from (select 'a' x union all select 'b') -- 1"},
+  "blake3_agg": {"desc": "Aggregate: lowercase hex BLAKE3 of the concatenated argument bytes.", "example": "select blake3_agg(x) = blake3('ab') from (select 'a' x union all select 'b') -- 1"},
+  "md5_agg": {"desc": "Aggregate: lowercase hex MD5 of the concatenated argument bytes; the input is buffered (at most 64 MiB).", "example": "select md5_agg(x) = md5('ab') from (select 'a' x union all select 'b') -- 1"},
+  "sha1_agg": {"desc": "Aggregate: lowercase hex SHA-1 of the concatenated argument bytes; the input is buffered (at most 64 MiB).", "example": "select sha1_agg(x) = sha1('ab') from (select 'a' x union all select 'b') -- 1"},
+  "crypto_sha256_agg": {"desc": "Alias of `sha256_agg` (sqlean-compatible name).", "example": "select crypto_sha256_agg(x) = sha256('ab') from (select 'a' x union all select 'b') -- 1"},
+  "crypto_sha384_agg": {"desc": "Alias of `sha384_agg`.", "example": "select crypto_sha384_agg('a') = sha384('a') -- 1"},
+  "crypto_sha512_agg": {"desc": "Alias of `sha512_agg`.", "example": "select crypto_sha512_agg('a') = sha512('a') -- 1"},
+  "crypto_blake3_agg": {"desc": "Alias of `blake3_agg`.", "example": "select crypto_blake3_agg('a') = blake3('a') -- 1"},
+  "crypto_md5_agg": {"desc": "Alias of `md5_agg`.", "example": "select crypto_md5_agg('a') = md5('a') -- 1"},
+  "crypto_sha1_agg": {"desc": "Alias of `sha1_agg`.", "example": "select crypto_sha1_agg('a') = sha1('a') -- 1"},
+  "define": {"desc": "Defines (or redefines) a scalar SQL function `name` whose body is one SQL expression, optionally followed by `from`/`where`. Parameters (`?`, `?1`, `:x`, ...) are bound from the call arguments in order of first appearance. Definitions live in memory for this connection and are not persisted.", "example": "select define('sumn', ':n * (:n + 1) / 2'); select sumn(5) -- 15"},
+  "undefine": {"desc": "Removes a function created with `define`; later calls fail with `no such function`. Does nothing for unknown names.", "example": "select define('twice', '?1 * 2'); select twice(4) -- 8; select undefine('twice') -- NULL"},
+  "define_free": {"desc": "Compatibility no-op kept from sqlean's define extension.", "example": "select define_free() -- NULL"},
+  "eval": {"desc": "Executes SQL text (several statements allowed) and returns every result value joined by one space (or the second argument). DDL/DML are executed and produce no output.", "example": "select eval('select 10 + 32') -- 42"}
+}

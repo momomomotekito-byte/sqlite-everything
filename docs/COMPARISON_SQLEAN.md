@@ -5,35 +5,35 @@ Compared with sqlean 0.30.0 (`sqlean.dll`): 264 sqlean function names.
 same results for the sampled arguments; `family` means no 1:1 equivalent was
 verified but the same family exists here; `missing` means nothing comparable.
 
-- same name: 22
+- same name: 38
 - verified equivalent under another name: 21
-- same family only: 154
-- missing: 67
+- same family only: 148
+- missing: 57
 
 | sqlean | args | status | ours / family |
 |---|---:|---|---|
 | `age` | 2 | missing |  |
 | `bit_length` | 1 | missing |  |
 | `blake3` | 1 | same | blake3 |
-| `blake3_agg` | 1 | missing |  |
+| `blake3_agg` | 1 | same | blake3_agg |
 | `btrim` | 1 | missing |  |
 | `caverphone` | 1 | same | caverphone |
 | `char_length` | 1 | equiv | char_count |
 | `character_length` | 1 | equiv | char_count |
 | `crypto_blake3` | 1 | equiv | blake3 |
-| `crypto_blake3_agg` | 1 | family | crypto/hash functions |
+| `crypto_blake3_agg` | 1 | same | crypto_blake3_agg |
 | `crypto_decode` | 2 | family | crypto/hash functions |
 | `crypto_encode` | 2 | family | crypto/hash functions |
 | `crypto_md5` | 1 | equiv | md5 |
-| `crypto_md5_agg` | 1 | family | crypto/hash functions |
+| `crypto_md5_agg` | 1 | same | crypto_md5_agg |
 | `crypto_sha1` | 1 | equiv | sha1 |
-| `crypto_sha1_agg` | 1 | family | crypto/hash functions |
+| `crypto_sha1_agg` | 1 | same | crypto_sha1_agg |
 | `crypto_sha256` | 1 | equiv | sha256 |
-| `crypto_sha256_agg` | 1 | family | crypto/hash functions |
+| `crypto_sha256_agg` | 1 | same | crypto_sha256_agg |
 | `crypto_sha384` | 1 | equiv | sha384 |
-| `crypto_sha384_agg` | 1 | family | crypto/hash functions |
+| `crypto_sha384_agg` | 1 | same | crypto_sha384_agg |
 | `crypto_sha512` | 1 | equiv | sha512 |
-| `crypto_sha512_agg` | 1 | family | crypto/hash functions |
+| `crypto_sha512_agg` | 1 | same | crypto_sha512_agg |
 | `crypto_xxh32` | 1 | family | crypto/hash functions |
 | `crypto_xxh32_agg` | 1 | family | crypto/hash functions |
 | `crypto_xxh3_128` | 1 | family | crypto/hash functions |
@@ -46,8 +46,8 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `date_part` | 2 | missing |  |
 | `date_trunc` | 2 | same | date_trunc |
 | `decode` | 2 | missing |  |
-| `define` | 2 | missing |  |
-| `define_free` | 0 | missing |  |
+| `define` | 2 | same | define |
+| `define_free` | 0 | same | define_free |
 | `dlevenshtein` | 2 | missing |  |
 | `dur_h` | 0 | family | duration helpers (`duration_parse`/`duration_format`) |
 | `dur_m` | 0 | family | duration helpers (`duration_parse`/`duration_format`) |
@@ -57,7 +57,7 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `dur_us` | 0 | family | duration helpers (`duration_parse`/`duration_format`) |
 | `edit_distance` | 2 | missing |  |
 | `encode` | 2 | missing |  |
-| `eval` | 1 | missing |  |
+| `eval` | 1 | same | eval |
 | `fileio_append` | 2 | family | `file_io` feature (opt-in) |
 | `fileio_mkdir` | 1 | family | `file_io` feature (opt-in) |
 | `fileio_mode` | 1 | family | `file_io` feature (opt-in) |
@@ -124,7 +124,7 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `math_tanh` | 1 | family | math helpers (`mathf`, `math_extra`) |
 | `math_trunc` | 1 | family | math helpers (`mathf`, `math_extra`) |
 | `md5` | 1 | same | md5 |
-| `md5_agg` | 1 | missing |  |
+| `md5_agg` | 1 | same | md5_agg |
 | `median` | 1 | same | median |
 | `mkdir` | 1 | missing |  |
 | `now` | 0 | missing |  |
@@ -158,13 +158,13 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `rsoundex` | 1 | missing |  |
 | `script_code` | 1 | missing |  |
 | `sha1` | 1 | same | sha1 |
-| `sha1_agg` | 1 | missing |  |
+| `sha1_agg` | 1 | same | sha1_agg |
 | `sha256` | 1 | same | sha256 |
-| `sha256_agg` | 1 | missing |  |
+| `sha256_agg` | 1 | same | sha256_agg |
 | `sha384` | 1 | same | sha384 |
-| `sha384_agg` | 1 | missing |  |
+| `sha384_agg` | 1 | same | sha384_agg |
 | `sha512` | 1 | same | sha512 |
-| `sha512_agg` | 1 | missing |  |
+| `sha512_agg` | 1 | same | sha512_agg |
 | `soundex` | 1 | same | soundex |
 | `split_part` | 3 | same | split_part |
 | `sqlean_version` | 0 | missing |  |
@@ -258,7 +258,7 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `to_timestamp` | 1 | missing |  |
 | `translate` | 3 | missing |  |
 | `translit` | 1 | missing |  |
-| `undefine` | 1 | missing |  |
+| `undefine` | 1 | same | undefine |
 | `uuid4` | 0 | same | uuid4 |
 | `uuid7` | 0 | same | uuid7 |
 | `uuid7_timestamp_ms` | 1 | missing |  |
@@ -277,4 +277,4 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `xxh64` | 1 | missing |  |
 | `xxh64_agg` | 1 | missing |  |
 
-In the other direction, 31 of the 926 names in this extension have an exact or verified sqlean counterpart; the rest cover families sqlean does not provide (see the table above).
+In the other direction, 47 of the 942 names in this extension have an exact or verified sqlean counterpart; the rest cover families sqlean does not provide (see the table above).

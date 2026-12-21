@@ -226,6 +226,8 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     modules::toml_parse::register(&db)?;
     #[cfg(feature = "json5")]
     modules::json5::register(&db)?;
+    #[cfg(feature = "define_macros")]
+    modules::define_macros::register(&db)?;
     #[cfg(feature = "ser_fmt")]
     modules::ser_fmt::register(&db)?;
     #[cfg(feature = "validate_more")]
@@ -246,6 +248,8 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     modules::html_pro::register(&db)?;
     #[cfg(feature = "http_client")]
     modules::http_client::register(&db)?;
+    #[cfg(feature = "hash_agg")]
+    modules::hash_agg::register(&db)?;
     #[cfg(feature = "sha_ni")]
     modules::sha_ni::register(&db)?;
     #[cfg(feature = "batch_api")]

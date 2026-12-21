@@ -306,7 +306,7 @@ fn md5_compress(h: &mut [u32; 4], block: &[u8; 64]) {
 }
 
 /// MD5 digest of `data` (16 bytes, RFC 1321).
-fn md5(data: &[u8]) -> [u8; 16] {
+pub(crate) fn md5(data: &[u8]) -> [u8; 16] {
     let mut h: [u32; 4] = [0x6745_2301, 0xefcd_ab89, 0x98ba_dcfe, 0x1032_5476];
     md_blocks(data, true, |block| md5_compress(&mut h, block));
     let mut out = [0u8; 16];
@@ -395,7 +395,7 @@ impl Sha1 {
 }
 
 /// SHA-1 digest of `data` (20 bytes).
-fn sha1(data: &[u8]) -> [u8; 20] {
+pub(crate) fn sha1(data: &[u8]) -> [u8; 20] {
     let mut hasher = Sha1::new();
     hasher.update(data);
     hasher.finalize()

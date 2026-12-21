@@ -74,6 +74,8 @@ pub mod geo;
 pub mod graph;
 #[cfg(feature = "geo_deep")]
 pub mod geo_deep;
+#[cfg(feature = "hash_agg")]
+pub mod hash_agg;
 #[cfg(feature = "hash_extra")]
 pub mod hash_extra;
 #[cfg(feature = "hnsw_index")]
@@ -100,6 +102,8 @@ pub mod jsonf;
 pub mod json_extra;
 #[cfg(feature = "json5")]
 pub mod json5;
+#[cfg(feature = "define_macros")]
+pub mod define_macros;
 #[cfg(feature = "ser_fmt")]
 pub mod ser_fmt;
 #[cfg(feature = "markdown_text")]

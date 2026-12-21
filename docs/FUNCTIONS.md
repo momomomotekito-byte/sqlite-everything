@@ -1,7 +1,7 @@
 # Function reference
 
 Auto-generated from `sqlite_everything.dll` by `tools/gen_functions_doc.py`.
-Total custom functions: **926**.
+Total custom functions: **942**.
 
 ## acronym (1)
 
@@ -123,9 +123,9 @@ Total custom functions: **926**.
 
 `blake2b_256`
 
-## blake3 (1)
+## blake3 (2)
 
-`blake3`
+`blake3`, `blake3_agg`
 
 ## blob (10)
 
@@ -275,6 +275,10 @@ Total custom functions: **926**.
 
 `cron_describe`, `cron_expand`, `cron_fields`, `cron_matches`, `cron_matches_day`, `cron_next`, `cron_next_day`, `cron_next_n`, `cron_prev`, `cron_prev_n`, `cron_valid`
 
+## crypto (6)
+
+`crypto_blake3_agg`, `crypto_md5_agg`, `crypto_sha1_agg`, `crypto_sha256_agg`, `crypto_sha384_agg`, `crypto_sha512_agg`
+
 ## csv (19)
 
 `csv_append_row`, `csv_column`, `csv_columns_count`, `csv_detect_delimiter`, `csv_escape`, `csv_field`, `csv_file_column_names`, `csv_header_index`, `csv_normalize`, `csv_parse_line`, `csv_quote_all`, `csv_row_count`, `csv_select_columns`, `csv_to_json`, `csv_to_json_array`, `csv_transpose`, `csv_write_row`, `csv_write_rows`, `csv_write_table`
@@ -318,6 +322,10 @@ Total custom functions: **926**.
 ## dedent (1)
 
 `dedent_text`
+
+## define (2)
+
+`define`, `define_free`
 
 ## deflate (4)
 
@@ -410,6 +418,10 @@ Total custom functions: **926**.
 ## euler (1)
 
 `euler_totient`
+
+## eval (1)
+
+`eval`
 
 ## ewma (1)
 
@@ -655,9 +667,9 @@ Total custom functions: **926**.
 
 `md_anchor`, `md_code_blocks`, `md_frontmatter`, `md_headings`, `md_headings_count`, `md_is_heading`, `md_links`, `md_strip_comments`, `md_tables`, `md_tasks`, `md_to_text`, `md_word_count`
 
-## md5 (1)
+## md5 (2)
 
-`md5`
+`md5`, `md5_agg`
 
 ## median (2)
 
@@ -931,25 +943,25 @@ Total custom functions: **926**.
 
 `sentence_count`
 
-## sha1 (2)
+## sha1 (3)
 
-`sha1`, `sha1_hw`
+`sha1`, `sha1_agg`, `sha1_hw`
 
-## sha256 (3)
+## sha256 (4)
 
-`sha256`, `sha256_hw`, `sha256_ni_available`
+`sha256`, `sha256_agg`, `sha256_hw`, `sha256_ni_available`
 
 ## sha3 (1)
 
 `sha3_256`
 
-## sha384 (1)
+## sha384 (2)
 
-`sha384`
+`sha384`, `sha384_agg`
 
-## sha512 (1)
+## sha512 (2)
 
-`sha512`
+`sha512`, `sha512_agg`
 
 ## signum (1)
 
@@ -1106,6 +1118,10 @@ Total custom functions: **926**.
 ## unaccent (1)
 
 `unaccent`
+
+## undefine (1)
+
+`undefine`
 
 ## unified (1)
 

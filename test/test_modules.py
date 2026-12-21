@@ -672,6 +672,20 @@ check("select msgpack_to_json(x'c403010203')", '"AQID"')  # bin -> base64
 check("select cbor_to_json(x'ff')", None)  # truncated
 check("select msgpack_to_json(x'd40000')", None)  # ext type
 
+# hash aggregates and SQL-defined functions
+check("select sha256_agg(x) = sha256('ab') from (select 'a' x union all select 'b')", 1)
+check("select sha384_agg(x) = sha384('ab') from (select 'a' x union all select 'b')", 1)
+check("select sha512_agg(x) = sha512('ab') from (select 'a' x union all select 'b')", 1)
+check("select md5_agg(x) = md5('ab') from (select 'a' x union all select 'b')", 1)
+check("select sha1_agg(x) = sha1('ab') from (select 'a' x union all select 'b')", 1)
+check("select blake3_agg(x) = blake3('ab') from (select 'a' x union all select 'b')", 1)
+check("select define('sumn', ':n * (:n + 1) / 2') is null", 1)
+check("select sumn(5)", 15)
+check("select eval('select 10 + 32')", "42")
+check("select eval('select 1, 2, 3', '|')", "1|2|3")
+check("select eval('select 1; select 2; select 3;')", "1 2 3")
+check("select undefine('sumn') is null", 1)
+
 # validate_more
 check("select is_email_rfc('a@b.co')", 1)
 check("select is_email_rfc('a@b')", 0)
