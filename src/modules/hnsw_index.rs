@@ -88,8 +88,8 @@
 //! the graph around the hole; re-inserting vectors rebuilds the affected
 //! neighbourhoods.
 //!
-//! The shadow table names are fixed rather than derived from the virtual
-//! table name, so one `hnsw_index` instance per database schema is supported.
+//! The shadow tables are named after the virtual table (`{name}_nodes`, ...),
+//! so several `hnsw_index` tables can coexist in one database.
 
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
@@ -99,6 +99,8 @@ use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 use std::sync::{Arc, Mutex};
 use std::ffi::{c_int, CStr};
+
+use crate::util::{int_like, int_like_ref};
 
 use rusqlite::functions::FunctionFlags;
 use rusqlite::types::{Value, ValueRef};
@@ -1959,12 +1961,11 @@ impl TransactionVTab for HnswTab {
 impl UpdateVTab for HnswTab {
     fn delete(&mut self, arg: ValueRef<'_>) -> Result<()> {
         // xUpdate for DELETE passes the old rowid as the only argument.
-        let vec_id = match arg {
-            ValueRef::Integer(i) => i,
-            other => other.as_i64().map_err(|_| {
-                Error::ModuleError("hnsw_index: delete needs an integer vec_id".to_owned())
-            })?,
-        };
+        // Applications may bind it as REAL (Node binds every JS number that
+        // way), so any integral numeric value is accepted.
+        let vec_id = int_like_ref(arg).ok_or_else(|| {
+            Error::ModuleError("hnsw_index: delete needs an integer vec_id".to_owned())
+        })?;
         let conn = self.connection()?;
         let mut graph = self.graph_for_write(&conn)?;
         let result = (|| -> Result<()> {
@@ -1995,8 +1996,10 @@ impl UpdateVTab for HnswTab {
                 "hnsw_index: malformed insert arguments".to_owned(),
             ));
         }
-        let requested_rowid: Option<i64> = args.get(1)?;
-        let column_id: Option<i64> = args.get(2)?;
+        // Applications may bind ids as REAL (Node does for every number), so
+        // integral numerics are accepted like SQLite's INTEGER affinity.
+        let requested_rowid: Option<i64> = args.get::<Option<Value>>(1)?.and_then(int_like);
+        let column_id: Option<i64> = args.get::<Option<Value>>(2)?.and_then(int_like);
         let embedding: Option<Vec<u8>> = args.get(3)?;
         let bytes = embedding.ok_or_else(|| {
             Error::ModuleError("hnsw_index: embedding is required".to_owned())
@@ -2054,9 +2057,12 @@ impl UpdateVTab for HnswTab {
                 "hnsw_index: malformed update arguments".to_owned(),
             ));
         }
-        let old_id: i64 = args.get(0)?;
-        let requested_rowid: Option<i64> = args.get(1)?;
-        let column_id: Option<i64> = args.get(2)?;
+        let old_id: i64 = args
+            .get::<Option<Value>>(0)?
+            .and_then(int_like)
+            .ok_or_else(|| Error::ModuleError("hnsw_index: vec_id must be an integer".to_owned()))?;
+        let requested_rowid: Option<i64> = args.get::<Option<Value>>(1)?.and_then(int_like);
+        let column_id: Option<i64> = args.get::<Option<Value>>(2)?.and_then(int_like);
         let new_id = column_id.or(requested_rowid).unwrap_or(old_id);
         let embedding_unchanged = args.no_change(3);
         if new_id == old_id && embedding_unchanged {

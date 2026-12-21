@@ -36,6 +36,8 @@ use rusqlite::vtab::{
 use rusqlite::types::{Value, ValueRef};
 use rusqlite::{ffi, Connection, Error, OptionalExtension, Result};
 
+use crate::util::{int_like, int_like_ref};
+
 /// Module name, also the name of the virtual table in the examples.
 const MODULE_NAME: &CStr = c"vec_index";
 /// Suffix of the per-table shadow table that actually stores the rows.
@@ -345,12 +347,11 @@ impl VecIndexTab {
 impl UpdateVTab for VecIndexTab {
     fn delete(&mut self, arg: ValueRef<'_>) -> Result<()> {
         // xUpdate for DELETE passes the old rowid as the only argument.
-        let vec_id = match arg {
-            ValueRef::Integer(i) => i,
-            other => other.as_i64().map_err(|_| {
-                Error::ModuleError("vec_index: delete needs an integer rowid".to_owned())
-            })?,
-        };
+        // Applications may bind it as REAL (Node binds every JS number that
+        // way), so any integral numeric value is accepted.
+        let vec_id = int_like_ref(arg).ok_or_else(|| {
+            Error::ModuleError("vec_index: delete needs an integer rowid".to_owned())
+        })?;
         let conn = self.connection()?;
         conn.execute(
             &format!("DELETE FROM {} WHERE vec_id = ?1", self.shadow()),
@@ -367,8 +368,9 @@ impl UpdateVTab for VecIndexTab {
                 "vec_index: malformed insert arguments".to_owned(),
             ));
         }
-        let requested_rowid: Option<i64> = args.get(1)?;
-        let column_id: Option<i64> = args.get(2)?;
+        // Applications may bind ids as REAL (Node does for every number).
+        let requested_rowid: Option<i64> = args.get::<Option<Value>>(1)?.and_then(int_like);
+        let column_id: Option<i64> = args.get::<Option<Value>>(2)?.and_then(int_like);
         let embedding: Option<Vec<u8>> = args.get(3)?;
         Self::check_embedding(&embedding)?;
         let conn = self.connection()?;
@@ -422,9 +424,12 @@ impl UpdateVTab for VecIndexTab {
                 "vec_index: malformed update arguments".to_owned(),
             ));
         }
-        let old_id: i64 = args.get(0)?;
-        let requested_rowid: Option<i64> = args.get(1)?;
-        let column_id: Option<i64> = args.get(2)?;
+        let old_id: i64 = args
+            .get::<Option<Value>>(0)?
+            .and_then(int_like)
+            .ok_or_else(|| Error::ModuleError("vec_index: vec_id must be an integer".to_owned()))?;
+        let requested_rowid: Option<i64> = args.get::<Option<Value>>(1)?.and_then(int_like);
+        let column_id: Option<i64> = args.get::<Option<Value>>(2)?.and_then(int_like);
         // A changed rowid is reported in argv[1]; an assignment to the
         // declared rowid column lands in argv[2] instead. Prefer whichever
         // one actually differs from the old rowid.

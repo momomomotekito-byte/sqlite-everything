@@ -267,6 +267,11 @@ con.execute("insert into hi(vec_id, embedding) values (2, x'0000004000004040')")
 con.execute("insert into hi(vec_id, embedding) values (3, x'0000404000008040')")
 check("select count(*) from hi", 3)
 check("select dim from hi where vec_id = 1", 2)
+# Node's better-sqlite3 binds every number as REAL: vtab ids must accept it.
+con.execute("insert into hi(vec_id, embedding) values (7.0, x'0000803f00000040')")
+check("select count(*) from hi where vec_id = 7", 1)
+con.execute("delete from hi where rowid = 7.0")
+check("select count(*) from hi where vec_id = 7", 0)
 
 # Autocommit inserts: each statement is its own transaction, so the virtual
 # table's xSync runs per row. Regression guard for a RefCell double borrow in

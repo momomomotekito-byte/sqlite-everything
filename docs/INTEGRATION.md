@@ -109,3 +109,17 @@ point and SQLite will find it.
 - IDs (`uuid4`, `uuid7`, `ulid`, `nanoid`) do not use OS randomness. They combine
   the clock, an atomic counter and address entropy through BLAKE3. They are
   unique enough for data keys but not cryptographic secrets.
+
+## Known issues
+
+Measured on Windows (2026-12-21) while verifying every loading method:
+
+| Host | Result |
+|---|---|
+| SQLite CLI, Python `sqlite3`, Node `better-sqlite3`, Go `mattn/go-sqlite3`, Rust `rusqlite`, C `sqlite3_load_extension` | loads and runs |
+| .NET `Microsoft.Data.Sqlite` | aborts during load (Rust panic: an SQLite API-table entry is not initialised) |
+| Java `org.xerial:sqlite-jdbc` | JVM access violation during load |
+
+The two failing hosts embed their own SQLite build; the failure happens while
+the extension registers its functions. Do not rely on them until this is
+resolved.

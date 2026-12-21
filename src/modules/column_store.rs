@@ -36,6 +36,8 @@ use rusqlite::vtab::{
 };
 use rusqlite::{ffi, params, Connection, Error, OptionalExtension, Result};
 
+use crate::util::{int_like, int_like_ref};
+
 /// Module name; also the SQL name used by `CREATE VIRTUAL TABLE`.
 const MODULE_NAME: &CStr = c"col_store";
 /// Suffix of the shadow table holding one `(rowid, ncols)` entry per row.
@@ -457,12 +459,11 @@ impl CreateVTab for ColStoreTab {
 impl UpdateVTab for ColStoreTab {
     fn delete(&mut self, arg: ValueRef<'_>) -> Result<()> {
         // xUpdate for DELETE passes the old rowid as the only argument.
-        let rowid = match arg {
-            ValueRef::Integer(i) => i,
-            other => other.as_i64().map_err(|_| {
-                Error::ModuleError("col_store: delete needs an integer rowid".to_owned())
-            })?,
-        };
+        // Applications may bind it as REAL (Node binds every JS number that
+        // way), so any integral numeric value is accepted.
+        let rowid = int_like_ref(arg).ok_or_else(|| {
+            Error::ModuleError("col_store: delete needs an integer rowid".to_owned())
+        })?;
         let conn = self.connection()?;
         self.remove_row(&conn, rowid)
     }
@@ -475,8 +476,9 @@ impl UpdateVTab for ColStoreTab {
                 "col_store: malformed insert arguments".to_owned(),
             ));
         }
-        let requested_rowid: Option<i64> = args.get(1)?;
-        let column_rowid: Option<i64> = args.get(2)?;
+        // Applications may bind ids as REAL (Node does for every number).
+        let requested_rowid: Option<i64> = args.get::<Option<Value>>(1)?.and_then(int_like);
+        let column_rowid: Option<i64> = args.get::<Option<Value>>(2)?.and_then(int_like);
         let cols: Option<String> = args.get(3)?;
         let conn = self.connection()?;
         let rowid = match column_rowid.or(requested_rowid) {
@@ -525,9 +527,12 @@ impl UpdateVTab for ColStoreTab {
                 "col_store: malformed update arguments".to_owned(),
             ));
         }
-        let old_rowid: i64 = args.get(0)?;
-        let requested_rowid: Option<i64> = args.get(1)?;
-        let column_rowid: Option<i64> = args.get(2)?;
+        let old_rowid: i64 = args
+            .get::<Option<Value>>(0)?
+            .and_then(int_like)
+            .ok_or_else(|| Error::ModuleError("col_store: rowid must be an integer".to_owned()))?;
+        let requested_rowid: Option<i64> = args.get::<Option<Value>>(1)?.and_then(int_like);
+        let column_rowid: Option<i64> = args.get::<Option<Value>>(2)?.and_then(int_like);
         // A changed rowid is reported in argv[1]; an assignment to the
         // declared rowid column lands in argv[2] instead. Prefer whichever
         // one actually differs from the old rowid.
