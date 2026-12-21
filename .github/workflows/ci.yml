@@ -24,6 +24,11 @@ jobs:
       # The Windows console is cp1252; the suites print Japanese labels.
       PYTHONIOENCODING: utf-8
       PYTHON: python
+    defaults:
+      run:
+        # bash everywhere so `$PYTHON` expands at runtime (the GITHUB_ENV
+        # override from the macOS step) identically on all three runners.
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -50,14 +50,29 @@ jobs:
             lib: target/release/libsqlite_everything.dylib
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        if: runner.os != 'macOS'
+        with:
+          python-version: "3.12"
+      # The macOS toolcache Python is built without loadable extensions; the
+      # Homebrew build links against brew's SQLite and supports them.
+      - name: Homebrew Python (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew list python@3.12 >/dev/null 2>&1 || brew install python@3.12
+          echo "$(brew --prefix python@3.12)/bin" >> "$GITHUB_PATH"
       - name: Download extension artifact
         uses: actions/download-artifact@v4
         with:
           name: sqlite-everything-${{ matrix.os }}
           path: target/release
       - name: Run test_all.py
+        env:
+          PYTHONIOENCODING: utf-8
         run: python test/test_all.py ${{ matrix.lib }}
       - name: Run test_modules.py
+        env:
+          PYTHONIOENCODING: utf-8
         run: python test/test_modules.py ${{ matrix.lib }}
 
   release:
