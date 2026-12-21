@@ -1,3 +1,6 @@
-[build]
-# GNU ld on Windows cannot handle non-ASCII paths, so keep target/ on an ASCII path.
-target-dir = "C:/Users/Administrator/AppData/Local/Temp/opencode/sqlite-everything-target"
+# Windows note: GNU ld cannot handle non-ASCII paths. If the repository lives
+# under such a path, point Cargo at an ASCII target directory, for example:
+#
+#   $env:CARGO_TARGET_DIR = 'C:\cargo-target'
+#
+# Nothing is set here so the file works for everyone.

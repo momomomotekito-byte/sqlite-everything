@@ -619,8 +619,12 @@ binutils (for `dlltool`).
 ./build.ps1 -Release   # release build + tests
 ```
 
-The build output goes to an ASCII target directory because GNU ld on Windows
-cannot handle non-ASCII paths (see `.cargo/config.toml`).
+On Windows, GNU ld cannot handle non-ASCII paths. If the repository lives
+under such a path, point Cargo at an ASCII target directory first:
+
+```powershell
+$env:CARGO_TARGET_DIR = 'C:\cargo-target'
+```
 
 Manual build:
 
