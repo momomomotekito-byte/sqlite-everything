@@ -254,3 +254,46 @@ if regex is the main job.
 - Star counts are a snapshot from 2026-12-19 and will be stale quickly.
 - Having a module here does not mean parity with a dedicated tool. When in
   doubt, prefer the specialized extension.
+
+## Measured comparison with sqlean 0.30.0 (2026-12-21)
+
+Both extensions were loaded into separate in-memory connections and their
+registered function sets compared mechanically (built-in SQLite functions
+excluded), then every shared name with a shared argument count was called with
+random sample arguments and the results compared.
+
+- Ours: 926 names; sqlean (all-in-one `sqlean.dll`): 264 names.
+- Shared names: 22; only sqlean: 242; only ours: 904.
+
+The 22 shared names are `blake3`, `caverphone`, `date_trunc`, `levenshtein`,
+`md5`, `median`, `percentile`, `rand_float`, `rand_int`, `regexp`, `repeat`,
+`reverse`, `sha1`, `sha256`, `sha384`, `sha512`, `soundex`, `split_part`,
+`stddev`, `uuid4`, `uuid7` and `variance`. Their differences fall into three
+groups:
+
+| Kind | Example | Note |
+|---|---|---|
+| Deliberate representation | `sha256('x')` | Ours returns lowercase hex text, sqlean returns the raw BLOB; the digest bytes are identical |
+| Deliberate strictness | `split_part(NULL, ',', 1)` | Ours raises a type error, sqlean returns NULL (documented: required arguments are errors) |
+| Documented behaviour | `date_trunc('bogus', 123)` | Ours returns the input unchanged (documented and tested), sqlean returns NULL |
+| Algorithmic edges | `caverphone('')` | Ours `1111111111` (padded per the Caverphone 2.0 spec), sqlean `''` |
+
+sqlean-only names are mostly its aliases and dedicated modules: `crypto_*`
+(including `*_agg` aggregates), `define` / `define_free`, `fileio`, `dlevenshtein`,
+`btrim`, `char_length`, `age`, `duration` units (`dur_h`, `dur_m`, ...), plus
+`ipaddr`, `math`, `rand`, `regexp`, `stats`, `text`, `time`, `uuid` and `vsv`
+helpers. Only-ours names cover the remaining families listed in
+`docs/FUNCTIONS.md`.
+
+## Measured comparison with sqlite-vec 0.1.9 (2026-12-21)
+
+Same 4,000 vectors (dim 16), 200 queries, k = 10, brute-force reference:
+
+| Implementation | Build | KNN | recall@10 |
+|---|---:|---:|---:|
+| `hnsw_index` (ours) | 316.5 ms | **55.2 us** | 0.999 |
+| sqlite-vec `vec0` | **10.2 ms** | 103.6 us | 1.000 |
+
+Ours answers queries about 1.9x faster at near-perfect recall; sqlite-vec's
+default `vec0` is an exact brute-force scan, so it builds much faster and has
+recall 1.000 by construction.
