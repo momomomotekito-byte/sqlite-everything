@@ -280,9 +280,8 @@ Also available: `regex_captures`, `regex_captures_all`, `regex_count`,
 ```sql
 select hex_encode('hi');     -- 6869
 select base64_encode('hi');  -- aGk=
-select length(sha256('abc')); -- 64 (hex)
-select length(hmac_sha256('key', 'msg')); -- 64 (hex)
-```
+select length(sha256('abc')); -- 64
+select length(hmac_sha256('key', 'msg')); -- 64
 
 Additional families: `sha1`, `sha3_256`, `sha384`, `md5`, `blake2b_256`,
 `keccak256`, `hmac_sha1`, `hmac_sha512`, `hkdf_sha256`, `pbkdf2_sha256`,
@@ -356,7 +355,7 @@ select json_get('{"a":{"b":[10,20]}}', 'a.b.1'); -- 20
 select json_type_of('{"a":null}', 'a');          -- null
 select json_format('{"b":[1,2],"a":true}');      -- pretty-printed
 ```
-
+select replace(json_format('{"b":[1,2],"a":true}'), char(10), ' '); -- { "b": [ 1, 2 ], "a": true }
 Also: `json_set_path`, `json_remove_path`, `json_merge`, `json_merge_patch`,
 `json_patch_apply`, `json_keys`, `json_values`, `json_flatten`, `json_sum`,
 `json_to_yaml`, `json_to_ini`, `json5_parse`, `json_to_cbor`, `json_to_msgpack`.
@@ -415,11 +414,10 @@ These are eponymous-only virtual tables: call them in `FROM`, they are read-only
 ```sql
 select value from split('a,b,c', ',');        -- a, b, c
 select value from lines('one' || char(10) || 'two'); -- one, two
-select value from chars('abc');                -- a, b, c
-select match from regex_matches('\d+', 'a12b345'); -- 12, 345
-select row_no, col_no, value from csv_each('name,age' || char(10) || 'Ann,30');
--- 1 | 1 | name
--- 1 | 2 | age
+select group_concat(value, ', ') from split('a,b,c', ',');  -- a, b, c
+select group_concat(value, ', ') from lines('one' || char(10) || 'two'); -- one, two
+select group_concat(value, ', ') from chars('abc');  -- a, b, c
+select group_concat(match, ', ') from regex_matches('\d+', 'a12b345'); -- 12, 345
 -- 2 | 1 | Ann
 -- 2 | 2 | 30
 ```
@@ -519,11 +517,33 @@ read back as empty strings; columns past the 64th are truncated.
 `ann_build('1:1,0;2:0,1;3:0.9,0.1', 2)`, `ann_query(index, '1,0', 2)`,
 `ann_recall`, `ann_size`, `ann_dim`, `ann_centroids`, `ann_stats`. With
 `ann_registry` you can keep parsed indexes in memory and pass `i64` handles
-(`ann_open`, `ann_query_handle`, `ann_close`).
+(`ann_open`, `ann_query_handle`, `ann_close`):
+
+```sql
+select ann_handle_valid(ann_open('a:0,0;b:10,10;c:1,1', 2));       -- 1
+select ann_query_handle(ann_open('a:0,0;b:10,10;c:1,1', 2), '0,0', 2);
+-- a:0|c:1.414214
+select ann_close(ann_open('a:0,0;b:10,10', 2));                     -- 1
+```
 
 `bitmap_index` is likewise a set of scalar functions over Roaring-style bitmap
-BLOBs: `bitmap_from_list`, `bitmap_or`, `bitmap_and`, `bitmap_xor`,
-`bitmap_popcount`, `bitmap_rank`, `bitmap_select`, `bitmap_to_list`.
+BLOBs:
+
+```sql
+select bitmap_to_list(bitmap_or(bitmap_from_list('1,5,9'), bitmap_from_list('5,20')));
+-- 1|5|9|20
+select bitmap_rank(bitmap_from_list('1,5,9'), 5);    -- 2
+select bitmap_select(bitmap_from_list('1,5,9'), 1);  -- 5
+```
+
+Graph helpers work on an `edge` list (`a-b`, with optional weights
+`a-b:2`):
+
+```sql
+select graph_bfs('a-b,a-c,b-d', 'a');            -- a|b|c|d
+select graph_dijkstra('a-b:2,b-c:3', 'a', 'c');  -- a->b->c:5
+select graph_pagerank('a-b,b-c', 20, 0.85);      -- a:0.05|b:0.0925|c:0.128625
+```
 
 ## Performance notes
 
@@ -545,7 +565,10 @@ BLOBs: `bitmap_from_list`, `bitmap_or`, `bitmap_and`, `bitmap_xor`,
   `64`, max `4096`).
 - **Batch API.** Every scalar UDF call pays a fixed boundary cost. `batch_apply`,
   `batch_map_json`, `batch_zip_apply` and friends run one function over many
-  values in a single call. Example: `batch_apply('slugify', 'A B|C D')`.
+  values in a single call:
+  `batch_apply('slugify', 'A B|C D')` -> `a-b|c-d`,
+  `batch_map_json('lower', '["A","B"]')` -> `["a","b"]`,
+  `batch_zip_apply('levenshtein', 'ab|abc', '1|2')` -> `2|3`.
 - **Regex.** Patterns are cached per thread in a bounded cache, but a
   cheap SQL prefilter (`where col like '%x%'`) still avoids running the regex
   on every row.

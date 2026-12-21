@@ -48,6 +48,7 @@ Current result: **17 suites, 1,617 checks, all passing** (86 core + 381 module
 | `vector_vtab.py` | `vector_vtab`: seek plan, rekey, ON CONFLICT, dimensions |
 | `vector_scan.py` | `vector_vtab` chunked scan: boundaries, LIMIT, writes during scan |
 | `ser_fmt_vectors.py` | CBOR/MessagePack against the specification vectors |
+| `verify_doc_examples.py` | Executes every SQL example in README.md and API.md |
 
 `test_slim.py` is separate: it checks a slim build
 (`--no-default-features --features text,math,json`).
