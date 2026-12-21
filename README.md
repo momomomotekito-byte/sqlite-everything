@@ -103,6 +103,20 @@ built with `SQLITE_OMIT_LOAD_EXTENSION` unset.
 
 ### Python (`sqlite3`)
 
+The Python package on PyPI bundles the compiled extension:
+
+```powershell
+pip install sqlite-everything
+```
+
+```python
+import sqlite_everything as sx
+con = sx.connect()          # opens :memory: and loads the extension
+con.execute("select slugify('Hello, World!')").fetchone()[0]  # hello-world
+```
+
+Loading a library you built yourself:
+
 ```python
 import sqlite3
 con = sqlite3.connect(":memory:")
