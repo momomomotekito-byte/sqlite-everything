@@ -37,6 +37,17 @@ con.execute("select slugify('Hello, World!')").fetchone()[0]  # 'hello-world'
 
 ## Node (better-sqlite3)
 
+```powershell
+npm install sqlite-everything better-sqlite3
+```
+
+```js
+const { connect } = require("sqlite-everything");
+const db = connect();   // :memory: with the extension loaded
+```
+
+Or load it into an existing database:
+
 ```js
 const Database = require("better-sqlite3");
 const db = new Database(":memory:");
@@ -45,6 +56,10 @@ console.log(db.prepare("select time_bucket(3600, 1700000123)").get());
 ```
 
 ## Rust (rusqlite)
+
+```powershell
+cargo add sqlite_everything
+```
 
 ```rust
 let conn = rusqlite::Connection::open_in_memory()?;

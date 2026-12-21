@@ -128,11 +128,8 @@ con.enable_load_extension(False)
 
 ### Node (`better-sqlite3`)
 
-The binding in `bindings/node` is not published to npm yet; install it from the
-repository (copy the compiled library to `bindings/node/data/` first):
-
 ```powershell
-npm install <path-to-repo>/bindings/node
+npm install sqlite-everything better-sqlite3
 ```
 
 ```js
@@ -152,8 +149,9 @@ console.log(db.prepare("select time_bucket(3600, 1700000123)").get());
 
 ### Rust (`rusqlite`, feature `load_extension`)
 
-The crate is not published to crates.io yet; add it as a path or git
-dependency:
+```powershell
+cargo add sqlite_everything rusqlite --features rusqlite/load_extension
+```
 
 ```rust
 let conn = rusqlite::Connection::open_in_memory()?;
