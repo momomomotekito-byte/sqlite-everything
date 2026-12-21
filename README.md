@@ -300,6 +300,7 @@ select hex_encode('hi');     -- 6869
 select base64_encode('hi');  -- aGk=
 select length(sha256('abc')); -- 64
 select length(hmac_sha256('key', 'msg')); -- 64
+```
 
 Additional families: `sha1`, `sha3_256`, `sha384`, `md5`, `blake2b_256`,
 `keccak256`, `hmac_sha1`, `hmac_sha512`, `hkdf_sha256`, `pbkdf2_sha256`,
@@ -371,9 +372,10 @@ More: `uuid7_timestamp`, `uuid_version`, `uuid_to_bytes`, `ksuid`, `tsid`,
 ```sql
 select json_get('{"a":{"b":[10,20]}}', 'a.b.1'); -- 20
 select json_type_of('{"a":null}', 'a');          -- null
-select json_format('{"b":[1,2],"a":true}');      -- pretty-printed
-```
+select json_format('{"b":[1,2],"a":true}');
 select replace(json_format('{"b":[1,2],"a":true}'), char(10), ' '); -- { "b": [ 1, 2 ], "a": true }
+```
+
 Also: `json_set_path`, `json_remove_path`, `json_merge`, `json_merge_patch`,
 `json_patch_apply`, `json_keys`, `json_values`, `json_flatten`, `json_sum`,
 `json_to_yaml`, `json_to_ini`, `json5_parse`, `json_to_cbor`, `json_to_msgpack`.
@@ -436,6 +438,7 @@ select group_concat(value, ', ') from split('a,b,c', ',');  -- a, b, c
 select group_concat(value, ', ') from lines('one' || char(10) || 'two'); -- one, two
 select group_concat(value, ', ') from chars('abc');  -- a, b, c
 select group_concat(match, ', ') from regex_matches('\d+', 'a12b345'); -- 12, 345
+select row_no, col_no, value from csv_each('name,age' || char(10) || 'Ann,30');
 -- 2 | 1 | Ann
 -- 2 | 2 | 30
 ```
@@ -508,8 +511,8 @@ Details:
 - `MATCH` accepts an `f32` BLOB or text such as `[0.1, 0.2, 0.3]`.
 - `distance` is L2 distance and is NULL on a plain scan.
 - Without `MATCH`, the table is a chunked keyset scan; `LIMIT` stops it early.
-- The graph is persisted in `{name}_nodes`, `{name}_edges` and `{name}_meta`.
-- One `hnsw_index` instance per database schema is supported.
+- The graph is persisted in `{name}_nodes`, `{name}_edges` and `{name}_meta`;
+  several `hnsw_index` tables can coexist in one database.
 - Deleting a node removes its edges but does not repair the graph around it.
 
 ### `col_store`
@@ -586,7 +589,7 @@ Custom FTS5 tokenizers for CJK text are registered as well:
 ```sql
 create virtual table notes using fts5(body, tokenize='cjk_bigram');
 insert into notes(body) values ('東京都でSQLiteを試す');
-select * from notes where notes match '東京';   -- matches
+select body from notes where notes match '東京';   -- 東京都でSQLiteを試す
 ```
 
 - `cjk_bigram` indexes CJK runs as overlapping bigrams, so a one-character
@@ -772,9 +775,9 @@ clock is virtual and randomness is deterministic. `file_io`, `csv_file`,
 `zip_archive` and `xlsx_write_to_file` are unavailable or useless. See
 [docs/WASM.md](docs/WASM.md).
 
-**Why is the build target directory outside the repo?** GNU ld on Windows
-cannot handle the non-ASCII repository path; `.cargo/config.toml` points at an
-ASCII path.
+**Why is the build target directory outside the repo?** On Windows, GNU ld
+cannot handle the non-ASCII repository path, so `CARGO_TARGET_DIR` is pointed
+at an ASCII path (see the build section). This is only needed for such paths.
 
 **Is there a list of everything?** Yes: [docs/FUNCTIONS.md](docs/FUNCTIONS.md)
 is generated from the built DLL; [docs/API.md](docs/API.md) has argument-level
