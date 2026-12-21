@@ -12,16 +12,16 @@ import java.util.Objects;
 import org.sqlite.SQLiteConfig;
 
 /**
- * {@code sqlite_everything} 拡張を xerial sqlite-jdbc から扱うための小さなユーティリティ。
+ * Small utility for using the {@code sqlite_everything} extension from xerial sqlite-jdbc.
  *
- * <p>{@code sqlite_everything} は SQLite のロード可能拡張で、テキスト処理・暗号・
- * 日時・JSON・集計など多数の SQL 関数を追加する。ビルド成果物の名前は OS ごとに
- * 異なり、Windows では {@code sqlite_everything.dll}、Linux では
- * {@code libsqlite_everything.so}、macOS では {@code libsqlite_everything.dylib}
- * になる。このクラスは拡張の読み込みと、読み込み後に利用できる関数名の一覧取得
- * だけを担当する。
+ * <p>{@code sqlite_everything} is a loadable SQLite extension that adds many SQL
+ * functions for text processing, cryptography, date/time, JSON, aggregation, and more.
+ * The build artifact name differs per OS: {@code sqlite_everything.dll} on Windows,
+ * {@code libsqlite_everything.so} on Linux, and {@code libsqlite_everything.dylib} on
+ * macOS. This class is only responsible for loading the extension and listing the
+ * function names available after loading.
  *
- * <h2>使い方</h2>
+ * <h2>Usage</h2>
  * <pre>{@code
  * try (Connection conn = ExtensionLoader.connect(":memory:", "target/release/sqlite_everything")) {
  *     try (Statement st = conn.createStatement();
@@ -32,54 +32,54 @@ import org.sqlite.SQLiteConfig;
  * }
  * }</pre>
  *
- * <p>既存の接続を使う場合は、その接続が拡張ロードを許可している必要がある。
- * xerial では {@link SQLiteConfig#enableLoadExtension(boolean)} を設定して接続を
- * 作る（または JDBC URL に {@code enable_load_extension=true} を付ける）。
+ * <p>When using an existing connection, that connection must allow extension loading.
+ * With xerial, create the connection with {@link SQLiteConfig#enableLoadExtension(boolean)}
+ * set (or add {@code enable_load_extension=true} to the JDBC URL).
  *
- * <h2>既知の制限</h2>
- * <p>SQLite は {@code load_extension()} の実行中（アクティブな文がある間）に既存の
- * SQL 関数を再登録できない。{@code sqlite_everything} の full ビルドは SQLite
- * 組み込みの {@code sign()} を上書きするため、{@code load_extension()} SQL 関数
- * 経由の読み込みは {@code SQLITE_BUSY}（"unable to delete/modify user-function due
- * to active statements"）で失敗する。その場合は {@code math_extra} を除いた
- * ビルドを使うか、{@code sqlite3_load_extension()} C API を直接呼べるホストで
- * 読み込むこと。
+ * <h2>Known limitations</h2>
+ * <p>SQLite cannot re-register an existing SQL function while {@code load_extension()}
+ * is running (while there are active statements). The full build of
+ * {@code sqlite_everything} overrides SQLite's built-in {@code sign()}, so loading via
+ * the {@code load_extension()} SQL function fails with {@code SQLITE_BUSY} ("unable to
+ * delete/modify user-function due to active statements"). In that case use a build
+ * without {@code math_extra}, or load it in a host that can call the
+ * {@code sqlite3_load_extension()} C API directly.
  *
- * <p>このクラスは状態を持たないためスレッドセーフだが、引数として渡す
- * {@link Connection} 自体はスレッドセーフではない。
+ * <p>This class holds no state and is therefore thread-safe, but the
+ * {@link Connection} passed as an argument is not thread-safe itself.
  *
  * @see <a href="https://sqlite.org/loadext.html">SQLite: Run-Time Loadable Extensions</a>
  * @see <a href="https://github.com/xerial/sqlite-jdbc">xerial sqlite-jdbc</a>
  */
 public final class ExtensionLoader {
 
-    /** 拡張ライブラリの基底名（Windows 以外では Cargo が {@code lib} を付ける）。 */
+    /** Base name of the extension library (Cargo adds {@code lib} on non-Windows platforms). */
     private static final String LIBRARY_NAME = "sqlite_everything";
 
     private ExtensionLoader() {
-        // ユーティリティクラスなのでインスタンス化しない。
+        // Utility class; do not instantiate.
     }
 
     /**
-     * 拡張ライブラリを接続に読み込む。
+     * Load the extension library into a connection.
      *
-     * <p>{@code path} が拡張子（{@code .dll} / {@code .so} / {@code .dylib}）で
-     * 終わっていない場合は、実行中の OS に応じた拡張子を補う。既存のディレクトリ
-     * （または末尾がセパレータのパス）を渡した場合は、その中から OS に応じた既定の
-     * ファイル名を探す。
+     * <p>If {@code path} does not end with an extension ({@code .dll} / {@code .so} /
+     * {@code .dylib}), the extension for the running OS is appended. If an existing
+     * directory (or a path ending with a separator) is passed, the default file name
+     * for the OS is searched for inside it.
      *
-     * <p>接続は拡張ロードを許可している必要がある（{@link #connect(String, String)}
-     * を使うか、xerial の {@link SQLiteConfig#enableLoadExtension(boolean)} を設定して
-     * 開く）。SQLite の {@code load_extension()} を SQL 関数として実行するため、
-     * パスは {@link PreparedStatement} でバインドする（パスにシングルクォートが
-     * 含まれていても安全）。
+     * <p>The connection must allow extension loading (use
+     * {@link #connect(String, String)}, or open it with xerial's
+     * {@link SQLiteConfig#enableLoadExtension(boolean)} set). Because this runs
+     * SQLite's {@code load_extension()} as a SQL function, the path is bound with a
+     * {@link PreparedStatement} (safe even if the path contains single quotes).
      *
-     * @param conn 対象の接続
-     * @param path 拡張ライブラリのパス、またはそのディレクトリ
-     * @throws SQLException 読み込みに失敗した場合。原因に応じたヒントを含む
-     *     メッセージを持つ {@code SQLException} を投げる
-     * @throws IllegalArgumentException {@code path} が空（または空白のみ）の場合
-     * @throws NullPointerException 引数が {@code null} の場合
+     * @param conn the target connection
+     * @param path the path of the extension library, or its directory
+     * @throws SQLException if loading fails. Throws a {@code SQLException} whose
+     *     message includes a hint depending on the cause
+     * @throws IllegalArgumentException if {@code path} is empty (or only whitespace)
+     * @throws NullPointerException if an argument is {@code null}
      */
     public static void load(Connection conn, String path) throws SQLException {
         Objects.requireNonNull(conn, "conn は null にできません");
@@ -95,28 +95,28 @@ public final class ExtensionLoader {
     }
 
     /**
-     * データベースを開き、同じ接続に拡張を読み込んで返す。
+     * Open a database, load the extension into the same connection, and return it.
      *
-     * <p>{@code db} はファイルパス、{@code :memory:}、または完全な JDBC URL
-     * （{@code jdbc:sqlite:...}）を受け付ける。接続は
-     * {@link SQLiteConfig#enableLoadExtension(boolean)} を有効にしてから作成する。
-     * 呼び出し側が {@link Connection#close()} で閉じる責任を持つ。
+     * <p>{@code db} accepts a file path, {@code :memory:}, or a full JDBC URL
+     * ({@code jdbc:sqlite:...}). The connection is created after enabling
+     * {@link SQLiteConfig#enableLoadExtension(boolean)}. The caller is responsible
+     * for closing it with {@link Connection#close()}.
      *
-     * @param db データベースのパス、{@code :memory:}、または JDBC URL
-     * @param path 拡張ライブラリのパス、またはそのディレクトリ
-     * @return 拡張を読み込み済みの新しい接続
-     * @throws SQLException 接続の作成または拡張の読み込みに失敗した場合
-     * @throws IllegalArgumentException {@code path} が空（または空白のみ）の場合
-     * @throws NullPointerException 引数が {@code null} の場合
+     * @param db the database path, {@code :memory:}, or a JDBC URL
+     * @param path the path of the extension library, or its directory
+     * @return a new connection with the extension loaded
+     * @throws SQLException if creating the connection or loading the extension fails
+     * @throws IllegalArgumentException if {@code path} is empty (or only whitespace)
+     * @throws NullPointerException if an argument is {@code null}
      * @see #load(Connection, String)
      */
     public static Connection connect(String db, String path) throws SQLException {
         Objects.requireNonNull(db, "db は null にできません");
 
         SQLiteConfig config = new SQLiteConfig();
-        // xerial sqlite-jdbc の実際の API 名は enableLoadExtension(boolean)。
-        // なお SQLiteConfig#apply(Connection) はこの設定を適用しないため、
-        // 必ず接続の生成時に設定する。
+        // The actual xerial sqlite-jdbc API name is enableLoadExtension(boolean).
+        // Note that SQLiteConfig#apply(Connection) does not apply this setting,
+        // so it must be set when the connection is created.
         config.enableLoadExtension(true);
 
         String url = db.startsWith("jdbc:sqlite:") ? db : "jdbc:sqlite:" + db;
@@ -135,35 +135,35 @@ public final class ExtensionLoader {
     }
 
     /**
-     * 接続で利用できるすべての SQL 関数名を返す。
+     * Return all SQL function names available on the connection.
      *
-     * <p>{@code pragma_function_list} を参照するため SQLite 3.30 以降が必要。
-     * 拡張が追加した関数だけでなく、SQLite 組み込みの関数も含む。重複しない
-     * 名前を辞書順で返す。
+     * <p>Requires SQLite 3.30 or later because it reads {@code pragma_function_list}.
+     * Includes SQLite built-in functions as well as those added by the extension.
+     * Returns unique names in lexicographic order.
      *
-     * @param conn 対象の接続
-     * @return 関数名の新しいリスト（呼び出し元が自由に変更できる）
-     * @throws SQLException 一覧の取得に失敗した場合
-     * @throws NullPointerException {@code conn} が {@code null} の場合
+     * @param conn the target connection
+     * @return a new list of function names (the caller may modify it freely)
+     * @throws SQLException if the list cannot be retrieved
+     * @throws NullPointerException if {@code conn} is {@code null}
      */
     public static List<String> functions(Connection conn) throws SQLException {
         return functionNames(conn, false);
     }
 
     /**
-     * 拡張（アプリケーション）が登録した SQL 関数名だけを返す。
+     * Return only the SQL function names registered by the extension (or application).
      *
-     * <p>{@code pragma_function_list} の {@code builtin = 0} を条件に使うので、
-     * SQLite 組み込み関数は含まれない。{@code sqlite_everything} を読み込んだ
-     * 接続では、拡張が提供する数百の関数名がここに含まれる（SQLite の
-     * バージョンによっては FTS などの組み込みモジュールも {@code builtin = 0}
-     * として現れる）。
+     * <p>Because it filters on {@code builtin = 0} in {@code pragma_function_list},
+     * SQLite built-in functions are excluded. On a connection that loaded
+     * {@code sqlite_everything}, this includes the hundreds of function names the
+     * extension provides (depending on the SQLite version, built-in modules such as
+     * FTS may also appear as {@code builtin = 0}).
      *
-     * @param conn 対象の接続
-     * @return 関数名の新しいリスト（呼び出し元が自由に変更できる）
-     * @throws SQLException 一覧の取得に失敗した場合、または
-     *     {@code builtin} 列を持たない古い SQLite の場合
-     * @throws NullPointerException {@code conn} が {@code null} の場合
+     * @param conn the target connection
+     * @return a new list of function names (the caller may modify it freely)
+     * @throws SQLException if the list cannot be retrieved, or on an older SQLite
+     *     without a {@code builtin} column
+     * @throws NullPointerException if {@code conn} is {@code null}
      */
     public static List<String> extensionFunctions(Connection conn) throws SQLException {
         return functionNames(conn, true);
@@ -188,8 +188,8 @@ public final class ExtensionLoader {
     }
 
     /**
-     * 拡張子が無ければ OS に応じた拡張子を補い、ディレクトリなら既定の
-     * ライブラリ名を結合する。
+     * Append the OS-specific extension if there is none, and join the default
+     * library name if the path is a directory.
      */
     private static String resolveLibraryPath(String path) {
         String candidate = path.trim();
@@ -212,7 +212,7 @@ public final class ExtensionLoader {
         return candidate + nativeExtension();
     }
 
-    /** OS に応じた拡張子を返す。 */
+    /** Return the extension for the OS. */
     private static String nativeExtension() {
         String os = osName();
         if (os.contains("win")) {
@@ -224,13 +224,13 @@ public final class ExtensionLoader {
         return ".so";
     }
 
-    /** OS に応じた既定のライブラリファイル名を返す。 */
+    /** Return the default library file name for the OS. */
     private static String libraryFileName() {
         String os = osName();
         if (os.contains("win")) {
             return LIBRARY_NAME + ".dll";
         }
-        // Cargo は Unix 系の cdylib に lib プレフィックスを付ける。
+        // Cargo adds the lib prefix to Unix cdylibs.
         String suffix = os.contains("mac") || os.contains("darwin") ? ".dylib" : ".so";
         return "lib" + LIBRARY_NAME + suffix;
     }
@@ -240,7 +240,7 @@ public final class ExtensionLoader {
     }
 
     /**
-     * 代表的な失敗に、原因と対処のヒントを付ける。
+     * Attach a cause and remediation hint to common failures.
      */
     private static SQLException describeFailure(String location, SQLException cause) {
         String message = cause.getMessage() == null ? "" : cause.getMessage();

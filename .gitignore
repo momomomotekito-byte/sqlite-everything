@@ -11,3 +11,6 @@ __pycache__/
 *.db
 *.db-wal
 *.db-shm
+
+# Built Python wheels
+bindings/python/dist/

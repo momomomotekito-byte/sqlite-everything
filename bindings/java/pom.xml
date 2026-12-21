@@ -21,15 +21,15 @@
     <dependency>
       <groupId>org.xerial</groupId>
       <artifactId>sqlite-jdbc</artifactId>
-      <!-- バージョンは調整可: 3.50.0.0 が Maven Central で解決できない場合は近い 3.50.x に変更する。 -->
+      <!-- Version can be adjusted: if 3.50.0.0 cannot be resolved on Maven Central, change to a nearby 3.50.x. -->
       <version>3.50.0.0</version>
     </dependency>
   </dependencies>
 
   <build>
     <!--
-      ExtensionLoader.java は bindings/java 直下の単一ファイル構成なので、
-      プロジェクトのベースディレクトリをソースルートとして扱う。
+      ExtensionLoader.java is a single file directly under bindings/java,
+      so the project base directory is treated as the source root.
     -->
     <sourceDirectory>${project.basedir}</sourceDirectory>
     <plugins>
@@ -40,7 +40,7 @@
         <configuration>
           <release>${maven.compiler.release}</release>
           <excludes>
-            <!-- ソースルートを広げたので、ビルド生成物はコンパイル対象から外す。 -->
+            <!-- The source root was widened, so exclude build output from compilation. -->
             <exclude>target/**</exclude>
           </excludes>
         </configuration>

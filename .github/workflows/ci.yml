@@ -58,5 +58,12 @@ jobs:
           $PYTHON test/vector_vtab.py ${{ matrix.lib }}
           $PYTHON test/vector_scan.py ${{ matrix.lib }}
           $PYTHON test/ser_fmt_vectors.py ${{ matrix.lib }}
+      - name: Build Python wheel
+        run: $PYTHON tools/make_wheel.py ${{ matrix.lib }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-wheel-${{ matrix.os }}
+          path: bindings/python/dist/*.whl
+          if-no-files-found: error
       - name: Fuzz smoke test
         run: $PYTHON test/fuzz_smoke.py ${{ matrix.lib }}

@@ -15,7 +15,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- 9.x は net8.0 に対応。対象フレームワークをサポートする最新版へ随時更新してよい。 -->
+    <!-- 9.x supports net8.0. Update to the latest version as needed as long as it supports the target framework. -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.0" />
   </ItemGroup>
 

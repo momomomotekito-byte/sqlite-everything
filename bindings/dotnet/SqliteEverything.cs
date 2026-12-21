@@ -1,8 +1,9 @@
-// sqlite-everything ローダブル SQLite 拡張の .NET バインディング。
+// .NET bindings for the sqlite-everything loadable SQLite extension.
 //
-// sqlite-everything は一般的な SQLite ローダブル拡張で "sqlite3_extension_init" を
-// エクスポートするため、Microsoft.Data.Sqlite の SqliteConnection.LoadExtension()
-// でそのまま読み込める。P/Invoke のコードは不要。
+// sqlite-everything is a regular SQLite loadable extension that exports
+// "sqlite3_extension_init", so it can be loaded directly with
+// Microsoft.Data.Sqlite's SqliteConnection.LoadExtension(). No P/Invoke code
+// is needed.
 
 #nullable enable
 
@@ -16,18 +17,18 @@ using Microsoft.Data.Sqlite;
 namespace SqliteExtensions;
 
 /// <summary>
-/// <c>sqlite-everything</c> SQLite 拡張を <see cref="SqliteConnection"/> へ
-/// 読み込むためのヘルパーです。
+/// Helpers for loading the <c>sqlite-everything</c> SQLite extension into a
+/// <see cref="SqliteConnection"/>.
 /// </summary>
 /// <remarks>
 /// <para>
-/// ネイティブライブラリは Rust の cdylib <c>sqlite_everything</c> です:
-/// Windows では <c>sqlite_everything.dll</c>、Linux では
-/// <c>libsqlite_everything.so</c>、macOS では <c>libsqlite_everything.dylib</c>。
-/// <c>sqlite3_extension_init</c> をエクスポートしているため、エントリポイント名を
-/// 明示しなくても SQLite が見つけられます。
+/// The native library is the Rust cdylib <c>sqlite_everything</c>:
+/// <c>sqlite_everything.dll</c> on Windows, <c>libsqlite_everything.so</c> on
+/// Linux, and <c>libsqlite_everything.dylib</c> on macOS. Because it exports
+/// <c>sqlite3_extension_init</c>, SQLite can find it without an explicit entry
+/// point name.
 /// </para>
-/// <para>典型的な使い方:</para>
+/// <para>Typical usage:</para>
 /// <code>
 /// using var db = SqliteEverything.Connect(":memory:");
 /// using var cmd = db.CreateCommand();
@@ -38,27 +39,28 @@ namespace SqliteExtensions;
 public static class SqliteEverything
 {
     /// <summary>
-    /// プラットフォーム固有の接頭辞と拡張子を除いた、ネイティブ拡張ライブラリの
-    /// ベース名です。
+    /// Base name of the native extension library, without the platform-specific
+    /// prefix and extension.
     /// </summary>
     public const string LibraryName = "sqlite_everything";
 
     /// <summary>
-    /// 明示的なパスが渡されないときに <see cref="Load"/> と <see cref="Connect"/> が
-    /// 参照する、既定の拡張パスを上書きする環境変数の名前です。
+    /// Name of the environment variable that overrides the default extension
+    /// path used by <see cref="Load"/> and <see cref="Connect"/> when no
+    /// explicit path is given.
     /// </summary>
     public const string PathEnvironmentVariable = "SQLITE_EVERYTHING_PATH";
 
     /// <summary>
-    /// Python / Node バインディングと共通の環境変数の名前です。
-    /// <see cref="PathEnvironmentVariable"/> が未設定のときに参照されます。
+    /// Name of the environment variable shared with the Python / Node
+    /// bindings. Referenced when <see cref="PathEnvironmentVariable"/> is not set.
     /// </summary>
     public const string SharedPathEnvironmentVariable = "SQLEXT_LIB";
 
     /// <summary>
-    /// 現在のオペレーティングシステムに対応するネイティブ拡張のファイル名を
-    /// 取得します: Windows は <c>sqlite_everything.dll</c>、Linux (ELF) は
-    /// <c>libsqlite_everything.so</c>、macOS は <c>libsqlite_everything.dylib</c>。
+    /// Gets the file name of the native extension for the current operating
+    /// system: <c>sqlite_everything.dll</c> on Windows, <c>libsqlite_everything.so</c>
+    /// on Linux (ELF), and <c>libsqlite_everything.dylib</c> on macOS.
     /// </summary>
     public static string ExtensionFileName
     {
@@ -70,23 +72,24 @@ public static class SqliteEverything
     }
 
     /// <summary>
-    /// 開いている <see cref="SqliteConnection"/> に sqlite-everything 拡張を
-    /// 読み込みます。
+    /// Loads the sqlite-everything extension into an open
+    /// <see cref="SqliteConnection"/>.
     /// </summary>
-    /// <param name="conn">拡張を読み込む接続。開いている必要があります。</param>
+    /// <param name="conn">Connection to load the extension into. Must be open.</param>
     /// <param name="path">
-    /// ネイティブ拡張へのパス（ライブラリ本体、またはそれを含むディレクトリ）。
-    /// <see langword="null"/> または空の場合、<see cref="PathEnvironmentVariable"/>、
-    /// <see cref="SharedPathEnvironmentVariable"/> の順に参照し、次にアプリケーションの
-    /// ベースディレクトリ、バインディングアセンブリのディレクトリ、カレントディレクトリから
-    /// <see cref="ExtensionFileName"/> を探索します。見つからない場合はファイル名のみを
-    /// プラットフォームのローダーへ渡し、ローダー既定の検索パス（Windows は <c>PATH</c>、
-    /// Linux は <c>LD_LIBRARY_PATH</c> とシステムディレクトリ、macOS は
-    /// <c>DYLD_LIBRARY_PATH</c>）に任せます。
+    /// Path to the native extension (the library itself, or a directory containing it).
+    /// When <see langword="null"/> or empty, <see cref="PathEnvironmentVariable"/>
+    /// and then <see cref="SharedPathEnvironmentVariable"/> are consulted; next,
+    /// <see cref="ExtensionFileName"/> is searched in the application base
+    /// directory, the binding assembly directory, and the current directory.
+    /// If not found, only the file name is passed to the platform loader and
+    /// its default search path is used (Windows: <c>PATH</c>; Linux:
+    /// <c>LD_LIBRARY_PATH</c> and system directories; macOS:
+    /// <c>DYLD_LIBRARY_PATH</c>).
     /// </param>
-    /// <exception cref="ArgumentNullException"><paramref name="conn"/> が <see langword="null"/> の場合。</exception>
-    /// <exception cref="InvalidOperationException"><paramref name="conn"/> が開かれていない場合。</exception>
-    /// <exception cref="SqliteException">ネイティブライブラリの読み込みまたは初期化に失敗した場合。</exception>
+    /// <exception cref="ArgumentNullException">If <paramref name="conn"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">If <paramref name="conn"/> is not open.</exception>
+    /// <exception cref="SqliteException">If loading or initializing the native library fails.</exception>
     public static void Load(SqliteConnection conn, string? path = null)
     {
         ArgumentNullException.ThrowIfNull(conn);
@@ -96,18 +99,19 @@ public static class SqliteEverything
     }
 
     /// <summary>
-    /// <paramref name="database"/> への新しい接続を開き、sqlite-everything 拡張を
-    /// 読み込んで返します。
+    /// Opens a new connection to <paramref name="database"/>, loads the
+    /// sqlite-everything extension, and returns it.
     /// </summary>
-    /// <param name="database">データソース。データベースファイルのパスまたは <c>:memory:</c>。</param>
-    /// <param name="path">ネイティブ拡張へのパス。解決規則は <see cref="Load"/> を参照してください。</param>
+    /// <param name="database">Data source. A database file path or <c>:memory:</c>.</param>
+    /// <param name="path">Path to the native extension. See <see cref="Load"/> for the resolution rules.</param>
     /// <returns>
-    /// 拡張を読み込み済みの、開いた <see cref="SqliteConnection"/>。接続の所有権は
-    /// 呼び出し側にあり、<c>using</c> 宣言などで破棄してください。
+    /// The open <see cref="SqliteConnection"/> with the extension loaded. The
+    /// caller owns the connection and should dispose it, for example with a
+    /// <c>using</c> declaration.
     /// </returns>
-    /// <exception cref="ArgumentNullException"><paramref name="database"/> が <see langword="null"/> の場合。</exception>
+    /// <exception cref="ArgumentNullException">If <paramref name="database"/> is <see langword="null"/>.</exception>
     /// <exception cref="SqliteException">
-    /// データベースを開けなかった場合、またはネイティブ拡張を読み込めなかった場合。
+    /// If the database cannot be opened, or the native extension cannot be loaded.
     /// </exception>
     public static SqliteConnection Connect(string database, string? path = null)
     {
@@ -133,23 +137,26 @@ public static class SqliteEverything
     }
 
     /// <summary>
-    /// <paramref name="conn"/> に登録されている SQL 関数のうち、SQLite 組み込みでは
-    /// ない関数名を列挙します。つまり sqlite-everything などの読み込み済み拡張が提供する
-    /// 関数（およびアプリケーションが定義した関数）です。
+    /// Lists the names of SQL functions registered on <paramref name="conn"/>
+    /// that are not SQLite built-ins, i.e. functions provided by loaded
+    /// extensions such as sqlite-everything (and functions defined by the
+    /// application).
     /// </summary>
-    /// <param name="conn">調べる接続。開いている必要があります。</param>
+    /// <param name="conn">Connection to inspect. Must be open.</param>
     /// <returns>
-    /// 重複を除いた関数名を、大文字小文字を区別しない昇順で返します。スカラー関数・
-    /// 集約関数・ウィンドウ関数をすべて含み、引数の個数違いのシグネチャは1つにまとめられます。
+    /// Deduplicated function names in case-insensitive ascending order.
+    /// Includes scalar, aggregate, and window functions; signatures that
+    /// differ only in argument count are merged into one.
     /// </returns>
     /// <remarks>
-    /// <c>PRAGMA function_list</c> を使用します（<c>SQLITE_OMIT_INTROSPECTION_PRAGMAS</c> を
-    /// 定義せずにビルドされた SQLite）。関数を登録する拡張が1つも読み込まれていない場合、
-    /// 一覧は空になります。仮想テーブルモジュールと照合順序は関数ではないため含まれません。
+    /// Uses <c>PRAGMA function_list</c> (SQLite built without
+    /// <c>SQLITE_OMIT_INTROSPECTION_PRAGMAS</c>). If no extension that
+    /// registers functions is loaded, the list is empty. Virtual table
+    /// modules and collations are not functions and are therefore excluded.
     /// </remarks>
-    /// <exception cref="ArgumentNullException"><paramref name="conn"/> が <see langword="null"/> の場合。</exception>
-    /// <exception cref="InvalidOperationException"><paramref name="conn"/> が開かれていない場合。</exception>
-    /// <exception cref="NotSupportedException">SQLite ライブラリが <c>PRAGMA function_list</c> に対応していない場合。</exception>
+    /// <exception cref="ArgumentNullException">If <paramref name="conn"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">If <paramref name="conn"/> is not open.</exception>
+    /// <exception cref="NotSupportedException">If the SQLite library does not support <c>PRAGMA function_list</c>.</exception>
     public static IReadOnlyList<string> Functions(SqliteConnection conn)
     {
         ArgumentNullException.ThrowIfNull(conn);
@@ -232,8 +239,8 @@ public static class SqliteEverything
             }
         }
 
-        // ローカルに見つからない場合は、OS のローダーに PATH / LD_LIBRARY_PATH の
-        // 探索を任せる。
+        // If not found locally, let the OS loader search
+        // PATH / LD_LIBRARY_PATH.
         return ExtensionFileName;
     }
 
@@ -268,7 +275,8 @@ public static class SqliteEverything
     {
         yield return ExtensionFileName;
 
-        // "lib" 接頭辞の有無という、もう一方の一般的な命名にも対応する。
+        // Also support the other common naming convention: with or without
+        // the "lib" prefix.
         yield return ExtensionFileName.StartsWith("lib", StringComparison.Ordinal)
             ? ExtensionFileName.Substring("lib".Length)
             : "lib" + ExtensionFileName;

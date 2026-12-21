@@ -1,10 +1,10 @@
-"""``sqlite-everything`` SQLite 拡張の Python バインディング。
+"""Python bindings for the ``sqlite-everything`` SQLite extension.
 
-Rust で実装されたローダブル SQLite 拡張 (``sqlite_everything.dll`` /
-``.so`` / ``.dylib``) を Python の :mod:`sqlite3` 接続にロードするための
-小さなヘルパーを提供します。
+Provides small helpers for loading the Rust-implemented loadable SQLite
+extension (``sqlite_everything.dll`` / ``.so`` / ``.dylib``) into a Python
+:mod:`sqlite3` connection.
 
-使用例::
+Example::
 
     import sqlite_everything as sx
 
@@ -12,20 +12,20 @@ Rust で実装されたローダブル SQLite 拡張 (``sqlite_everything.dll`` 
     con.execute("select slugify('Hello, World!')").fetchone()[0]
     # -> 'hello-world'
 
-    # 既存の接続にロードする場合
+    # Loading into an existing connection
     import sqlite3
     con2 = sqlite3.connect(":memory:")
     sx.load(con2, "/path/to/sqlite_everything.dll")
 
-``path`` を省略した場合の共有ライブラリ探索順:
+Shared library search order when ``path`` is omitted:
 
-1. 引数 ``path`` (ファイル、またはライブラリを置いたディレクトリ)
-2. 環境変数 ``SQLEXT_LIB``
-3. パッケージ内の ``data/sqlite_everything.<platform suffix>``
+1. The ``path`` argument (a file, or a directory containing the library)
+2. The ``SQLEXT_LIB`` environment variable
+3. ``data/sqlite_everything.<platform suffix>`` inside the package
    (``.dll`` / ``.so`` / ``.dylib``)
 
-このパッケージはネイティブコードを含むため、ビルドした wheel は
-プラットフォームごとに異なります。
+Because this package contains native code, the built wheel differs per
+platform.
 """
 
 from __future__ import annotations
@@ -42,15 +42,15 @@ __all__ = ["__version__", "connect", "functions", "load"]
 
 _PathType = Union[str, os.PathLike]
 
-#: SQLite のローダブル拡張として扱う拡張子。
+#: File extensions treated as SQLite loadable extensions.
 _EXTENSION_SUFFIXES = (".dll", ".so", ".dylib")
 
-#: 共有ライブラリのベース名（Unix では "lib" 接頭辞が付くことがある）。
+#: Base names of the shared library (Unix may add a "lib" prefix).
 _LIBRARY_STEMS = ("sqlite_everything", "libsqlite_everything")
 
 
 def _platform_suffix() -> str:
-    """実行中のプラットフォームで使われる共有ライブラリの拡張子を返す。"""
+    """Return the shared library extension used on the running platform."""
     if sys.platform.startswith(("win", "cygwin")):
         return ".dll"
     if sys.platform == "darwin":
@@ -59,10 +59,10 @@ def _platform_suffix() -> str:
 
 
 def _with_platform_suffix(path: Path, suffix: str) -> Path:
-    """拡張子の無いパスにプラットフォームの拡張子を補う。
+    """Append the platform extension to a path that has no extension.
 
-    補ったファイルが存在しない場合は、SQLite 側の探索に任せて
-    元のパスをそのまま返す。
+    If the resulting file does not exist, return the original path and let
+    SQLite's own search handle it.
     """
     if path.suffix:
         return path
@@ -71,18 +71,19 @@ def _with_platform_suffix(path: Path, suffix: str) -> Path:
 
 
 def _resolve_library(path: Optional[_PathType] = None) -> Path:
-    """共有ライブラリの実パスを決める。
+    """Determine the actual path of the shared library.
 
-    明示指定 -> 環境変数 -> パッケージ同梱データ、の順に探索する。
+    Search order: explicit argument -> environment variable -> data bundled
+    with the package.
 
     Args:
-        path: ライブラリ本体、またはライブラリが置かれたディレクトリ。
+        path: The library itself, or the directory containing it.
 
     Returns:
-        共有ライブラリのパス。
+        The path of the shared library.
 
     Raises:
-        RuntimeError: 同梱ライブラリが見つからない場合。
+        RuntimeError: If the bundled library cannot be found.
     """
     suffix = _platform_suffix()
 
@@ -119,7 +120,7 @@ def _resolve_library(path: Optional[_PathType] = None) -> Path:
 
 
 def _check_connection(connection: object) -> sqlite3.Connection:
-    """``sqlite3.Connection`` であることを検証して返す。"""
+    """Validate that the value is a ``sqlite3.Connection`` and return it."""
     if not isinstance(connection, sqlite3.Connection):
         raise TypeError(
             "connection には sqlite3.Connection を指定してください"
@@ -132,23 +133,23 @@ def load(
     connection: sqlite3.Connection,
     path: Optional[_PathType] = None,
 ) -> sqlite3.Connection:
-    """共有ライブラリを既存の接続にロードする。
+    """Load the shared library into an existing connection.
 
-    一時的に ``enable_load_extension(True)`` にし、ロード後は必ず
-    ``enable_load_extension(False)`` に戻します。
+    Temporarily enables ``enable_load_extension(True)`` and always restores
+    ``enable_load_extension(False)`` after loading.
 
     Args:
-        connection: 拡張をロードする :class:`sqlite3.Connection`。
-        path: 共有ライブラリのパス、またはそれが置かれたディレクトリ。
-            省略時は環境変数 ``SQLEXT_LIB``、次にパッケージ同梱の
-            ``data/sqlite_everything.<suffix>`` を探します。
+        connection: The :class:`sqlite3.Connection` to load the extension into.
+        path: The path of the shared library, or the directory containing it.
+            When omitted, the ``SQLEXT_LIB`` environment variable is checked
+            first, then the bundled ``data/sqlite_everything.<suffix>``.
 
     Returns:
-        拡張をロードした ``connection`` 自体（チェーン用）。
+        The ``connection`` itself with the extension loaded (for chaining).
 
     Raises:
-        TypeError: ``connection`` が :class:`sqlite3.Connection` でない場合。
-        RuntimeError: ライブラリが見つからない、またはロードに失敗した場合。
+        TypeError: If ``connection`` is not a :class:`sqlite3.Connection`.
+        RuntimeError: If the library cannot be found or fails to load.
     """
     _check_connection(connection)
     library = _resolve_library(path)
@@ -179,21 +180,21 @@ def connect(
     path: Optional[_PathType] = None,
     **connect_kwargs: Any,
 ) -> sqlite3.Connection:
-    """接続を開き、sqlite-everything をロードして返す便利関数。
+    """Convenience function that opens a connection, loads sqlite-everything, and returns it.
 
     Args:
-        database: :func:`sqlite3.connect` に渡すデータベース名・パス。
-            デフォルトは ``":memory:"``。
-        path: 共有ライブラリのパス（:func:`load` 参照）。省略可。
-        **connect_kwargs: ``timeout`` や ``check_same_thread`` など、
-            :func:`sqlite3.connect` にそのまま渡す追加引数。
+        database: Database name or path passed to :func:`sqlite3.connect`.
+            Defaults to ``":memory:"``.
+        path: Path of the shared library (see :func:`load`). Optional.
+        **connect_kwargs: Extra arguments such as ``timeout`` or
+            ``check_same_thread`` passed straight to :func:`sqlite3.connect`.
 
     Returns:
-        拡張ロード済みの :class:`sqlite3.Connection`。
+        A :class:`sqlite3.Connection` with the extension loaded.
 
     Raises:
-        RuntimeError: 拡張のロードに失敗した場合（接続は閉じられます）。
-        sqlite3.Error: 接続自体を開けなかった場合。
+        RuntimeError: If loading the extension fails (the connection is closed).
+        sqlite3.Error: If the connection itself cannot be opened.
     """
     connection = sqlite3.connect(database, **connect_kwargs)
     try:
@@ -208,12 +209,13 @@ _BASELINE_FUNCTIONS: Optional[set] = None
 
 
 def _baseline_functions() -> set:
-    """素の SQLite 接続が最初から持つ関数キー ``(name, type, narg)`` を返す。
+    """Return the function keys ``(name, type, narg)`` that a bare SQLite connection has from the start.
 
-    FTS5 や rtree など SQLite 自身が実行時に登録する関数は
-    ``PRAGMA function_list`` 上で ``builtin = 0`` と表示されるため、
-    それらを独自関数と誤認しないようベースラインとして差分を取る。
-    結果はプロセス内で一度だけ計算してキャッシュする。
+    Functions that SQLite itself registers at runtime, such as FTS5 or rtree,
+    show up as ``builtin = 0`` in ``PRAGMA function_list``; take the
+    difference against this baseline so they are not mistaken for
+    extension-provided functions. The result is computed once per process and
+    cached.
     """
     global _BASELINE_FUNCTIONS
     if _BASELINE_FUNCTIONS is None:
@@ -229,27 +231,28 @@ def _baseline_functions() -> set:
 
 
 def functions(connection: sqlite3.Connection) -> List[str]:
-    """接続に登録されている独自関数の名前を返す。
+    """Return the names of the custom functions registered on a connection.
 
-    ``PRAGMA function_list`` (SQLite 3.38 以降) を読み、素の SQLite 接続の
-    ベースライン（FTS5・rtree などの SQLite 自身の関数を含む）との差分を
-    ソートして返します。古い SQLite では ``sx_help()`` の出力を解析する
-    フォールバックを使います。
+    Reads ``PRAGMA function_list`` (SQLite 3.38 or later) and returns the
+    sorted difference against the baseline of a bare SQLite connection
+    (including SQLite's own functions such as FTS5 and rtree). On older
+    SQLite versions it falls back to parsing the output of ``sx_help()``.
 
     Args:
-        connection: 調べる :class:`sqlite3.Connection`。
+        connection: The :class:`sqlite3.Connection` to inspect.
 
     Returns:
-        関数名のリスト（重複なし・昇順）。sqlite-everything が未ロードの
-        場合は空リスト（または他のアプリケーション定義関数のみ）。
+        A list of function names (deduplicated, ascending). If
+        sqlite-everything is not loaded, the list is empty (or contains only
+        other application-defined functions).
 
     Raises:
-        TypeError: ``connection`` が :class:`sqlite3.Connection` でない場合。
+        TypeError: If ``connection`` is not a :class:`sqlite3.Connection`.
     """
     _check_connection(connection)
 
-    # 古い SQLite は未知の PRAGMA を黙って無視するため、空結果は
-    # 「pragma 非対応」と「関数が無い」の両方を意味しうる。
+    # Older SQLite silently ignores unknown PRAGMAs, so an empty result can
+    # mean either "pragma not supported" or "no functions".
     rows = connection.execute("PRAGMA function_list").fetchall()
     if not rows:
         try:
@@ -269,7 +272,7 @@ def functions(connection: sqlite3.Connection) -> List[str]:
 
 
 def _functions_from_help(connection: sqlite3.Connection) -> List[str]:
-    """``sx_help()`` のテキストから関数名を抽出する（古い SQLite 向け）。"""
+    """Extract function names from ``sx_help()`` text (for older SQLite)."""
     try:
         row = connection.execute("SELECT sx_help()").fetchone()
     except sqlite3.Error as exc:
@@ -280,7 +283,8 @@ def _functions_from_help(connection: sqlite3.Connection) -> List[str]:
 
     names = {"sx_help", "sx_version"}
     for line in str(row[0] if row else "").splitlines():
-        # "--" 以降はコメント、"(...)" は引数リストや説明文なので除く。
+        # Everything after "--" is a comment; "(...)" is an argument list or
+        # description, so drop both.
         line = line.split("--", 1)[0]
         while "(" in line and ")" in line:
             start = line.index("(")

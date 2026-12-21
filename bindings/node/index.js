@@ -1,10 +1,10 @@
 "use strict";
 
 /**
- * sqlite-everything の Node.js バインディング（better-sqlite3 用）。
+ * Node.js bindings for sqlite-everything (for better-sqlite3).
  *
- * better-sqlite3 の Database に sqlite_everything 拡張をロードし、
- * 拡張が登録した独自 SQL 関数の一覧を取得するための小さなヘルパー群。
+ * Small helpers to load the sqlite_everything extension into a
+ * better-sqlite3 Database and to list the custom SQL functions it registers.
  *
  * @example
  * const { connect } = require("sqlite-everything");
@@ -14,19 +14,19 @@
 
 const path = require("node:path");
 
-/** このパッケージに同梱される拡張ライブラリのファイル名。 */
+/** File name of the extension library bundled with this package. */
 const BUNDLED_LIB = "sqlite_everything.dll";
 
 /**
- * 拡張ライブラリのパスを解決する。
+ * Resolve the path of the extension library.
  *
- * 優先順位:
- * 1. 引数で明示されたパス
- * 2. 環境変数 `SQLEXT_LIB`
- * 3. このファイルと同じディレクトリに同梱された `sqlite_everything.dll`
+ * Priority:
+ * 1. An explicit path argument
+ * 2. The `SQLEXT_LIB` environment variable
+ * 3. The `sqlite_everything.dll` bundled next to this file
  *
- * @param {string} [libPath] 明示的な拡張ライブラリのパス。
- * @returns {string} 解決済みの拡張ライブラリのパス。
+ * @param {string} [libPath] Explicit path of the extension library.
+ * @returns {string} The resolved path of the extension library.
  */
 function resolveLibPath(libPath) {
   if (libPath) {
@@ -39,17 +39,18 @@ function resolveLibPath(libPath) {
 }
 
 /**
- * 既存の better-sqlite3 データベースに sqlite_everything 拡張をロードする。
+ * Load the sqlite_everything extension into an existing better-sqlite3 database.
  *
- * パスを省略した場合は `SQLEXT_LIB` 環境変数、それも無ければ同梱の
- * `sqlite_everything.dll` が使われる。Windows 以外のプラットフォームでは
- * 拡張子が異なるため、`SQLEXT_LIB` か第2引数でパスを指定すること。
+ * If the path is omitted, the `SQLEXT_LIB` environment variable is used, and
+ * failing that the bundled `sqlite_everything.dll`. On platforms other than
+ * Windows the extension differs, so specify a path via `SQLEXT_LIB` or the
+ * second argument.
  *
- * @param {import("better-sqlite3").Database} db 拡張をロードするデータベース。
- * @param {string} [libPath] 拡張ライブラリのパス。
- * @returns {import("better-sqlite3").Database} 引数の db をそのまま返す（チェーン用）。
- * @throws {TypeError} db が better-sqlite3 の Database ではない場合。
- * @throws {Error} 拡張のロードに失敗した場合。
+ * @param {import("better-sqlite3").Database} db Database to load the extension into.
+ * @param {string} [libPath] Path of the extension library.
+ * @returns {import("better-sqlite3").Database} The same db argument (for chaining).
+ * @throws {TypeError} If db is not a better-sqlite3 Database.
+ * @throws {Error} If loading the extension fails.
  *
  * @example
  * const Database = require("better-sqlite3");
@@ -65,15 +66,16 @@ function load(db, libPath) {
 }
 
 /**
- * データベースを開いて sqlite_everything 拡張をロードする。
+ * Open a database and load the sqlite_everything extension.
  *
- * `filename` を省略するとインメモリデータベース（`:memory:`）を開く。
- * 拡張のロードに失敗した場合は、開いたデータベースを閉じてから例外を投げ直す。
+ * If `filename` is omitted, an in-memory database (`:memory:`) is opened.
+ * If loading the extension fails, the opened database is closed and the
+ * exception is rethrown.
  *
- * @param {string} [filename=":memory:"] データベースファイルのパス。
- * @param {string} [libPath] 拡張ライブラリのパス（省略時は {@link load} と同じ解決順）。
- * @returns {import("better-sqlite3").Database} 拡張ロード済みのデータベース。
- * @throws {Error} better-sqlite3 が導入されていない場合、またはロードに失敗した場合。
+ * @param {string} [filename=":memory:"] Path of the database file.
+ * @param {string} [libPath] Path of the extension library (same resolution order as {@link load} when omitted).
+ * @returns {import("better-sqlite3").Database} Database with the extension loaded.
+ * @throws {Error} If better-sqlite3 is not installed, or if loading fails.
  *
  * @example
  * const { connect } = require("sqlite-everything");
@@ -81,7 +83,7 @@ function load(db, libPath) {
  * db.prepare("select dec_add('0.1', '0.2', 2)").pluck().get(); // => "0.30"
  */
 function connect(filename = ":memory:", libPath) {
-  // peerDependency なので、connect を使うときだけ読み込む。
+  // peerDependency, so load it only when connect is used.
   const Database = require("better-sqlite3");
   const db = new Database(filename);
   try {
@@ -94,14 +96,16 @@ function connect(filename = ":memory:", libPath) {
 }
 
 /**
- * 接続に登録されている独自 SQL 関数名を `pragma_function_list` から取得する。
+ * Get the names of the custom SQL functions registered on a connection from `pragma_function_list`.
  *
- * SQLite 組み込み関数（`builtin = 1`）を除いた、拡張やアプリケーションが
- * 登録した関数（`builtin = 0`）の名前を、重複（引数の個数違い）を除いて
- * 昇順で返す。sqlite_everything 以外の拡張やユーザー定義関数も含まれる点に注意。
+ * Excludes SQLite built-in functions (`builtin = 1`) and returns the names of
+ * functions registered by extensions or the application (`builtin = 0`),
+ * deduplicated (same name with different argument counts) and sorted
+ * ascending. Note that this includes functions from extensions other than
+ * sqlite_everything as well as user-defined functions.
  *
- * @param {import("better-sqlite3").Database} db 対象のデータベース。
- * @returns {string[]} 独自関数名のソート済み配列。
+ * @param {import("better-sqlite3").Database} db Database to inspect.
+ * @returns {string[]} Sorted array of custom function names.
  *
  * @example
  * const { connect, functions } = require("sqlite-everything");

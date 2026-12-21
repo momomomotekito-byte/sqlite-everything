@@ -31,5 +31,5 @@ packages = ["sqlite_everything"]
 include-package-data = true
 
 [tool.setuptools.package-data]
-# ネイティブの SQLite 拡張（プラットフォームごとに dll / so / dylib）。
+# Native SQLite extension (dll / so / dylib per platform).
 sqlite_everything = ["data/*.dll", "data/*.so", "data/*.dylib"]

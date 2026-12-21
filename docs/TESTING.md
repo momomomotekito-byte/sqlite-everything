@@ -78,6 +78,7 @@ than 220,000 rounds with **0 panics** and 0 hangs.
 | `tools/profile_sweep.py` | Per-function timing sweep |
 | `tools/check_names.py` | Registered-name collisions |
 | `tools/check_docs.py` | Every registered function is documented |
+| `tools/make_wheel.py` | Builds the platform wheel for the Python package |
 | `test/wasm_sections.py` | Imports/exports of a wasm module |
 | `tools/zigcc.ps1` / `tools/zigcc.bat` | C compiler wrapper for wasm32-wasip1 builds |
 
