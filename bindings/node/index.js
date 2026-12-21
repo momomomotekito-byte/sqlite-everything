@@ -13,9 +13,40 @@
  */
 
 const path = require("node:path");
+const fs = require("node:fs");
 
-/** File name of the extension library bundled with this package. */
-const BUNDLED_LIB = "sqlite_everything.dll";
+/** Shared-library suffix of the running platform. */
+function platformSuffix() {
+  if (process.platform === "win32") return ".dll";
+  if (process.platform === "darwin") return ".dylib";
+  return ".so";
+}
+
+/** Base names the compiled extension may have (Unix prefixes "lib"). */
+const LIBRARY_STEMS = ["sqlite_everything", "libsqlite_everything"];
+
+/**
+ * Directory holding the bundled extension, if any.
+ *
+ * The compiled library is copied here (or next to this file) before packing:
+ * `data/sqlite_everything.dll` on Windows, `data/libsqlite_everything.so` on
+ * Linux, `data/libsqlite_everything.dylib` on macOS.
+ *
+ * @param {string} suffix Platform library suffix.
+ * @returns {string|undefined} Path of an existing bundled library.
+ */
+function bundledLib(suffix) {
+  const directories = [path.join(__dirname, "data"), __dirname];
+  for (const directory of directories) {
+    for (const stem of LIBRARY_STEMS) {
+      const candidate = path.join(directory, stem + suffix);
+      if (fs.existsSync(candidate)) {
+        return candidate;
+      }
+    }
+  }
+  return undefined;
+}
 
 /**
  * Resolve the path of the extension library.
@@ -23,10 +54,12 @@ const BUNDLED_LIB = "sqlite_everything.dll";
  * Priority:
  * 1. An explicit path argument
  * 2. The `SQLEXT_LIB` environment variable
- * 3. The `sqlite_everything.dll` bundled next to this file
+ * 3. A bundled `sqlite_everything` / `libsqlite_everything` library for this
+ *    platform, in `data/` or next to this file
  *
  * @param {string} [libPath] Explicit path of the extension library.
  * @returns {string} The resolved path of the extension library.
+ * @throws {Error} If no bundled library for this platform exists.
  */
 function resolveLibPath(libPath) {
   if (libPath) {
@@ -35,16 +68,23 @@ function resolveLibPath(libPath) {
   if (process.env.SQLEXT_LIB) {
     return process.env.SQLEXT_LIB;
   }
-  return path.join(__dirname, BUNDLED_LIB);
+  const suffix = platformSuffix();
+  const bundled = bundledLib(suffix);
+  if (!bundled) {
+    throw new Error(
+      `no bundled sqlite_everything library for ${process.platform} (${suffix}); ` +
+        "pass a path or set SQLEXT_LIB"
+    );
+  }
+  return bundled;
 }
 
 /**
  * Load the sqlite_everything extension into an existing better-sqlite3 database.
  *
  * If the path is omitted, the `SQLEXT_LIB` environment variable is used, and
- * failing that the bundled `sqlite_everything.dll`. On platforms other than
- * Windows the extension differs, so specify a path via `SQLEXT_LIB` or the
- * second argument.
+ * failing that the bundled library for this platform (`data/` or next to
+ * this file: `.dll` on Windows, `.so` on Linux, `.dylib` on macOS).
  *
  * @param {import("better-sqlite3").Database} db Database to load the extension into.
  * @param {string} [libPath] Path of the extension library.

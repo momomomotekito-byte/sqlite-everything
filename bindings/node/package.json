@@ -1,12 +1,12 @@
 {
   "name": "sqlite-everything",
   "version": "0.1.0",
-  "description": "Node.js binding for the sqlite-everything SQLite extension (better-sqlite3)",
+  "description": "Node.js binding for the sqlite-everything SQLite extension (926 functions, HNSW vector search, column-store and CSV virtual tables) for better-sqlite3",
   "main": "index.js",
   "type": "commonjs",
   "files": [
     "index.js",
-    "sqlite_everything.dll"
+    "data/"
   ],
   "engines": {
     "node": ">=18"
@@ -16,9 +16,21 @@
   },
   "keywords": [
     "sqlite",
-    "extension",
+    "sqlite-extension",
     "better-sqlite3",
-    "sqlite_everything"
+    "sqlite_everything",
+    "vector-search",
+    "hnsw",
+    "full-text-search",
+    "unicode"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/momomomotekito-byte/sqlite-everything.git"
+  },
+  "homepage": "https://github.com/momomomotekito-byte/sqlite-everything",
+  "bugs": {
+    "url": "https://github.com/momomomotekito-byte/sqlite-everything/issues"
+  }
 }

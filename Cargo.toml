@@ -2,12 +2,17 @@
 name = "sqlite_everything"
 version = "0.1.0"
 edition = "2021"
-description = "One loadable SQLite extension with a broad, easy-to-use set of functions and aggregates."
+description = "One loadable SQLite extension with 926 functions and aggregates (text, Unicode/Japanese, JSON, crypto, time, stats, geo, math) plus HNSW vector, column-store and CSV virtual tables."
 license = "MIT"
 repository = "https://github.com/momomomotekito-byte/sqlite-everything"
-homepage = "https://github.com/momomomotekito-byte/sqlite-everything"
-keywords = ["sqlite", "sqlite-extension", "functions", "vector-search", "full-text-search"]
-categories = ["database"]
+documentation = "https://docs.rs/sqlite_everything"
+keywords = ["sqlite", "database", "extension", "functions", "vector-search"]
+categories = ["database", "text-processing"]
+readme = "README.md"
+exclude = [
+  "bindings", "docker", "docs", "examples", "fuzz", "test", "tools",
+  "build.ps1", "vtab_out.xlsx",
+]
 
 [dependencies]
 base64 = "0.23.1"

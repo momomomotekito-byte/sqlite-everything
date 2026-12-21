@@ -14,3 +14,7 @@ __pycache__/
 
 # Built Python wheels
 bindings/python/dist/
+
+# Bundled native library and npm pack output
+bindings/node/data/
+bindings/node/*.tgz

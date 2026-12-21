@@ -128,6 +128,21 @@ con.enable_load_extension(False)
 
 ### Node (`better-sqlite3`)
 
+The binding in `bindings/node` is not published to npm yet; install it from the
+repository (copy the compiled library to `bindings/node/data/` first):
+
+```powershell
+npm install <path-to-repo>/bindings/node
+```
+
+```js
+const { connect } = require("sqlite-everything");
+const db = connect();          // opens :memory: and loads the extension
+db.prepare("select time_bucket(3600, 1700000123)").get();
+```
+
+Or load the extension into an existing database:
+
 ```js
 const Database = require("better-sqlite3");
 const db = new Database(":memory:");
@@ -136,6 +151,9 @@ console.log(db.prepare("select time_bucket(3600, 1700000123)").get());
 ```
 
 ### Rust (`rusqlite`, feature `load_extension`)
+
+The crate is not published to crates.io yet; add it as a path or git
+dependency:
 
 ```rust
 let conn = rusqlite::Connection::open_in_memory()?;
