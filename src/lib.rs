@@ -226,6 +226,10 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     modules::toml_parse::register(&db)?;
     #[cfg(feature = "json5")]
     modules::json5::register(&db)?;
+    #[cfg(feature = "sqlean_compat")]
+    modules::sqlean_text::register(&db)?;
+    modules::sqlean_time::register(&db)?;
+    modules::sqlean_stats::register(&db)?;
     #[cfg(feature = "define_macros")]
     modules::define_macros::register(&db)?;
     #[cfg(feature = "ser_fmt")]

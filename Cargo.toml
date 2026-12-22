@@ -72,7 +72,7 @@ full = [
   "html_pro",
   "sha_ni",
   "batch_api",
-  "hnsw_index", "ann_registry", "bitmap_index", "quantile_sketch", "hash_agg", "define_macros",
+  "hnsw_index", "ann_registry", "bitmap_index", "quantile_sketch", "hash_agg", "define_macros", "sqlean_compat",
   "ser_fmt",
 ]
 text = []
@@ -167,6 +167,7 @@ quantile_sketch = []
 ser_fmt = []
 hash_agg = ["crypto", "crypto_more"]
 define_macros = []
+sqlean_compat = ["crypto", "time", "text", "stats"]
 
 [profile.release]
 lto = true

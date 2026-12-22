@@ -5,18 +5,18 @@ Compared with sqlean 0.30.0 (`sqlean.dll`): 264 sqlean function names.
 same results for the sampled arguments; `family` means no 1:1 equivalent was
 verified but the same family exists here; `missing` means nothing comparable.
 
-- same name: 38
+- same name: 63
 - verified equivalent under another name: 21
 - same family only: 148
-- missing: 57
+- missing: 32
 
 | sqlean | args | status | ours / family |
 |---|---:|---|---|
-| `age` | 2 | missing |  |
-| `bit_length` | 1 | missing |  |
+| `age` | 2 | same | age |
+| `bit_length` | 1 | same | bit_length |
 | `blake3` | 1 | same | blake3 |
 | `blake3_agg` | 1 | same | blake3_agg |
-| `btrim` | 1 | missing |  |
+| `btrim` | 1 | same | btrim |
 | `caverphone` | 1 | same | caverphone |
 | `char_length` | 1 | equiv | char_count |
 | `character_length` | 1 | equiv | char_count |
@@ -42,8 +42,8 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `crypto_xxh3_64_agg` | 1 | family | crypto/hash functions |
 | `crypto_xxh64` | 1 | family | crypto/hash functions |
 | `crypto_xxh64_agg` | 1 | family | crypto/hash functions |
-| `date_add` | 2 | missing |  |
-| `date_part` | 2 | missing |  |
+| `date_add` | 2 | same | date_add |
+| `date_part` | 2 | same | date_part |
 | `date_trunc` | 2 | same | date_trunc |
 | `decode` | 2 | missing |  |
 | `define` | 2 | same | define |
@@ -89,12 +89,12 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `ipmasklen` | 1 | missing |  |
 | `ipnetwork` | 1 | equiv | cidr_network |
 | `jaro_winkler` | 2 | missing |  |
-| `left` | 2 | missing |  |
+| `left` | 2 | same | left |
 | `levenshtein` | 2 | same | levenshtein |
-| `lpad` | 2 | missing |  |
+| `lpad` | 2 | same | lpad |
 | `lsmode` | 1 | missing |  |
-| `make_date` | 3 | missing |  |
-| `make_timestamp` | 6 | missing |  |
+| `make_date` | 3 | same | make_date |
+| `make_timestamp` | 6 | same | make_timestamp |
 | `math_acos` | 1 | family | math helpers (`mathf`, `math_extra`) |
 | `math_acosh` | 1 | family | math helpers (`mathf`, `math_extra`) |
 | `math_asin` | 1 | family | math helpers (`mathf`, `math_extra`) |
@@ -127,14 +127,14 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `md5_agg` | 1 | same | md5_agg |
 | `median` | 1 | same | median |
 | `mkdir` | 1 | missing |  |
-| `now` | 0 | missing |  |
+| `now` | 0 | same | now |
 | `osa_distance` | 2 | missing |  |
 | `percentile` | 2 | same | percentile |
-| `percentile_25` | 1 | missing |  |
-| `percentile_75` | 1 | missing |  |
-| `percentile_90` | 1 | missing |  |
-| `percentile_95` | 1 | missing |  |
-| `percentile_99` | 1 | missing |  |
+| `percentile_25` | 1 | same | percentile_25 |
+| `percentile_75` | 1 | same | percentile_75 |
+| `percentile_90` | 1 | same | percentile_90 |
+| `percentile_95` | 1 | same | percentile_95 |
+| `percentile_99` | 1 | same | percentile_99 |
 | `phonetic_hash` | 1 | missing |  |
 | `rand_exp` | 0 | family | `random_extra` |
 | `rand_float` | 0 | same | rand_float |
@@ -153,8 +153,8 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `regexp_substr` | 2 | equiv | regex_extract |
 | `repeat` | 2 | same | repeat |
 | `reverse` | 1 | same | reverse |
-| `right` | 2 | missing |  |
-| `rpad` | 2 | missing |  |
+| `right` | 2 | same | right |
+| `rpad` | 2 | same | rpad |
 | `rsoundex` | 1 | missing |  |
 | `script_code` | 1 | missing |  |
 | `sha1` | 1 | same | sha1 |
@@ -168,7 +168,7 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `soundex` | 1 | same | soundex |
 | `split_part` | 3 | same | split_part |
 | `sqlean_version` | 0 | missing |  |
-| `starts_with` | 2 | missing |  |
+| `starts_with` | 2 | same | starts_with |
 | `stats_median` | 1 | equiv | median |
 | `stats_p25` | 1 | family | `stats`, `stats_scalar` |
 | `stats_p75` | 1 | family | `stats`, `stats_scalar` |
@@ -183,9 +183,9 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `stats_var_pop` | 1 | family | `stats`, `stats_scalar` |
 | `stats_var_samp` | 1 | family | `stats`, `stats_scalar` |
 | `stddev` | 1 | same | stddev |
-| `stddev_pop` | 1 | missing |  |
-| `stddev_samp` | 1 | missing |  |
-| `strpos` | 2 | missing |  |
+| `stddev_pop` | 1 | same | stddev_pop |
+| `stddev_samp` | 1 | same | stddev_samp |
+| `strpos` | 2 | same | strpos |
 | `symlink` | 2 | missing |  |
 | `text_bitsize` | 1 | family | text functions (`docs/API.md`, text section) |
 | `text_casefold` | 1 | equiv | casefold |
@@ -255,8 +255,8 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `time_trunc` | 2 | family | time functions (`docs/API.md`, time section) |
 | `time_unix` | 1 | family | time functions (`docs/API.md`, time section) |
 | `time_until` | 1 | family | time functions (`docs/API.md`, time section) |
-| `to_timestamp` | 1 | missing |  |
-| `translate` | 3 | missing |  |
+| `to_timestamp` | 1 | same | to_timestamp |
+| `translate` | 3 | same | translate |
 | `translit` | 1 | missing |  |
 | `undefine` | 1 | same | undefine |
 | `uuid4` | 0 | same | uuid4 |
@@ -264,8 +264,8 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `uuid7_timestamp_ms` | 1 | missing |  |
 | `uuid_blob` | 1 | missing |  |
 | `uuid_str` | 1 | missing |  |
-| `var_pop` | 1 | missing |  |
-| `var_samp` | 1 | missing |  |
+| `var_pop` | 1 | same | var_pop |
+| `var_samp` | 1 | same | var_samp |
 | `variance` | 1 | same | variance |
 | `writefile` | 2 | missing |  |
 | `xxh32` | 1 | missing |  |
@@ -277,4 +277,4 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `xxh64` | 1 | missing |  |
 | `xxh64_agg` | 1 | missing |  |
 
-In the other direction, 47 of the 942 names in this extension have an exact or verified sqlean counterpart; the rest cover families sqlean does not provide (see the table above).
+In the other direction, 72 of the 967 names in this extension have an exact or verified sqlean counterpart; the rest cover families sqlean does not provide (see the table above).

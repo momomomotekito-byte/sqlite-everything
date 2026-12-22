@@ -102,6 +102,12 @@ pub mod jsonf;
 pub mod json_extra;
 #[cfg(feature = "json5")]
 pub mod json5;
+#[cfg(feature = "sqlean_compat")]
+pub mod sqlean_text;
+#[cfg(feature = "sqlean_compat")]
+pub mod sqlean_time;
+#[cfg(feature = "sqlean_compat")]
+pub mod sqlean_stats;
 #[cfg(feature = "define_macros")]
 pub mod define_macros;
 #[cfg(feature = "ser_fmt")]

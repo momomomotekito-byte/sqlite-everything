@@ -1,7 +1,7 @@
 # Function reference
 
 Auto-generated from `sqlite_everything.dll` by `tools/gen_functions_doc.py`.
-Total custom functions: **942**.
+Total custom functions: **967**.
 
 ## acronym (1)
 
@@ -15,9 +15,9 @@ Total custom functions: **942**.
 
 `adler32`
 
-## age (1)
+## age (2)
 
-`age_human`
+`age`, `age_human`
 
 ## amortization (1)
 
@@ -111,9 +111,9 @@ Total custom functions: **942**.
 
 `binomial`
 
-## bit (1)
+## bit (2)
 
-`bit_count`
+`bit_count`, `bit_length`
 
 ## bitmap (13)
 
@@ -134,6 +134,10 @@ Total custom functions: **942**.
 ## break (1)
 
 `break_even`
+
+## btrim (1)
+
+`btrim`
 
 ## business (3)
 
@@ -299,9 +303,9 @@ Total custom functions: **942**.
 
 `darken`
 
-## date (2)
+## date (4)
 
-`date_in_offset`, `date_trunc`
+`date_add`, `date_in_offset`, `date_part`, `date_trunc`
 
 ## day (1)
 
@@ -635,6 +639,10 @@ Total custom functions: **942**.
 
 `lcs_length`
 
+## left (1)
+
+`left`
+
 ## levenshtein (2)
 
 `levenshtein`, `levenshtein_ratio`
@@ -651,6 +659,10 @@ Total custom functions: **942**.
 
 `loan_payment`
 
+## lpad (1)
+
+`lpad`
+
 ## luhn (1)
 
 `luhn`
@@ -662,6 +674,10 @@ Total custom functions: **942**.
 ## mad (1)
 
 `mad`
+
+## make (2)
+
+`make_date`, `make_timestamp`
 
 ## md (12)
 
@@ -731,9 +747,9 @@ Total custom functions: **942**.
 
 `normalize_minmax`, `normalize_newlines`, `normalize_width`, `normalize_ws`
 
-## now (1)
+## now (2)
 
-`now_unix`
+`now`, `now_unix`
 
 ## npv (1)
 
@@ -791,9 +807,9 @@ Total custom functions: **942**.
 
 `percent_rank_x`
 
-## percentile (1)
+## percentile (6)
 
-`percentile`
+`percentile`, `percentile_25`, `percentile_75`, `percentile_90`, `percentile_95`, `percentile_99`
 
 ## permutations (1)
 
@@ -891,6 +907,10 @@ Total custom functions: **942**.
 
 `rgb_to_cmyk`, `rgb_to_hex`, `rgb_to_hsl`
 
+## right (1)
+
+`right`
+
 ## roman (7)
 
 `roman_add`, `roman_compare`, `roman_length`, `roman_max`, `roman_min`, `roman_mul`, `roman_sub`
@@ -902,6 +922,10 @@ Total custom functions: **942**.
 ## rot47 (1)
 
 `rot47`
+
+## rpad (1)
+
+`rpad`
 
 ## rrule (2)
 
@@ -1031,17 +1055,21 @@ Total custom functions: **942**.
 
 `start_of_quarter`
 
-## starts (1)
+## starts (2)
 
-`starts_with_ci`
+`starts_with`, `starts_with_ci`
 
-## stddev (1)
+## stddev (3)
 
-`stddev`
+`stddev`, `stddev_pop`, `stddev_samp`
 
 ## strip (4)
 
 `strip_accents_deep`, `strip_html`, `strip_prefix`, `strip_suffix`
+
+## strpos (1)
+
+`strpos`
 
 ## sx (2)
 
@@ -1079,9 +1107,9 @@ Total custom functions: **942**.
 
 `title_case`
 
-## to (7)
+## to (8)
 
-`to_base`, `to_codepoints`, `to_fullwidth`, `to_halfwidth`, `to_millis`, `to_roman`, `to_seconds`
+`to_base`, `to_codepoints`, `to_fullwidth`, `to_halfwidth`, `to_millis`, `to_roman`, `to_seconds`, `to_timestamp`
 
 ## token (1)
 
@@ -1090,6 +1118,10 @@ Total custom functions: **942**.
 ## toml (5)
 
 `toml_array_len`, `toml_get`, `toml_keys`, `toml_sections`, `toml_to_json`
+
+## translate (1)
+
+`translate`
 
 ## trimmed (1)
 
@@ -1150,6 +1182,10 @@ Total custom functions: **942**.
 ## uuid7 (2)
 
 `uuid7`, `uuid7_timestamp`
+
+## var (2)
+
+`var_pop`, `var_samp`
 
 ## variance (1)
 
