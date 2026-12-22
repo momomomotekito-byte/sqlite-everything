@@ -41,7 +41,7 @@ functions and virtual tables in one load:
 - **No network or filesystem surprises.** The default build is deterministic;
   `file_io` and `http_client` are opt-in features.
 
-The current build registers **926 custom functions** (see
+The current build registers **942 custom functions** (see
 [docs/FUNCTIONS.md](docs/FUNCTIONS.md) for the complete list).
 
 ## Highlights
@@ -780,9 +780,7 @@ enough for data keys, not secrets.
 **Does it open files or the network by itself?** No. `file_io` and `http_client`
 are opt-in features, and `file_io` is not in `full`.
 
-**Can I use several `hnsw_index` tables?** One per database schema. `vec_index`
-and `col_store` derive their shadow-table names from the virtual table name, so
-several instances coexist in one database.
+**Can I use several `hnsw_index` tables?** Yes. Every virtual table derives its shadow-table names from its own name (`{name}_nodes`, ...), so several instances coexist in one database.
 
 **Why did my `hnsw_index` insert fail?** All vectors in one index must share a
 dimension.
