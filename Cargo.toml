@@ -79,7 +79,7 @@ full = [
   "html_pro",
   "sha_ni",
   "batch_api",
-  "hnsw_index", "ann_registry", "bitmap_index", "quantile_sketch", "hash_agg", "define_macros", "sqlean_compat", "encryption", "bson_codec", "bencode", "text_segment", "catalog", "json_schema",
+  "hnsw_index", "ann_registry", "bitmap_index", "quantile_sketch", "hash_agg", "define_macros", "sqlean_compat", "encryption", "bson_codec", "bencode", "text_segment", "catalog", "json_schema", "redact",
   "ser_fmt",
 ]
 text = []
@@ -181,6 +181,7 @@ bencode = []
 text_segment = ["text"]
 catalog = []
 json_schema = ["json"]
+redact = ["text", "json"]
 
 [profile.release]
 lto = true

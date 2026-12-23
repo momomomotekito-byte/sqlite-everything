@@ -346,6 +346,20 @@ def rekey(path, old_key, new_key):
     ).fetchone()[0]
 
 
+def backup(src_path, src_key, dst_path, dst_key):
+    """Calls `enc_backup(src, src_key, dst, dst_key)`; returns 1 or None."""
+    boot()
+    return BOOT.execute(
+        "select enc_backup(?, ?, ?, ?)",
+        (
+            os.path.abspath(src_path),
+            src_key,
+            os.path.abspath(dst_path),
+            dst_key,
+        ),
+    ).fetchone()[0]
+
+
 def open_probe(path, key, sql="select count(*) from sqlite_master"):
     conn = connect(path, key=key)
     try:
@@ -1124,6 +1138,104 @@ def test_rekey_refuses_journal(tmp):
         conn.close()
 
 
+def test_backup_roundtrip(tmp):
+    """A backup A->B opens only with B, keeps every row, and leaves A usable."""
+    src = make_file(tmp, "backup_src.db")
+    dst = make_file(tmp, "backup_dst.db")
+    create_rows(src, 300, key="key-A")
+    assert backup(src, "key-A", dst, "key-B") == 1
+    assert os.path.exists(dst), "backup did not create the destination"
+    conn = connect(dst, key="key-B")
+    try:
+        assert conn.execute("select count(*) from t").fetchone()[0] == 300
+        assert conn.execute("select name from t where id=42").fetchone() == (
+            "name-00041",
+        )
+        assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
+    finally:
+        conn.close()
+    expect_db_error(lambda: open_probe(dst, "key-A", "select count(*) from t"))
+    conn = connect(src, key="key-A")
+    try:
+        assert conn.execute("select count(*) from t").fetchone()[0] == 300
+        assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
+    finally:
+        conn.close()
+
+
+def test_backup_wrong_src_key(tmp):
+    """A wrong source key returns NULL and does not create the destination."""
+    src = make_file(tmp, "backup_wrong.db")
+    dst = make_file(tmp, "backup_wrong_out.db")
+    create_rows(src, 50, key="right")
+    assert backup(src, "wrong", dst, "dst-key") is None
+    assert not os.path.exists(dst), "destination created after a failed backup"
+    conn = connect(src, key="right")
+    try:
+        assert conn.execute("select count(*) from t").fetchone()[0] == 50
+    finally:
+        conn.close()
+
+
+def test_backup_plaintext_src_rejected(tmp):
+    """A plaintext source is not an encrypted DB: NULL and no destination."""
+    src = make_file(tmp, "backup_plain.db")
+    conn = sqlite3.connect(src)
+    try:
+        conn.execute("create table p(x)")
+        conn.execute("insert into p values(1)")
+        conn.commit()
+    finally:
+        conn.close()
+    dst = make_file(tmp, "backup_plain_out.db")
+    assert backup(src, "anything", dst, "k") is None
+    assert not os.path.exists(dst), "destination created for a plaintext source"
+
+
+def test_backup_replaces_existing_dst(tmp):
+    """Backing up over an existing encrypted DB replaces its contents."""
+    src = make_file(tmp, "backup_replace_src.db")
+    dst = make_file(tmp, "backup_replace_dst.db")
+    create_rows(src, 120, key="fresh")
+    create_rows(dst, 7, key="stale")
+    assert backup(src, "fresh", dst, "new-key") == 1
+    conn = connect(dst, key="new-key")
+    try:
+        assert conn.execute("select count(*) from t").fetchone()[0] == 120
+        assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
+    finally:
+        conn.close()
+    expect_db_error(lambda: open_probe(dst, "stale", "select count(*) from t"))
+
+
+def test_backup_many_rows_identical(tmp):
+    """1000 rows survive the backup byte-for-byte (id and text)."""
+    src = make_file(tmp, "backup_many_src.db")
+    dst = make_file(tmp, "backup_many_dst.db")
+    conn = connect(src, key="many-A")
+    try:
+        conn.execute("create table t(id integer primary key, name text)")
+        conn.executemany(
+            "insert into t(name) values(?)",
+            [("row-%04d" % i,) for i in range(1000)],
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    assert backup(src, "many-A", dst, "many-B") == 1
+
+    def rows(path, key):
+        conn = connect(path, key=key)
+        try:
+            return conn.execute("select id, name from t order by id").fetchall()
+        finally:
+            conn.close()
+
+    expected = [(i + 1, "row-%04d" % i) for i in range(1000)]
+    assert rows(src, "many-A") == expected
+    assert rows(dst, "many-B") == expected
+
+
 def main():
     global DLL
     if len(sys.argv) != 2:
@@ -1173,6 +1285,11 @@ def main():
             ("rekey_hex_keys", test_rekey_hex_keys),
             ("rekey_refuses_journal", test_rekey_refuses_journal),
             ("rekey_locked_fails", test_rekey_locked_fails),
+            ("backup_roundtrip", test_backup_roundtrip),
+            ("backup_wrong_src_key", test_backup_wrong_src_key),
+            ("backup_plaintext_src_rejected", test_backup_plaintext_src_rejected),
+            ("backup_replaces_existing_dst", test_backup_replaces_existing_dst),
+            ("backup_many_rows_identical", test_backup_many_rows_identical),
             ("env_ignored_when_keyring_nonempty", test_env_ignored_when_keyring_nonempty),
         ]
         for name, fn in tests:

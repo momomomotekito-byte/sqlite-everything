@@ -30,7 +30,7 @@ use rusqlite::ffi::{
     self, sqlite3_file, sqlite3_int64, sqlite3_io_methods, sqlite3_vfs, SQLITE_OK,
 };
 use rusqlite::functions::FunctionFlags;
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags};
 use sha2::Sha256;
 use zeroize::{Zeroize, Zeroizing};
 
@@ -1596,6 +1596,13 @@ impl Drop for TempGuard {
     fn drop(&mut self) {
         if self.armed {
             let _ = fs::remove_file(&self.path);
+            // A failed copy may have left a journal/WAL behind; it belongs to
+            // the temporary database and must not make a later attempt fail.
+            for suffix in SIDECARS {
+                let mut name = self.path.as_os_str().to_owned();
+                name.push(suffix);
+                let _ = fs::remove_file(PathBuf::from(name));
+            }
         }
     }
 }
@@ -1808,6 +1815,243 @@ fn register_rekey(db: &Connection) -> rusqlite::Result<()> {
                 return Ok(None::<i64>);
             };
             Ok(rekey_inner(&path, &old_key, &new_key).ok().map(|()| 1))
+        },
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Online backup: copy one encrypted database into another encrypted database
+// ---------------------------------------------------------------------------
+
+/// Percent-encodes one URI component (a path or a `key=` value).
+///
+/// SQLite decodes `%XX` escapes in URI filenames, so every character that is
+/// special to the URI syntax (`?`, `#`, `%`, `&`, `=`) and every non-ASCII byte
+/// is escaped. This keeps a passphrase that contains such characters inside the
+/// `key=` parameter instead of letting it change the URI structure.
+fn uri_encode(text: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut out = String::with_capacity(text.len());
+    for &byte in text.as_bytes() {
+        let keep =
+            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~' | b'/' | b':');
+        if keep {
+            out.push(byte as char);
+        } else {
+            out.push('%');
+            out.push(HEX[(byte >> 4) as usize] as char);
+            out.push(HEX[(byte & 0x0F) as usize] as char);
+        }
+    }
+    out
+}
+
+/// Builds `file:<path>?vfs=enc&key=<key>`.
+///
+/// The result contains the passphrase, so it is wrapped in `Zeroizing`: the
+/// buffer is wiped when the last reference goes out of scope.
+fn enc_uri(path: &str, key: &str) -> Zeroizing<Vec<u8>> {
+    // The URI path uses '/' even on Windows; SQLite accepts both but '/' is the
+    // portable form and avoids any backslash escaping.
+    let path = if cfg!(windows) {
+        path.replace('\\', "/")
+    } else {
+        path.to_string()
+    };
+    let text = format!("file:{}?vfs=enc&key={}", uri_encode(&path), uri_encode(key));
+    Zeroizing::new(text.into_bytes())
+}
+
+/// Opens `path` through the `enc` VFS with `key` as the URI passphrase.
+fn open_encrypted(path: &str, key: &str, flags: OpenFlags) -> Result<Connection, ()> {
+    let uri = enc_uri(path, key);
+    let text = std::str::from_utf8(uri.as_slice()).map_err(|_| ())?;
+    Connection::open_with_flags(text, flags).map_err(|_| ())
+}
+
+/// Temporarily registers a key under a plain filesystem path, restoring the
+/// previous entry on drop.
+///
+/// `enc_open` records keys under the URI it was given, but SQLite derives
+/// journal names from the plain database path. A backup keeps two databases
+/// open at once, so the "single database" fallback in `lookup_in_ring` cannot
+/// attribute a journal to one of them: the alias must be explicit, and it must
+/// not outlive the copy (a stale alias would make a later journal be encrypted
+/// with the wrong key).
+struct KeyringGuard {
+    path: String,
+    previous: Option<KeySource>,
+}
+
+impl KeyringGuard {
+    fn insert(path: &str, source: KeySource) -> Self {
+        let path = normalize_path(path);
+        let mut ring = match keyring().lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        let previous = ring.entries.insert(path.clone(), source);
+        Self { path, previous }
+    }
+}
+
+impl Drop for KeyringGuard {
+    fn drop(&mut self) {
+        let mut ring = match keyring().lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        match self.previous.take() {
+            Some(source) => {
+                ring.entries.insert(self.path.clone(), source);
+            }
+            None => {
+                ring.entries.remove(&self.path);
+            }
+        }
+    }
+}
+
+/// A unique temporary path next to `path` (same directory, so the final rename
+/// stays on one volume and is atomic).
+fn backup_temp_path(path: &Path, vfs: *mut sqlite3_vfs) -> Result<PathBuf, ()> {
+    let mut random = [0u8; 8];
+    if !random_from_vfs(vfs, &mut random) {
+        return Err(());
+    }
+    let mut name = path.as_os_str().to_owned();
+    name.push(format!(
+        ".backup-{}-{}",
+        std::process::id(),
+        hex::encode(random)
+    ));
+    Ok(PathBuf::from(name))
+}
+
+/// Copies `src` (opened with `src_key`) into `dst` (written with `dst_key`)
+/// using SQLite's online backup API. The destination is only replaced after the
+/// whole copy succeeded, so a failure leaves an existing destination untouched.
+fn backup_inner(src_text: &str, src_key: &str, dst_text: &str, dst_key: &str) -> Result<(), ()> {
+    if src_text.is_empty() || dst_text.is_empty() {
+        return Err(());
+    }
+    if src_key.trim().is_empty() || dst_key.trim().is_empty() {
+        return Err(());
+    }
+    let src_path = Path::new(src_text);
+    let dst_path = Path::new(dst_text);
+    if !src_path.is_file() {
+        return Err(());
+    }
+    if normalize_path(src_text) == normalize_path(dst_text) {
+        return Err(());
+    }
+    // A journal/WAL next to either file means the on-disk state is not a
+    // consistent snapshot. Refuse instead of copying a torn database (or
+    // replacing one that still has recovery pending).
+    if sidecars_exist(src_path) || sidecars_exist(dst_path) {
+        return Err(());
+    }
+    // The source is opened read-only (no journal is ever created for it), but
+    // the destination key is registered below for the temporary copy.
+    let dst_source = parse_key_entry(dst_key).ok_or(())?;
+
+    // Validate the source before touching the destination: a wrong key, a
+    // tampered page or a plaintext database must leave no output behind.
+    // Reading `sqlite_master` forces page 1 through authentication/decryption.
+    let src = open_encrypted(
+        src_text,
+        src_key,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,
+    )?;
+    src.query_row("select count(*) from sqlite_master", [], |row| {
+        row.get::<_, i64>(0)
+    })
+    .map_err(|_| ())?;
+
+    // SAFETY: SQLite core is initialized (a SQL function is running) and a null
+    // name asks for the default VFS, which lives for the process lifetime.
+    let vfs = unsafe { ffi::sqlite3_vfs_find(ptr::null()) };
+    if vfs.is_null() {
+        return Err(());
+    }
+    let tmp = backup_temp_path(dst_path, vfs)?;
+    let guard = TempGuard::new(tmp.clone());
+    let tmp_text = tmp.to_str().ok_or(())?;
+    // Journal files of the temporary database are named after this plain path.
+    let _tmp_key = KeyringGuard::insert(tmp_text, dst_source);
+    let dst = open_encrypted(
+        tmp_text,
+        dst_key,
+        OpenFlags::SQLITE_OPEN_READ_WRITE
+            | OpenFlags::SQLITE_OPEN_CREATE
+            | OpenFlags::SQLITE_OPEN_URI,
+    )?;
+
+    // SAFETY: both connections are open, so their `sqlite3*` handles are valid;
+    // "main" is a valid schema name for each.
+    let backup = unsafe {
+        ffi::sqlite3_backup_init(
+            dst.handle(),
+            c"main".as_ptr(),
+            src.handle(),
+            c"main".as_ptr(),
+        )
+    };
+    if backup.is_null() {
+        return Err(());
+    }
+    let mut rc;
+    let mut attempts = 0;
+    loop {
+        // SAFETY: `backup` was returned by `sqlite3_backup_init` and is live.
+        rc = unsafe { ffi::sqlite3_backup_step(backup, -1) };
+        if rc != ffi::SQLITE_BUSY && rc != ffi::SQLITE_LOCKED {
+            break;
+        }
+        attempts += 1;
+        if attempts >= 100 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    // SAFETY: `backup` is live and is finished exactly once; the handle is
+    // consumed by this call.
+    let finish = unsafe { ffi::sqlite3_backup_finish(backup) };
+    if rc != ffi::SQLITE_DONE || finish != SQLITE_OK {
+        return Err(());
+    }
+    drop(dst);
+    drop(src);
+    // Atomic replace: the destination was never touched before this point.
+    fs::rename(&tmp, dst_path).map_err(|_| ())?;
+    guard.disarm();
+    Ok(())
+}
+
+/// Registers `enc_backup(src_path, src_key, dst_path, dst_key)`: returns 1 on
+/// success and NULL on any failure (wrong key, tampering, plaintext source,
+/// missing source, or a lingering journal/WAL).
+fn register_backup(db: &Connection) -> rusqlite::Result<()> {
+    db.create_scalar_function(
+        "enc_backup",
+        4,
+        // Not deterministic: it touches the filesystem and uses randomness.
+        FunctionFlags::SQLITE_UTF8,
+        |ctx| {
+            let src_path = ctx.get::<Option<String>>(0)?;
+            let src_key = Zeroizing::new(ctx.get::<Option<String>>(1)?);
+            let dst_path = ctx.get::<Option<String>>(2)?;
+            let dst_key = Zeroizing::new(ctx.get::<Option<String>>(3)?);
+            let (Some(src_path), Some(dst_path)) = (src_path, dst_path) else {
+                return Ok(None::<i64>);
+            };
+            let (Some(src_key), Some(dst_key)) = (src_key.as_deref(), dst_key.as_deref()) else {
+                return Ok(None::<i64>);
+            };
+            Ok(backup_inner(&src_path, src_key, &dst_path, dst_key)
+                .ok()
+                .map(|()| 1))
         },
     )
 }
@@ -2942,6 +3186,7 @@ fn make_vfs(base: *mut sqlite3_vfs) -> sqlite3_vfs {
 
 pub fn register(db: &Connection) -> rusqlite::Result<()> {
     register_rekey(db)?;
+    register_backup(db)?;
     static REGISTER_LOCK: Mutex<()> = Mutex::new(());
     let _guard = match REGISTER_LOCK.lock() {
         Ok(guard) => guard,

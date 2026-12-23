@@ -1,0 +1,7 @@
+{
+  "redact_text": {"desc": "Masks personal data in a text: e-mail, phone, credit card (Luhn-checked), IPv4/IPv6, URL userinfo, JWT, AWS-style keys, private-key headers and 12-digit My Number. The optional style is `mask` (default) or `token`.", "example": "select redact_text('mail me at a@example.com') -- mail me at a***@example.com"},
+  "redact_json": {"desc": "Walks a JSON document and redacts every string value with `redact_text` (keys are unchanged); the same `mask`/`token` styles apply.", "example": "select redact_json('{\"user\":{\"email\":\"a@example.com\"},\"n\":1}') -- {\"user\":{\"email\":\"a***@example.com\"},\"n\":1}"},
+  "pii_find": {"desc": "JSON array of the detected personal data: `{\"type\",\"start\",\"end\"}` per hit, with character offsets.", "example": "select pii_find('a@example.com and 10.0.0.1') -- [{\"type\":\"email\",\"start\":0,\"end\":13},{\"type\":\"ipv4\",\"start\":18,\"end\":26}]"},
+  "pii_types": {"desc": "Distinct personal-data types found in the text, in order of first appearance, joined by `|`.", "example": "select pii_types('a@example.com 10.0.0.1') -- email|ipv4"},
+  "enc_backup": {"desc": "Copies an encrypted database to another encrypted database (possibly under a different key) with SQLite's online backup API. Returns 1 on success and NULL on failure; a wrong key, tampering or a plaintext source leaves the destination untouched (it is replaced atomically).", "example": "select enc_backup('a.db', 'key-one', 'b.db', 'key-two') -- 1"}
+}

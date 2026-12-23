@@ -1,7 +1,7 @@
 # Function reference
 
 Auto-generated from `sqlite_everything.dll` by `tools/gen_functions_doc.py`.
-Total custom functions: **1026**.
+Total custom functions: **1031**.
 
 ## acronym (1)
 
@@ -423,9 +423,9 @@ Total custom functions: **1026**.
 
 `ellipsis`
 
-## enc (8)
+## enc (9)
 
-`enc_decrypt_page`, `enc_derive_key`, `enc_encrypt_page`, `enc_file_decrypt`, `enc_file_encrypt`, `enc_open`, `enc_rekey`, `enc_seal`
+`enc_backup`, `enc_decrypt_page`, `enc_derive_key`, `enc_encrypt_page`, `enc_file_decrypt`, `enc_file_encrypt`, `enc_open`, `enc_rekey`, `enc_seal`
 
 ## encode (1)
 
@@ -871,6 +871,10 @@ Total custom functions: **1026**.
 
 `phonetic_hash`
 
+## pii (2)
+
+`pii_find`, `pii_types`
+
 ## pluralize (1)
 
 `pluralize`
@@ -934,6 +938,10 @@ Total custom functions: **1026**.
 ## real (1)
 
 `real_return`
+
+## redact (2)
+
+`redact_json`, `redact_text`
 
 ## regex (13)
 

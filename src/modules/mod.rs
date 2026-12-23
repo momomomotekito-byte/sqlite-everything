@@ -30,6 +30,8 @@ pub mod bson_codec;
 pub mod catalog;
 #[cfg(feature = "json_schema")]
 pub mod json_schema;
+#[cfg(feature = "redact")]
+pub mod redact;
 #[cfg(feature = "collations")]
 pub mod collations;
 #[cfg(feature = "color")]
