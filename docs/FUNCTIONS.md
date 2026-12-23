@@ -1,7 +1,7 @@
 # Function reference
 
 Auto-generated from `sqlite_everything.dll` by `tools/gen_functions_doc.py`.
-Total custom functions: **967**.
+Total custom functions: **1021**.
 
 ## acronym (1)
 
@@ -91,6 +91,10 @@ Total custom functions: **967**.
 
 `bearing`, `bearing_to_compass`
 
+## bencode (2)
+
+`bencode_decode`, `bencode_encode`
+
 ## best (1)
 
 `best_text_color`
@@ -134,6 +138,10 @@ Total custom functions: **967**.
 ## break (1)
 
 `break_even`
+
+## bson (1)
+
+`bson_to_json`
 
 ## btrim (1)
 
@@ -279,9 +287,9 @@ Total custom functions: **967**.
 
 `cron_describe`, `cron_expand`, `cron_fields`, `cron_matches`, `cron_matches_day`, `cron_next`, `cron_next_day`, `cron_next_n`, `cron_prev`, `cron_prev_n`, `cron_valid`
 
-## crypto (6)
+## crypto (14)
 
-`crypto_blake3_agg`, `crypto_md5_agg`, `crypto_sha1_agg`, `crypto_sha256_agg`, `crypto_sha384_agg`, `crypto_sha512_agg`
+`crypto_blake3_agg`, `crypto_md5_agg`, `crypto_sha1_agg`, `crypto_sha256_agg`, `crypto_sha384_agg`, `crypto_sha512_agg`, `crypto_xxh32`, `crypto_xxh32_agg`, `crypto_xxh3_128`, `crypto_xxh3_128_agg`, `crypto_xxh3_64`, `crypto_xxh3_64_agg`, `crypto_xxh64`, `crypto_xxh64_agg`
 
 ## csv (19)
 
@@ -322,6 +330,10 @@ Total custom functions: **967**.
 ## decimal (14)
 
 `decimal_abs`, `decimal_add`, `decimal_cmp`, `decimal_div`, `decimal_mod`, `decimal_mul`, `decimal_neg`, `decimal_parse`, `decimal_precision`, `decimal_round`, `decimal_scale`, `decimal_sub`, `decimal_to_dms`, `decimal_to_int`
+
+## decode (1)
+
+`decode`
 
 ## dedent (1)
 
@@ -375,6 +387,10 @@ Total custom functions: **967**.
 
 `djb2`, `djb2_xor`
 
+## dlevenshtein (1)
+
+`dlevenshtein`
+
 ## dms (1)
 
 `dms_to_decimal`
@@ -391,6 +407,10 @@ Total custom functions: **967**.
 
 `ecdf`
 
+## edit (1)
+
+`edit_distance`
+
 ## editdist (1)
 
 `editdist_weighted`
@@ -402,6 +422,14 @@ Total custom functions: **967**.
 ## ellipsis (1)
 
 `ellipsis`
+
+## enc (8)
+
+`enc_decrypt_page`, `enc_derive_key`, `enc_encrypt_page`, `enc_file_decrypt`, `enc_file_encrypt`, `enc_open`, `enc_rekey`, `enc_seal`
+
+## encode (1)
+
+`encode`
 
 ## ends (1)
 
@@ -479,6 +507,10 @@ Total custom functions: **967**.
 
 `gcd`
 
+## gen (1)
+
+`gen_random_uuid`
+
 ## geohash (4)
 
 `geohash`, `geohash_decode`, `geohash_neighbors`, `geohash_precision`
@@ -491,13 +523,17 @@ Total custom functions: **967**.
 
 `graph_bfs`, `graph_components`, `graph_degree`, `graph_dfs`, `graph_dijkstra`, `graph_has_cycle`, `graph_is_dag`, `graph_pagerank`, `graph_shortest_path`, `graph_topo_sort`, `graph_undirected`
 
+## grapheme (3)
+
+`grapheme_count`, `grapheme_list`, `grapheme_reverse`
+
 ## gzip (4)
 
 `gzip_compress`, `gzip_compress_best`, `gzip_compress_fast`, `gzip_decompress`
 
-## hamming (2)
+## hamming (3)
 
-`hamming_hex`, `hamming_text`
+`hamming`, `hamming_hex`, `hamming_text`
 
 ## hash (1)
 
@@ -603,13 +639,13 @@ Total custom functions: **967**.
 
 `jaccard_tokens`
 
-## jaro (1)
+## jaro (2)
 
-`jaro`
+`jaro`, `jaro_winkler`
 
-## json (27)
+## json (28)
 
-`json_array_at`, `json_array_len`, `json_deep_merge`, `json_flatten`, `json_format`, `json_get`, `json_has`, `json_keys`, `json_merge`, `json_merge_patch`, `json_patch_apply`, `json_paths`, `json_pointer_escape`, `json_pointer_unescape`, `json_remove_path`, `json_set_path`, `json_sort_keys`, `json_sum`, `json_sum_values`, `json_to_cbor`, `json_to_ini`, `json_to_msgpack`, `json_to_yaml`, `json_type_of`, `json_valid_or_null`, `json_values`, `json_walk_paths`
+`json_array_at`, `json_array_len`, `json_deep_merge`, `json_flatten`, `json_format`, `json_get`, `json_has`, `json_keys`, `json_merge`, `json_merge_patch`, `json_patch_apply`, `json_paths`, `json_pointer_escape`, `json_pointer_unescape`, `json_remove_path`, `json_set_path`, `json_sort_keys`, `json_sum`, `json_sum_values`, `json_to_bson`, `json_to_cbor`, `json_to_ini`, `json_to_msgpack`, `json_to_yaml`, `json_type_of`, `json_valid_or_null`, `json_values`, `json_walk_paths`
 
 ## json5 (7)
 
@@ -662,6 +698,10 @@ Total custom functions: **967**.
 ## lpad (1)
 
 `lpad`
+
+## lsmode (1)
+
+`lsmode`
 
 ## luhn (1)
 
@@ -779,6 +819,10 @@ Total custom functions: **967**.
 
 `ordinal`, `ordinal_words`
 
+## osa (1)
+
+`osa_distance`
+
 ## pad (2)
 
 `pad_left`, `pad_right`
@@ -814,6 +858,10 @@ Total custom functions: **967**.
 ## permutations (1)
 
 `permutations`
+
+## phonetic (1)
+
+`phonetic_hash`
 
 ## pluralize (1)
 
@@ -931,6 +979,10 @@ Total custom functions: **967**.
 
 `rrule_matches`, `rrule_next`
 
+## rsoundex (1)
+
+`rsoundex`
+
 ## rule (1)
 
 `rule_of_72`
@@ -947,9 +999,9 @@ Total custom functions: **967**.
 
 `sample`
 
-## script (1)
+## script (2)
 
-`script_counts`
+`script_code`, `script_counts`
 
 ## sdbm (1)
 
@@ -963,9 +1015,9 @@ Total custom functions: **967**.
 
 `semver_bump`, `semver_coerce`, `semver_compare`, `semver_diff_type`, `semver_major`, `semver_max_satisfying`, `semver_minor`, `semver_patch`, `semver_range_valid`, `semver_satisfies`, `semver_sort_key`, `semver_valid`
 
-## sentence (1)
+## sentence (3)
 
-`sentence_count`
+`sentence_count`, `sentence_count_unicode`, `sentence_list`
 
 ## sha1 (3)
 
@@ -1047,6 +1099,10 @@ Total custom functions: **967**.
 
 `sql2_has_returning`, `sql2_insert_table`, `sql2_is_dml`, `sql2_is_select`, `sql2_join_tables`, `sql2_limit_value`, `sql2_param_names`, `sql2_select_columns`, `sql2_statement_kinds`, `sql2_update_table`, `sql2_where_columns`
 
+## sqlean (1)
+
+`sqlean_version`
+
 ## squish (1)
 
 `squish`
@@ -1071,9 +1127,9 @@ Total custom functions: **967**.
 
 `strpos`
 
-## sx (2)
+## sx (4)
 
-`sx_help`, `sx_version`
+`sx_count_functions`, `sx_find`, `sx_help`, `sx_version`
 
 ## syllable (1)
 
@@ -1123,6 +1179,10 @@ Total custom functions: **967**.
 
 `translate`
 
+## translit (1)
+
+`translit`
+
 ## trimmed (1)
 
 `trimmed_mean`
@@ -1171,17 +1231,17 @@ Total custom functions: **967**.
 
 `url_decode`, `url_encode`, `url_fragment`, `url_host`, `url_is_absolute`, `url_is_relative`, `url_join`, `url_normalize`, `url_origin`, `url_path`, `url_port`, `url_query`, `url_scheme`, `url_strip_fragment`
 
-## uuid (2)
+## uuid (4)
 
-`uuid_to_bytes`, `uuid_version`
+`uuid_blob`, `uuid_str`, `uuid_to_bytes`, `uuid_version`
 
 ## uuid4 (1)
 
 `uuid4`
 
-## uuid7 (2)
+## uuid7 (3)
 
-`uuid7`, `uuid7_timestamp`
+`uuid7`, `uuid7_timestamp`, `uuid7_timestamp_ms`
 
 ## var (2)
 
@@ -1219,9 +1279,9 @@ Total custom functions: **967**.
 
 `winsorized_mean`
 
-## word (1)
+## word (3)
 
-`word_count`
+`word_count`, `word_count_unicode`, `word_list`
 
 ## wrap (2)
 
@@ -1238,6 +1298,18 @@ Total custom functions: **967**.
 ## xor (2)
 
 `xor_hex`, `xor_unhex`
+
+## xxh3 (4)
+
+`xxh3_128`, `xxh3_128_agg`, `xxh3_64`, `xxh3_64_agg`
+
+## xxh32 (2)
+
+`xxh32`, `xxh32_agg`
+
+## xxh64 (2)
+
+`xxh64`, `xxh64_agg`
 
 ## xxhash32 (1)
 

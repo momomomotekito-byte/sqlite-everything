@@ -230,14 +230,28 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     modules::enc_crypto::register(&db)?;
     #[cfg(feature = "encryption")]
     modules::enc_vfs::register(&db)?;
+    #[cfg(feature = "encryption")]
+    modules::comp_vfs::register(&db)?;
     #[cfg(feature = "sqlean_compat")]
     modules::sqlean_text::register(&db)?;
     modules::sqlean_time::register(&db)?;
     modules::sqlean_stats::register(&db)?;
+    #[cfg(feature = "sqlean_compat")]
+    modules::sqlean_misc::register(&db)?;
+    #[cfg(feature = "sqlean_compat")]
+    modules::sqlean_hash::register(&db)?;
     #[cfg(feature = "define_macros")]
     modules::define_macros::register(&db)?;
     #[cfg(feature = "ser_fmt")]
     modules::ser_fmt::register(&db)?;
+    #[cfg(feature = "bson_codec")]
+    modules::bson_codec::register(&db)?;
+    #[cfg(feature = "bencode")]
+    modules::bencode::register(&db)?;
+    #[cfg(feature = "text_segment")]
+    modules::text_segment::register(&db)?;
+    #[cfg(feature = "catalog")]
+    modules::catalog::register(&db)?;
     #[cfg(feature = "validate_more")]
     modules::validate_more::register(&db)?;
     #[cfg(feature = "stat_rank")]
