@@ -133,9 +133,7 @@ impl Cron {
             || key == "2"
         {
             self.dom
-        } else if key.eq_ignore_ascii_case("month")
-            || key.eq_ignore_ascii_case("mon")
-            || key == "3"
+        } else if key.eq_ignore_ascii_case("month") || key.eq_ignore_ascii_case("mon") || key == "3"
         {
             self.months
         } else if key.eq_ignore_ascii_case("dow")
@@ -435,7 +433,9 @@ fn weekday_list(dow: &[u32]) -> String {
 fn month_list(months: &[u32]) -> String {
     range_groups(months)
         .into_iter()
-        .map(|(start, end)| name_range(&MONTH_NAMES, start.saturating_sub(1), end.saturating_sub(1)))
+        .map(|(start, end)| {
+            name_range(&MONTH_NAMES, start.saturating_sub(1), end.saturating_sub(1))
+        })
         .collect::<Vec<_>>()
         .join(",")
 }
@@ -455,9 +455,9 @@ fn match_ts(expr: &str, ts: i64) -> i64 {
 
 /// 1 when the date of `ts` is selected (time of day ignored), else 0.
 fn match_day_ts(expr: &str, ts: i64) -> i64 {
-    match parse_cached(expr).and_then(|c| {
-        dt(ts).map(|d| c.months & (1u64 << d.month()) != 0 && c.day_matches(&d))
-    }) {
+    match parse_cached(expr)
+        .and_then(|c| dt(ts).map(|d| c.months & (1u64 << d.month()) != 0 && c.day_matches(&d)))
+    {
         Some(true) => 1,
         _ => 0,
     }
@@ -944,11 +944,17 @@ mod tests {
         let db = db()?;
         let march_first = ts(2024, 3, 1, 0, 0);
         assert_eq!(
-            one_opt_i64(&db, &format!("SELECT cron_next('0 0 29 2 *', {march_first})"))?,
+            one_opt_i64(
+                &db,
+                &format!("SELECT cron_next('0 0 29 2 *', {march_first})")
+            )?,
             Some(ts(2028, 2, 29, 0, 0))
         );
         assert_eq!(
-            one_opt_i64(&db, &format!("SELECT cron_prev('0 0 29 2 *', {march_first})"))?,
+            one_opt_i64(
+                &db,
+                &format!("SELECT cron_prev('0 0 29 2 *', {march_first})")
+            )?,
             Some(ts(2024, 2, 29, 0, 0))
         );
         // 2100 is not a leap year, so the next 29 February after 2096 is in
@@ -978,7 +984,10 @@ mod tests {
         );
         let march_first = ts(2024, 3, 1, 0, 0);
         assert_eq!(
-            one_opt_i64(&db, &format!("SELECT cron_prev('59 23 29 2 *', {march_first})"))?,
+            one_opt_i64(
+                &db,
+                &format!("SELECT cron_prev('59 23 29 2 *', {march_first})")
+            )?,
             Some(ts(2024, 2, 29, 23, 59))
         );
         // A yearly schedule: the current match is excluded, so the next and
@@ -1050,16 +1059,25 @@ mod tests {
         let db = db()?;
         let afternoon = ts(2024, 1, 15, 13, 45);
         assert_eq!(
-            one_i64(&db, &format!("SELECT cron_matches_day('0 0 15 * *', {afternoon})"))?,
+            one_i64(
+                &db,
+                &format!("SELECT cron_matches_day('0 0 15 * *', {afternoon})")
+            )?,
             1
         );
         assert_eq!(
-            one_i64(&db, &format!("SELECT cron_matches_day('0 0 16 * *', {afternoon})"))?,
+            one_i64(
+                &db,
+                &format!("SELECT cron_matches_day('0 0 16 * *', {afternoon})")
+            )?,
             0
         );
         // The month field is honoured too.
         assert_eq!(
-            one_i64(&db, &format!("SELECT cron_matches_day('0 0 15 2 *', {afternoon})"))?,
+            one_i64(
+                &db,
+                &format!("SELECT cron_matches_day('0 0 15 2 *', {afternoon})")
+            )?,
             0
         );
         assert_eq!(one_i64(&db, "SELECT cron_matches_day('bad', 0)")?, 0);
@@ -1076,25 +1094,37 @@ mod tests {
             MONDAY + 3 * 86_400
         );
         assert_eq!(
-            one_opt_text(&db, &format!("SELECT cron_next_n('0 0 * * *', {MONDAY}, 3)"))?
-                .as_deref(),
+            one_opt_text(
+                &db,
+                &format!("SELECT cron_next_n('0 0 * * *', {MONDAY}, 3)")
+            )?
+            .as_deref(),
             Some(next_three.as_str())
         );
         let prev_two = format!("{}|{}", MONDAY - 86_400, MONDAY - 2 * 86_400);
         assert_eq!(
-            one_opt_text(&db, &format!("SELECT cron_prev_n('0 0 * * *', {MONDAY}, 2)"))?
-                .as_deref(),
+            one_opt_text(
+                &db,
+                &format!("SELECT cron_prev_n('0 0 * * *', {MONDAY}, 2)")
+            )?
+            .as_deref(),
             Some(prev_two.as_str())
         );
         // Zero (or negative) count yields an empty string.
         assert_eq!(
-            one_opt_text(&db, &format!("SELECT cron_next_n('* * * * *', {MONDAY}, 0)"))?
-                .as_deref(),
+            one_opt_text(
+                &db,
+                &format!("SELECT cron_next_n('* * * * *', {MONDAY}, 0)")
+            )?
+            .as_deref(),
             Some("")
         );
         // No match at all -> NULL.
         assert_eq!(
-            one_opt_text(&db, &format!("SELECT cron_next_n('0 0 31 2 *', {MONDAY}, 3)"))?,
+            one_opt_text(
+                &db,
+                &format!("SELECT cron_next_n('0 0 31 2 *', {MONDAY}, 3)")
+            )?,
             None
         );
         assert_eq!(one_opt_text(&db, "SELECT cron_next_n('bad', 0, 3)")?, None);
@@ -1196,15 +1226,24 @@ mod tests {
         let db = db()?;
         let sunday = ts(2024, 1, 7, 12, 30);
         assert_eq!(
-            one_i64(&db, &format!("SELECT cron_matches('30 12 * * 7', {sunday})"))?,
+            one_i64(
+                &db,
+                &format!("SELECT cron_matches('30 12 * * 7', {sunday})")
+            )?,
             1
         );
         assert_eq!(
-            one_i64(&db, &format!("SELECT cron_matches('30 12 * * 0', {sunday})"))?,
+            one_i64(
+                &db,
+                &format!("SELECT cron_matches('30 12 * * 0', {sunday})")
+            )?,
             1
         );
         assert_eq!(
-            one_i64(&db, &format!("SELECT cron_matches('30 12 * * 1', {sunday})"))?,
+            one_i64(
+                &db,
+                &format!("SELECT cron_matches('30 12 * * 1', {sunday})")
+            )?,
             0
         );
         assert_eq!(
@@ -1243,14 +1282,20 @@ mod tests {
         assert_eq!(
             one_i64(
                 &db,
-                &format!("SELECT cron_matches('0 0 29 2 *', {})", ts(2024, 2, 29, 0, 0))
+                &format!(
+                    "SELECT cron_matches('0 0 29 2 *', {})",
+                    ts(2024, 2, 29, 0, 0)
+                )
             )?,
             1
         );
         assert_eq!(
             one_i64(
                 &db,
-                &format!("SELECT cron_matches('0 0 29 2 *', {})", ts(2023, 2, 28, 0, 0))
+                &format!(
+                    "SELECT cron_matches('0 0 29 2 *', {})",
+                    ts(2023, 2, 28, 0, 0)
+                )
             )?,
             0
         );
@@ -1270,7 +1315,10 @@ mod tests {
         let base = ts(2024, 6, 10, 9, 15);
         for offset in [0, 1, 30, 59] {
             assert_eq!(
-                one_i64(&db, &format!("SELECT cron_matches('15 9 * * *', {})", base + offset))?,
+                one_i64(
+                    &db,
+                    &format!("SELECT cron_matches('15 9 * * *', {})", base + offset)
+                )?,
                 1
             );
             assert_eq!(
@@ -1300,13 +1348,19 @@ mod tests {
         assert_eq!(text.split('|').count(), 1000);
         // Non-positive n yields an empty string.
         assert_eq!(
-            one_opt_text(&db, &format!("SELECT cron_next_n('* * * * *', {MONDAY}, -5)"))?
-                .as_deref(),
+            one_opt_text(
+                &db,
+                &format!("SELECT cron_next_n('* * * * *', {MONDAY}, -5)")
+            )?
+            .as_deref(),
             Some("")
         );
         assert_eq!(
-            one_opt_text(&db, &format!("SELECT cron_prev_n('* * * * *', {MONDAY}, 0)"))?
-                .as_deref(),
+            one_opt_text(
+                &db,
+                &format!("SELECT cron_prev_n('* * * * *', {MONDAY}, 0)")
+            )?
+            .as_deref(),
             Some("")
         );
         Ok(())
@@ -1356,7 +1410,10 @@ mod tests {
         assert_eq!(
             one_opt_i64(
                 &db,
-                &format!("SELECT cron_next_day('0 0 1 1 *', {})", ts(2024, 12, 31, 23, 59))
+                &format!(
+                    "SELECT cron_next_day('0 0 1 1 *', {})",
+                    ts(2024, 12, 31, 23, 59)
+                )
             )?,
             Some(ts(2025, 1, 1, 0, 0))
         );
@@ -1368,7 +1425,10 @@ mod tests {
         assert_eq!(
             one_opt_i64(
                 &db,
-                &format!("SELECT cron_next_day('0 0 15 * *', {})", ts(2024, 1, 15, 12, 0))
+                &format!(
+                    "SELECT cron_next_day('0 0 15 * *', {})",
+                    ts(2024, 1, 15, 12, 0)
+                )
             )?,
             Some(ts(2024, 2, 15, 0, 0))
         );
@@ -1376,17 +1436,26 @@ mod tests {
         assert_eq!(
             one_opt_i64(
                 &db,
-                &format!("SELECT cron_next_day('23 59 29 2 *', {})", ts(2024, 3, 1, 0, 0))
+                &format!(
+                    "SELECT cron_next_day('23 59 29 2 *', {})",
+                    ts(2024, 3, 1, 0, 0)
+                )
             )?,
             Some(ts(2028, 2, 29, 0, 0))
         );
         // dom/dow OR rule applies to the day check.
         assert_eq!(
-            one_opt_i64(&db, &format!("SELECT cron_next_day('0 0 15 * 1', {MONDAY})"))?,
+            one_opt_i64(
+                &db,
+                &format!("SELECT cron_next_day('0 0 15 * 1', {MONDAY})")
+            )?,
             Some(ts(2024, 1, 8, 0, 0))
         );
         assert_eq!(
-            one_opt_i64(&db, &format!("SELECT cron_next_day('0 0 31 2 *', {MONDAY})"))?,
+            one_opt_i64(
+                &db,
+                &format!("SELECT cron_next_day('0 0 31 2 *', {MONDAY})")
+            )?,
             None
         );
         assert_eq!(one_opt_i64(&db, "SELECT cron_next_day('bad', 0)")?, None);

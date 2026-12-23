@@ -49,10 +49,7 @@
 //! by serde_json, whose default recursion limit rejects 128 nested arrays or
 //! objects before the bencode encoder ever sees them.
 
-use rusqlite::{
-    functions::Context,
-    types::ValueRef,
-};
+use rusqlite::{functions::Context, types::ValueRef};
 use serde_json::Value;
 
 use crate::util::flags;

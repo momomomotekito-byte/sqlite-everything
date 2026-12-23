@@ -206,9 +206,11 @@ pub fn sql2_is_select(sql: &str) -> i64 {
 pub fn sql2_is_dml(sql: &str) -> i64 {
     let toks = sp_tokenize(sql);
     match sp_main_verb(&toks) {
-        Some(verb) => (verb.eq_ignore_ascii_case("INSERT")
-            || verb.eq_ignore_ascii_case("UPDATE")
-            || verb.eq_ignore_ascii_case("DELETE")) as i64,
+        Some(verb) => {
+            (verb.eq_ignore_ascii_case("INSERT")
+                || verb.eq_ignore_ascii_case("UPDATE")
+                || verb.eq_ignore_ascii_case("DELETE")) as i64
+        }
         None => 0,
     }
 }
@@ -216,8 +218,7 @@ pub fn sql2_is_dml(sql: &str) -> i64 {
 /// Returns 1 when the statement mentions a RETURNING clause, 0 otherwise.
 pub fn sql2_has_returning(sql: &str) -> i64 {
     let toks = sp_tokenize(sql);
-    toks.iter()
-        .any(|tok| sp_word_is(Some(tok), "RETURNING")) as i64
+    toks.iter().any(|tok| sp_word_is(Some(tok), "RETURNING")) as i64
 }
 
 /// Returns the table targeted by the first INSERT (`INSERT [OR ...] INTO t`),
@@ -780,10 +781,7 @@ fn sp_render(toks: &[SpTok<'_>]) -> String {
                 Some(SpTok::Punct('(')) | Some(SpTok::Punct('.')) | None => true,
                 _ => false,
             },
-            _ => {
-                prev_unary
-                    || matches!(prev, Some(SpTok::Punct('(')) | Some(SpTok::Punct('.')))
-            }
+            _ => prev_unary || matches!(prev, Some(SpTok::Punct('(')) | Some(SpTok::Punct('.'))),
         };
         if !out.is_empty() && !glue_before {
             out.push(' ');
@@ -824,14 +822,34 @@ fn sp_parse_number(word: &str) -> Option<i64> {
 
 /// Words that end the outermost SELECT list.
 const SP_SELECT_BOUNDARY: &[&str] = &[
-    "EXCEPT", "FROM", "GROUP", "HAVING", "INTERSECT", "INTO", "LIMIT", "OFFSET", "ORDER",
-    "RETURNING", "UNION", "VALUES", "WHERE", "WINDOW",
+    "EXCEPT",
+    "FROM",
+    "GROUP",
+    "HAVING",
+    "INTERSECT",
+    "INTO",
+    "LIMIT",
+    "OFFSET",
+    "ORDER",
+    "RETURNING",
+    "UNION",
+    "VALUES",
+    "WHERE",
+    "WINDOW",
 ];
 
 /// Words that end the WHERE clause.
 const SP_WHERE_STOP: &[&str] = &[
-    "EXCEPT", "GROUP", "HAVING", "INTERSECT", "LIMIT", "OFFSET", "ORDER", "RETURNING",
-    "UNION", "WINDOW",
+    "EXCEPT",
+    "GROUP",
+    "HAVING",
+    "INTERSECT",
+    "LIMIT",
+    "OFFSET",
+    "ORDER",
+    "RETURNING",
+    "UNION",
+    "WINDOW",
 ];
 
 /// SQL keywords recognized by the token-level heuristics.
@@ -1014,7 +1032,10 @@ mod tests {
             sql2_select_columns("select a, b as x, count(*) from t"),
             "a|b|count(*)"
         );
-        assert_eq!(sql2_select_columns("select distinct a, t.* from t"), "a|t.*");
+        assert_eq!(
+            sql2_select_columns("select distinct a, t.* from t"),
+            "a|t.*"
+        );
         assert_eq!(
             sql2_select_columns("with c as (select z from t) select a, b from c"),
             "a|b"
@@ -1071,20 +1092,29 @@ mod tests {
         assert_eq!(sql2_is_dml("delete from t"), 1);
         assert_eq!(sql2_is_dml("insert into t values (1)"), 1);
         assert_eq!(sql2_is_dml("select 1"), 0);
-        assert_eq!(sql2_has_returning("insert into t values (1) returning id"), 1);
+        assert_eq!(
+            sql2_has_returning("insert into t values (1) returning id"),
+            1
+        );
         assert_eq!(sql2_has_returning("select 'returning'"), 0);
         assert_eq!(sql2_has_returning("select 1 -- returning"), 0);
     }
 
     #[test]
     fn table_extraction() {
-        assert_eq!(sql2_insert_table("insert into users (id) values (1)"), "users");
+        assert_eq!(
+            sql2_insert_table("insert into users (id) values (1)"),
+            "users"
+        );
         assert_eq!(
             sql2_insert_table("insert or replace into main.\"my table\" values (1)"),
             "main.my table"
         );
         assert_eq!(sql2_insert_table("select 1"), "");
-        assert_eq!(sql2_update_table("update or ignore main.t set x = 1"), "main.t");
+        assert_eq!(
+            sql2_update_table("update or ignore main.t set x = 1"),
+            "main.t"
+        );
         assert_eq!(
             sql2_update_table("insert into t values (1) on conflict do update set x = 1"),
             ""
@@ -1099,7 +1129,10 @@ mod tests {
     #[test]
     fn limit_value_reads_outermost_number() {
         assert_eq!(sql2_limit_value("select * from t limit 10"), Some(10));
-        assert_eq!(sql2_limit_value("select * from t limit 5 offset 2"), Some(5));
+        assert_eq!(
+            sql2_limit_value("select * from t limit 5 offset 2"),
+            Some(5)
+        );
         assert_eq!(
             sql2_limit_value("select * from (select 1 limit 3) limit 7"),
             Some(7)
@@ -1124,7 +1157,10 @@ mod tests {
             sql2_where_columns("select * from t where a = 1 -- b\n and c = 2"),
             "a|c"
         );
-        assert_eq!(sql2_where_columns("select * from t where 名前 = 'x'"), "名前");
+        assert_eq!(
+            sql2_where_columns("select * from t where 名前 = 'x'"),
+            "名前"
+        );
         assert_eq!(
             sql2_where_columns("select * from t where t.\"列 名\" = 1"),
             "t.列 名"
@@ -1141,10 +1177,7 @@ mod tests {
         assert_eq!(sql2_select_columns("select 'abc"), "'abc");
         assert_eq!(sql2_select_columns("select \"abc"), "abc");
         assert_eq!(sql2_param_names("select :name, @x"), ":name|@x");
-        assert_eq!(
-            sql2_select_columns("select a from t; select b from u"),
-            "a"
-        );
+        assert_eq!(sql2_select_columns("select a from t; select b from u"), "a");
         assert_eq!(sql2_is_select("select 1; insert into t values (1)"), 1);
         assert_eq!(sql2_is_select("insert into t values (1); select 1"), 0);
         assert_eq!(
@@ -1186,7 +1219,10 @@ mod tests {
             Some(4)
         );
         assert_eq!(int_value(&db, "SELECT sql2_limit_value('select 1')")?, None);
-        assert_eq!(int_value(&db, "SELECT sql2_is_dml('delete from t')")?, Some(1));
+        assert_eq!(
+            int_value(&db, "SELECT sql2_is_dml('delete from t')")?,
+            Some(1)
+        );
         assert_eq!(
             text_value(&db, "SELECT sql2_insert_table('insert into x values (1)')")?,
             Some("x".into())

@@ -35,9 +35,7 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("from_base", 2, flags(), |ctx| {
         Ok(from_base(&s(ctx, 0)?, int(ctx, 1)?))
     })?;
-    db.create_scalar_function("digit_sum", 1, flags(), |ctx| {
-        Ok(digit_sum(int(ctx, 0)?))
-    })?;
+    db.create_scalar_function("digit_sum", 1, flags(), |ctx| Ok(digit_sum(int(ctx, 0)?)))?;
     db.create_scalar_function("digital_root", 1, flags(), |ctx| {
         Ok(digital_root(int(ctx, 0)?))
     })?;
@@ -753,7 +751,10 @@ mod tests {
     #[test]
     fn base_conversion_round_trips() -> rusqlite::Result<()> {
         let db = setup()?;
-        assert_eq!(text(&db, "SELECT to_base(255, 16)")?, Some("ff".to_string()));
+        assert_eq!(
+            text(&db, "SELECT to_base(255, 16)")?,
+            Some("ff".to_string())
+        );
         assert_eq!(
             text(&db, "SELECT to_base(-8, 2)")?,
             Some("-1000".to_string())
@@ -800,7 +801,10 @@ mod tests {
             Some(min_bin)
         );
         assert_eq!(
-            scalar(&db, "SELECT from_base(to_base(-9223372036854775807 - 1, 36), 36)")?,
+            scalar(
+                &db,
+                "SELECT from_base(to_base(-9223372036854775807 - 1, 36), 36)"
+            )?,
             Some(i64::MIN)
         );
         assert_eq!(
@@ -808,7 +812,10 @@ mod tests {
             Some(i64::MIN)
         );
         // One past the positive limit is rejected.
-        assert_eq!(scalar(&db, "SELECT from_base('8000000000000000', 16)")?, None);
+        assert_eq!(
+            scalar(&db, "SELECT from_base('8000000000000000', 16)")?,
+            None
+        );
         assert_eq!(scalar(&db, "SELECT from_base('  +FF  ', 16)")?, Some(255));
         assert_eq!(scalar(&db, "SELECT from_base('', 10)")?, None);
         Ok(())
@@ -898,19 +905,31 @@ mod tests {
         let db = setup()?;
         // Round trips at both i64 extremes for the smallest and largest base.
         assert_eq!(
-            scalar(&db, "SELECT from_base(to_base(-9223372036854775807 - 1, 2), 2)")?,
+            scalar(
+                &db,
+                "SELECT from_base(to_base(-9223372036854775807 - 1, 2), 2)"
+            )?,
             Some(i64::MIN)
         );
         assert_eq!(
-            scalar(&db, "SELECT from_base(to_base(9223372036854775807, 36), 36)")?,
+            scalar(
+                &db,
+                "SELECT from_base(to_base(9223372036854775807, 36), 36)"
+            )?,
             Some(i64::MAX)
         );
         assert_eq!(
-            scalar(&db, "SELECT from_base(to_base(-9223372036854775807 - 1, 36), 36)")?,
+            scalar(
+                &db,
+                "SELECT from_base(to_base(-9223372036854775807 - 1, 36), 36)"
+            )?,
             Some(i64::MIN)
         );
         // Uppercase digits are accepted and 'z' is the largest base-36 digit.
-        assert_eq!(scalar(&db, "SELECT from_base('ZZ', 36)")?, Some(35 * 36 + 35));
+        assert_eq!(
+            scalar(&db, "SELECT from_base('ZZ', 36)")?,
+            Some(35 * 36 + 35)
+        );
         assert_eq!(scalar(&db, "SELECT from_base('z', 36)")?, Some(35));
         // A digit equal to the base is rejected.
         assert_eq!(scalar(&db, "SELECT from_base('2', 2)")?, None);
@@ -919,7 +938,10 @@ mod tests {
             scalar(&db, "SELECT from_base('-9223372036854775808', 10)")?,
             Some(i64::MIN)
         );
-        assert_eq!(scalar(&db, "SELECT from_base('9223372036854775808', 10)")?, None);
+        assert_eq!(
+            scalar(&db, "SELECT from_base('9223372036854775808', 10)")?,
+            None
+        );
         Ok(())
     }
 
@@ -934,7 +956,10 @@ mod tests {
         // |i64::MIN| = 2^63: 63 prime factors, 64 divisors, sigma saturates
         // at i64::MAX, phi = 2^62.
         assert_eq!(
-            scalar(&db, "SELECT length(prime_factors(-9223372036854775807 - 1))")?,
+            scalar(
+                &db,
+                "SELECT length(prime_factors(-9223372036854775807 - 1))"
+            )?,
             Some(125)
         );
         assert_eq!(
@@ -974,10 +999,7 @@ mod tests {
             Some(3037000499)
         );
         assert_eq!(scalar(&db, "SELECT isqrt(-1)")?, None);
-        assert_eq!(
-            scalar(&db, "SELECT isqrt(-9223372036854775807 - 1)")?,
-            None
-        );
+        assert_eq!(scalar(&db, "SELECT isqrt(-9223372036854775807 - 1)")?, None);
         Ok(())
     }
 

@@ -30,8 +30,18 @@ pub fn register(db: &Connection) -> Result<()> {
     db.create_aggregate_function("percentile_90", 1, flags(), PercentileP::<90>)?;
     db.create_aggregate_function("percentile_95", 1, flags(), PercentileP::<95>)?;
     db.create_aggregate_function("percentile_99", 1, flags(), PercentileP::<99>)?;
-    db.create_aggregate_function("stddev_pop", 1, flags(), VarAgg::<{ VarKind::StdDevPop as u8 }>)?;
-    db.create_aggregate_function("stddev_samp", 1, flags(), VarAgg::<{ VarKind::StdDevSamp as u8 }>)?;
+    db.create_aggregate_function(
+        "stddev_pop",
+        1,
+        flags(),
+        VarAgg::<{ VarKind::StdDevPop as u8 }>,
+    )?;
+    db.create_aggregate_function(
+        "stddev_samp",
+        1,
+        flags(),
+        VarAgg::<{ VarKind::StdDevSamp as u8 }>,
+    )?;
     db.create_aggregate_function("var_pop", 1, flags(), VarAgg::<{ VarKind::VarPop as u8 }>)?;
     db.create_aggregate_function("var_samp", 1, flags(), VarAgg::<{ VarKind::VarSamp as u8 }>)?;
     Ok(())

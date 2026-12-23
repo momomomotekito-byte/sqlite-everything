@@ -203,9 +203,7 @@ pub fn register(db: &Connection) -> Result<()> {
         })
     })?;
     db.create_scalar_function("ann_open_blob", 1, flags(), |ctx| {
-        Ok(blob_arg(ctx, 0)
-            .and_then(parse_index)
-            .map(open_index))
+        Ok(blob_arg(ctx, 0).and_then(parse_index).map(open_index))
     })?;
     db.create_scalar_function("ann_query_handle", 3, flags(), |ctx| {
         Ok(match (int_arg(ctx, 0), text_arg(ctx, 1), int_arg(ctx, 2)) {
@@ -217,9 +215,12 @@ pub fn register(db: &Connection) -> Result<()> {
         Ok(int_arg(ctx, 0).map(close_index).unwrap_or(0))
     })?;
     db.create_scalar_function("ann_registry_size", 0, flags(), |_ctx| Ok(registry_size()))?;
-    db.create_scalar_function("ann_registry_stats", 0, flags(), |_ctx| {
-        Ok(registry_stats())
-    })?;
+    db.create_scalar_function(
+        "ann_registry_stats",
+        0,
+        flags(),
+        |_ctx| Ok(registry_stats()),
+    )?;
     db.create_scalar_function("ann_handle_valid", 1, flags(), |ctx| {
         Ok(int_arg(ctx, 0)
             .map(|handle| i64::from(handle_valid(handle)))
@@ -327,7 +328,12 @@ struct Entry {
 /// skipped; a component that overflows f32 invalidates the whole vector.
 fn parse_f32_vec(text: &str) -> Option<Vec<f32>> {
     // One component per comma at most: reserve once instead of regrowing.
-    let mut out = Vec::with_capacity(text.bytes().filter(|&b| b == b',').count().saturating_add(1));
+    let mut out = Vec::with_capacity(
+        text.bytes()
+            .filter(|&b| b == b',')
+            .count()
+            .saturating_add(1),
+    );
     for part in text.split(',') {
         let x = match part.trim().parse::<f64>() {
             Ok(x) if x.is_finite() => x,
@@ -598,9 +604,7 @@ fn parse_index(bytes: &[u8]) -> Option<ParsedIndex> {
             .unwrap_or(&[]);
         let mut max = 0.0f32;
         for entry in start..end {
-            let vector = vectors
-                .get(entry * dim..(entry + 1) * dim)
-                .unwrap_or(&[]);
+            let vector = vectors.get(entry * dim..(entry + 1) * dim).unwrap_or(&[]);
             let d = l2_sq_f32(centroid, vector).sqrt();
             if d > max {
                 max = d;
@@ -995,8 +999,7 @@ impl TopK {
             let left = 2 * i + 1;
             let right = left + 1;
             let mut largest = i;
-            if left < n && key_cmp(index, self.items[largest], self.items[left]) == Ordering::Less
-            {
+            if left < n && key_cmp(index, self.items[largest], self.items[left]) == Ordering::Less {
                 largest = left;
             }
             if right < n && key_cmp(index, self.items[largest], self.items[right]) == Ordering::Less
@@ -1133,11 +1136,9 @@ fn query_entries_adaptive(index: &ParsedIndex, query: &[f32], k: usize) -> Vec<(
 #[inline(never)]
 fn query_adaptive(index: &ParsedIndex, query: &[f32], k: usize) -> Vec<(u32, f64)> {
     let order = probe_order(&index.centroids, index.dim, query, &index.radii);
-    if let Some(results) =
-        parallel_scan(index, k, order.as_slice(), |cluster, top| {
-            scan_cluster(index, query, cluster, top)
-        })
-    {
+    if let Some(results) = parallel_scan(index, k, order.as_slice(), |cluster, top| {
+        scan_cluster(index, query, cluster, top)
+    }) {
         return results;
     }
     let mut top = TopK::new(k);
@@ -1360,8 +1361,11 @@ mod tests {
         let _guard = guard();
         reset();
         let db = setup()?;
-        let handle = int(&db, &format!("SELECT ann_open_blob(X'{}')", hex(&tiny_blob())))?
-            .unwrap_or(0);
+        let handle = int(
+            &db,
+            &format!("SELECT ann_open_blob(X'{}')", hex(&tiny_blob())),
+        )?
+        .unwrap_or(0);
         assert!(handle > 0);
         // x=(0,0) -> sqrt(2), y=(3,4) -> sqrt(13) from the query (1,1).
         assert_eq!(
@@ -1502,7 +1506,12 @@ mod tests {
             let b: Vec<f32> = (0..dim).map(|_| next()).collect();
             // SAFETY: AVX2 support was checked above.
             let avx2 = unsafe { l2_sq_avx2(&a, &b) };
-            assert_eq!(avx2.to_bits(), l2_sq_scalar(&a, &b).to_bits(), "dim {}", dim);
+            assert_eq!(
+                avx2.to_bits(),
+                l2_sq_scalar(&a, &b).to_bits(),
+                "dim {}",
+                dim
+            );
         }
     }
 

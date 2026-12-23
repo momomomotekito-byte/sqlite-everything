@@ -13,7 +13,9 @@ pub fn register(db: &Connection) -> Result<()> {
     db.create_scalar_function("md_code_blocks", 1, flags(), |ctx| {
         Ok(count_code_blocks(&s(ctx, 0)?))
     })?;
-    db.create_scalar_function("md_word_count", 1, flags(), |ctx| Ok(word_count(&s(ctx, 0)?)))?;
+    db.create_scalar_function("md_word_count", 1, flags(), |ctx| {
+        Ok(word_count(&s(ctx, 0)?))
+    })?;
     db.create_scalar_function("md_is_heading", 1, flags(), |ctx| {
         Ok(is_heading(&s(ctx, 0)?) as i64)
     })?;
@@ -367,7 +369,10 @@ fn delimiter_flags(prev: char, next: char, marker: char) -> (bool, bool) {
     let left = !next_ws && (!next_punct || prev_ws || prev_punct);
     let right = !prev_ws && (!prev_punct || next_ws || next_punct);
     if marker == '_' {
-        (left && (!right || prev_punct), right && (!left || next_punct))
+        (
+            left && (!right || prev_punct),
+            right && (!left || next_punct),
+        )
     } else {
         (left, right)
     }
@@ -840,7 +845,9 @@ pub fn tables(md: &str) -> String {
         if lines[i].contains('|') {
             let header = split_table_row(lines[i]);
             let separator = split_table_row(lines[i + 1]);
-            if !header.is_empty() && header.len() == separator.len() && is_table_separator(&separator)
+            if !header.is_empty()
+                && header.len() == separator.len()
+                && is_table_separator(&separator)
             {
                 i += 2;
                 while i < lines.len() && lines[i].contains('|') && !lines[i].trim().is_empty() {
@@ -885,10 +892,7 @@ pub fn tasks(md: &str) -> String {
             continue;
         }
         let after = &rest[1..];
-        let body = match after
-            .strip_prefix(' ')
-            .or_else(|| after.strip_prefix('\t'))
-        {
+        let body = match after.strip_prefix(' ').or_else(|| after.strip_prefix('\t')) {
             Some(b) => b.trim_start(),
             None => continue,
         };
@@ -975,10 +979,7 @@ mod tests {
     fn md_to_text_converts_markdown() -> rusqlite::Result<()> {
         let input = "# Title\n\n**bold** and _italic_ [link](https://example.com) ![img](pic.png)\n\n- item one\n- item two";
         let v = call_str("SELECT md_to_text(?1)", input)?;
-        assert_eq!(
-            v,
-            "Title\n\nbold and italic link img\n\nitem one\nitem two"
-        );
+        assert_eq!(v, "Title\n\nbold and italic link img\n\nitem one\nitem two");
         Ok(())
     }
 
@@ -1043,9 +1044,15 @@ mod tests {
         let v = call_str("SELECT md_to_text(?1)", "# Title\r\n\r\n- a\r\n- b\r\n")?;
         assert_eq!(v, "Title\n\na\nb");
         // A leading UTF-8 BOM does not hide the heading/fence on line 1.
-        let v = call_str("SELECT md_to_text(?1)", "\u{feff}# Title\r\n\r\n- a\r\n- b\r\n")?;
+        let v = call_str(
+            "SELECT md_to_text(?1)",
+            "\u{feff}# Title\r\n\r\n- a\r\n- b\r\n",
+        )?;
         assert_eq!(v, "Title\n\na\nb");
-        let v = call_str("SELECT md_to_text(?1)", "\u{feff}```\n# not heading\n```\n# heading")?;
+        let v = call_str(
+            "SELECT md_to_text(?1)",
+            "\u{feff}```\n# not heading\n```\n# heading",
+        )?;
         assert_eq!(v, "# not heading\nheading");
         Ok(())
     }
@@ -1079,7 +1086,10 @@ mod tests {
     fn md_links_extracts_text_and_url() -> rusqlite::Result<()> {
         let input = "See [Rust](https://rust-lang.org) and [SQLite](https://sqlite.org/page).";
         let v = call_str("SELECT md_links(?1)", input)?;
-        assert_eq!(v, "Rust:https://rust-lang.org|SQLite:https://sqlite.org/page");
+        assert_eq!(
+            v,
+            "Rust:https://rust-lang.org|SQLite:https://sqlite.org/page"
+        );
         // Images are not links.
         let v = call_str("SELECT md_links(?1)", "![alt](img.png) and [x](y)")?;
         assert_eq!(v, "x:y");
@@ -1142,7 +1152,10 @@ mod tests {
 
     #[test]
     fn md_strip_comments_removes_html_comments() -> rusqlite::Result<()> {
-        let v = call_str("SELECT md_strip_comments(?1)", "Hello <!-- hidden --> world")?;
+        let v = call_str(
+            "SELECT md_strip_comments(?1)",
+            "Hello <!-- hidden --> world",
+        )?;
         assert_eq!(v, "Hello  world");
         let v = call_str("SELECT md_strip_comments(?1)", "a<!-- multi\nline -->b")?;
         assert_eq!(v, "ab");
@@ -1167,10 +1180,7 @@ mod tests {
         )?;
         assert_eq!(v, "{\"a|b\":\"1\",\"c\":\"2\"}");
         // Tables inside code blocks are ignored.
-        let v = call_str(
-            "SELECT md_tables(?1)",
-            "```\n| a | b |\n| - | - |\n```",
-        )?;
+        let v = call_str("SELECT md_tables(?1)", "```\n| a | b |\n| - | - |\n```")?;
         assert_eq!(v, "");
         Ok(())
     }

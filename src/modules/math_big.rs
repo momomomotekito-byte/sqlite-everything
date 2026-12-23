@@ -17,7 +17,7 @@
 //! digits return NULL there because modular exponentiation on them would be
 //! far too slow.
 
-use crate::util::{flags, s, int};
+use crate::util::{flags, int, s};
 use rusqlite::{functions::Context, types::ValueRef, Connection, Result};
 use std::cmp::Ordering;
 

@@ -10,9 +10,26 @@ use crate::util::{flags, int, s};
 
 /// Number words from zero to nineteen.
 const ONES: [&str; 20] = [
-    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-    "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
-    "eighteen", "nineteen",
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
 ];
 
 /// Tens words indexed by the tens digit.
@@ -22,12 +39,12 @@ const TENS: [&str; 10] = [
 
 /// Common English stopwords shared by [`acronym`] and [`remove_stopwords`].
 const STOPWORDS: &[&str] = &[
-    "a", "about", "an", "and", "are", "as", "at", "be", "been", "but", "by", "can", "could",
-    "did", "do", "does", "for", "from", "had", "has", "have", "he", "her", "him", "his", "how",
-    "i", "if", "in", "into", "is", "it", "its", "may", "me", "might", "must", "my", "no", "not",
-    "of", "on", "or", "our", "shall", "she", "should", "so", "than", "that", "the", "their",
-    "them", "then", "there", "these", "they", "this", "those", "to", "us", "was", "we", "were",
-    "what", "when", "where", "which", "who", "will", "with", "would", "you", "your",
+    "a", "about", "an", "and", "are", "as", "at", "be", "been", "but", "by", "can", "could", "did",
+    "do", "does", "for", "from", "had", "has", "have", "he", "her", "him", "his", "how", "i", "if",
+    "in", "into", "is", "it", "its", "may", "me", "might", "must", "my", "no", "not", "of", "on",
+    "or", "our", "shall", "she", "should", "so", "than", "that", "the", "their", "them", "then",
+    "there", "these", "they", "this", "those", "to", "us", "was", "we", "were", "what", "when",
+    "where", "which", "who", "will", "with", "would", "you", "your",
 ];
 
 /// `-f` words whose plural ends in `-ves` (`leaf` -> `leaves`).
@@ -40,9 +57,7 @@ const FE_KEEP_S: &[&str] = &["cafe", "giraffe", "safe"];
 
 /// Register all English helpers on `db`.
 pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
-    db.create_scalar_function("ordinal", 1, flags(), |ctx| {
-        Ok(ordinal(int(ctx, 0)?))
-    })?;
+    db.create_scalar_function("ordinal", 1, flags(), |ctx| Ok(ordinal(int(ctx, 0)?)))?;
     db.create_scalar_function("pluralize", 2, flags(), |ctx| {
         Ok(pluralize(&s(ctx, 0)?, int(ctx, 1)?))
     })?;
@@ -114,7 +129,11 @@ pub fn pluralize(word: &str, n: i64) -> String {
     let prev = rev.next().unwrap_or(' ');
     // Match the case of the original ending so "CITY" -> "CITIES" while
     // "City" -> "Cities".
-    let shouting = word.chars().last().map(|c| c.is_uppercase()).unwrap_or(false);
+    let shouting = word
+        .chars()
+        .last()
+        .map(|c| c.is_uppercase())
+        .unwrap_or(false);
     let ending = |lowercase: &'static str, uppercase: &'static str| {
         if shouting {
             uppercase
@@ -198,7 +217,11 @@ fn below_thousand(n: u32) -> String {
     match (hundreds, rest) {
         (0, _) => below_hundred(rest),
         (_, 0) => format!("{} hundred", word_at(&ONES, hundreds)),
-        _ => format!("{} hundred {}", word_at(&ONES, hundreds), below_hundred(rest)),
+        _ => format!(
+            "{} hundred {}",
+            word_at(&ONES, hundreds),
+            below_hundred(rest)
+        ),
     }
 }
 
@@ -406,15 +429,18 @@ mod tests {
     }
 
     fn text(conn: &Connection, sql: &str) -> String {
-        conn.query_row(sql, [], |row| row.get(0)).expect("text result")
+        conn.query_row(sql, [], |row| row.get(0))
+            .expect("text result")
     }
 
     fn integer(conn: &Connection, sql: &str) -> i64 {
-        conn.query_row(sql, [], |row| row.get(0)).expect("integer result")
+        conn.query_row(sql, [], |row| row.get(0))
+            .expect("integer result")
     }
 
     fn real(conn: &Connection, sql: &str) -> f64 {
-        conn.query_row(sql, [], |row| row.get(0)).expect("real result")
+        conn.query_row(sql, [], |row| row.get(0))
+            .expect("real result")
     }
 
     #[test]
@@ -481,8 +507,14 @@ mod tests {
             "one hundred twenty-three"
         );
         assert_eq!(text(&conn, "select number_to_words(1000)"), "one thousand");
-        assert_eq!(text(&conn, "select number_to_words(1001)"), "one thousand one");
-        assert_eq!(text(&conn, "select number_to_words(-45)"), "minus forty-five");
+        assert_eq!(
+            text(&conn, "select number_to_words(1001)"),
+            "one thousand one"
+        );
+        assert_eq!(
+            text(&conn, "select number_to_words(-45)"),
+            "minus forty-five"
+        );
         assert_eq!(
             text(&conn, "select number_to_words(999999)"),
             "nine hundred ninety-nine thousand nine hundred ninety-nine"
@@ -525,7 +557,10 @@ mod tests {
     #[test]
     fn reading_metrics() {
         let conn = db();
-        assert_eq!(integer(&conn, "select reading_time('one two three', 200)"), 1);
+        assert_eq!(
+            integer(&conn, "select reading_time('one two three', 200)"),
+            1
+        );
         assert_eq!(integer(&conn, "select reading_time('', 200)"), 1);
         assert_eq!(integer(&conn, "select reading_time('one two three', 0)"), 1);
         let words = "word ".repeat(401);
@@ -534,7 +569,10 @@ mod tests {
             .expect("reading_time result");
         assert_eq!(minutes, 3);
 
-        let simple = real(&conn, "select flesch_reading_ease('The cat sat on the mat.')");
+        let simple = real(
+            &conn,
+            "select flesch_reading_ease('The cat sat on the mat.')",
+        );
         assert!(
             (simple - 116.145).abs() < 1e-9,
             "unexpected score: {}",
@@ -570,7 +608,10 @@ mod tests {
             (-45, "minus forty-fifth"),
         ];
         for (n, expected) in cases {
-            assert_eq!(text(&conn, &format!("select ordinal_words({})", n)), expected);
+            assert_eq!(
+                text(&conn, &format!("select ordinal_words({})", n)),
+                expected
+            );
         }
     }
 
@@ -585,7 +626,10 @@ mod tests {
             text(&conn, "select acronym('Federal Bureau of Investigation')"),
             "FBI"
         );
-        assert_eq!(text(&conn, "select acronym('Research and Development')"), "RD");
+        assert_eq!(
+            text(&conn, "select acronym('Research and Development')"),
+            "RD"
+        );
         assert_eq!(text(&conn, "select acronym('')"), "");
         assert_eq!(
             text(
@@ -594,13 +638,19 @@ mod tests {
             ),
             "quick brown fox garden"
         );
-        assert_eq!(text(&conn, "select remove_stopwords('To be or not to be')"), "");
+        assert_eq!(
+            text(&conn, "select remove_stopwords('To be or not to be')"),
+            ""
+        );
     }
 
     #[test]
     fn sentence_counting() {
         let conn = db();
-        assert_eq!(integer(&conn, "select sentence_count('One. Two! Three?')"), 3);
+        assert_eq!(
+            integer(&conn, "select sentence_count('One. Two! Three?')"),
+            3
+        );
         assert_eq!(integer(&conn, "select sentence_count('No terminator')"), 1);
         assert_eq!(integer(&conn, "select sentence_count('...')"), 0);
         assert_eq!(integer(&conn, "select sentence_count('')"), 0);

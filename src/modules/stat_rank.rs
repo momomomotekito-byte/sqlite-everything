@@ -628,9 +628,7 @@ impl Tree {
                 acc = acc.saturating_add(self.total_of(l)).saturating_add(count);
                 cur = r;
             } else {
-                return acc
-                    .saturating_add(self.total_of(l))
-                    .saturating_add(count);
+                return acc.saturating_add(self.total_of(l)).saturating_add(count);
             }
         }
         acc
@@ -732,7 +730,11 @@ impl SmallBuf {
         match entries {
             [] => 0,
             [one] => {
-                let hit = if inclusive { one.key <= key } else { one.key < key };
+                let hit = if inclusive {
+                    one.key <= key
+                } else {
+                    one.key < key
+                };
                 if hit {
                     one.count
                 } else {
@@ -2228,12 +2230,7 @@ mod tests {
             "CREATE TABLE m(x REAL);
              INSERT INTO m VALUES (1), (2), (3), (4);",
         )?;
-        let p = |v: &str| {
-            floats(
-                &db,
-                &format!("SELECT running_percentile(x, {}) FROM m", v),
-            )
-        };
+        let p = |v: &str| floats(&db, &format!("SELECT running_percentile(x, {}) FROM m", v));
         assert_eq!(p("0")?, vec![Some(1.0)]);
         assert_eq!(p("100")?, vec![Some(4.0)]);
         assert_eq!(p("50")?, vec![Some(2.5)]);
@@ -2244,17 +2241,11 @@ mod tests {
         assert_eq!(p("-1e999")?, vec![Some(1.0)]);
         // A single row has no spread, whatever p is.
         assert_eq!(
-            floats(
-                &db,
-                "SELECT running_percentile(x, 100) FROM m WHERE x = 3",
-            )?,
+            floats(&db, "SELECT running_percentile(x, 100) FROM m WHERE x = 3",)?,
             vec![Some(3.0)]
         );
         assert_eq!(
-            floats(
-                &db,
-                "SELECT running_iqr(x) FROM m WHERE x = 3",
-            )?,
+            floats(&db, "SELECT running_iqr(x) FROM m WHERE x = 3",)?,
             vec![Some(0.0)]
         );
         // Duplicates collapse to the same value.
@@ -2266,7 +2257,10 @@ mod tests {
             floats(&db, "SELECT running_median(x) FROM d")?,
             vec![Some(5.0)]
         );
-        assert_eq!(floats(&db, "SELECT running_iqr(x) FROM d")?, vec![Some(0.0)]);
+        assert_eq!(
+            floats(&db, "SELECT running_iqr(x) FROM d")?,
+            vec![Some(0.0)]
+        );
         Ok(())
     }
 
@@ -2360,10 +2354,7 @@ mod tests {
             floats(&db, "SELECT running_percentile(x, 100) FROM big")?,
             vec![Some(10000.0)]
         );
-        assert_close(
-            &floats(&db, "SELECT running_iqr(x) FROM big")?,
-            &[4999.5],
-        );
+        assert_close(&floats(&db, "SELECT running_iqr(x) FROM big")?, &[4999.5]);
         assert_eq!(
             ints(
                 &db,

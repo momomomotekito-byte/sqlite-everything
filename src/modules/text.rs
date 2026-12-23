@@ -16,8 +16,25 @@ use std::collections::HashMap;
 /// True when the pattern has no regex metacharacters, so plain substring
 /// matching is equivalent (and much faster).
 fn is_literal_pattern(p: &str) -> bool {
-    !p.bytes()
-        .any(|b| matches!(b, b'\\' | b'.' | b'^' | b'$' | b'*' | b'+' | b'?' | b'(' | b')' | b'[' | b']' | b'{' | b'}' | b'|'))
+    !p.bytes().any(|b| {
+        matches!(
+            b,
+            b'\\'
+                | b'.'
+                | b'^'
+                | b'$'
+                | b'*'
+                | b'+'
+                | b'?'
+                | b'('
+                | b')'
+                | b'['
+                | b']'
+                | b'{'
+                | b'}'
+                | b'|'
+        )
+    })
 }
 
 thread_local! {
@@ -529,15 +546,19 @@ fn ascii_lowercase(s: &mut str) {
 }
 
 pub fn register(db: &Connection) -> Result<()> {
-    db.create_scalar_function("slugify", 1, flags(), |ctx| {
-        Ok(slugify(&text_arg(ctx, 0)?))
-    })?;
+    db.create_scalar_function("slugify", 1, flags(), |ctx| Ok(slugify(&text_arg(ctx, 0)?)))?;
     db.create_scalar_function("normalize_ws", 1, flags(), |ctx| {
         Ok(normalize_ws(&text_arg(ctx, 0)?))
     })?;
-    db.create_scalar_function("title_case", 1, flags(), |ctx| Ok(title_case(&text_arg(ctx, 0)?)))?;
-    db.create_scalar_function("camel_case", 1, flags(), |ctx| Ok(camel_case(&text_arg(ctx, 0)?)))?;
-    db.create_scalar_function("snake_case", 1, flags(), |ctx| Ok(snake_case(&text_arg(ctx, 0)?)))?;
+    db.create_scalar_function("title_case", 1, flags(), |ctx| {
+        Ok(title_case(&text_arg(ctx, 0)?))
+    })?;
+    db.create_scalar_function("camel_case", 1, flags(), |ctx| {
+        Ok(camel_case(&text_arg(ctx, 0)?))
+    })?;
+    db.create_scalar_function("snake_case", 1, flags(), |ctx| {
+        Ok(snake_case(&text_arg(ctx, 0)?))
+    })?;
     db.create_scalar_function("word_count", 1, flags(), |ctx| {
         let count = text_arg(ctx, 0)?.split_whitespace().count();
         Ok(i64::try_from(count).unwrap_or(i64::MAX))
@@ -547,9 +568,15 @@ pub fn register(db: &Connection) -> Result<()> {
         let n = int_arg(ctx, 1)?;
         Ok(truncate(&text_arg(ctx, 0)?, count_to_usize(n)))
     })?;
-    db.create_scalar_function("strip_html", 1, flags(), |ctx| Ok(strip_html(&text_arg(ctx, 0)?)))?;
+    db.create_scalar_function("strip_html", 1, flags(), |ctx| {
+        Ok(strip_html(&text_arg(ctx, 0)?))
+    })?;
     db.create_scalar_function("split_part", 3, flags(), |ctx| {
-        Ok(split_part(&text_arg(ctx, 0)?, &text_arg(ctx, 1)?, int_arg(ctx, 2)?))
+        Ok(split_part(
+            &text_arg(ctx, 0)?,
+            &text_arg(ctx, 1)?,
+            int_arg(ctx, 2)?,
+        ))
     })?;
     db.create_scalar_function("repeat", 2, flags(), |ctx| {
         repeat_checked(&text_arg(ctx, 0)?, int_arg(ctx, 1)?)
@@ -589,8 +616,12 @@ pub fn register(db: &Connection) -> Result<()> {
         Ok(if m == 0.0 { 1.0 } else { 1.0 - d / m })
     })?;
     db.create_scalar_function("soundex", 1, flags(), |ctx| Ok(soundex(&text_arg(ctx, 0)?)))?;
-    db.create_scalar_function("unaccent", 1, flags(), |ctx| Ok(unaccent(&text_arg(ctx, 0)?)))?;
-    db.create_scalar_function("casefold", 1, flags(), |ctx| Ok(casefold(&text_arg(ctx, 0)?)))?;
+    db.create_scalar_function("unaccent", 1, flags(), |ctx| {
+        Ok(unaccent(&text_arg(ctx, 0)?))
+    })?;
+    db.create_scalar_function("casefold", 1, flags(), |ctx| {
+        Ok(casefold(&text_arg(ctx, 0)?))
+    })?;
     db.create_scalar_function("starts_with_ci", 2, flags(), |ctx| {
         Ok(starts_with_ci(&text_arg(ctx, 0)?, &text_arg(ctx, 1)?) as i64)
     })?;
@@ -645,8 +676,10 @@ pub fn register(db: &Connection) -> Result<()> {
         if is_literal_pattern(&pattern) {
             return Ok(text.replace(&*pattern, &*repl));
         }
-        Ok(with_cached_regex(&pattern, |r| r.replace_all(&text, &*repl).to_string())
-            .unwrap_or_else(|| text.into_owned()))
+        Ok(
+            with_cached_regex(&pattern, |r| r.replace_all(&text, &*repl).to_string())
+                .unwrap_or_else(|| text.into_owned()),
+        )
     })?;
     Ok(())
 }
@@ -2216,10 +2249,17 @@ mod tests {
         assert_eq!(find_byte(&[0x00, 0x01, 0x80], 0x01, 0), Some(1));
         assert_eq!(find_byte(&[0x01, 0x00, 0x01], 0x01, 0), Some(0));
         assert_eq!(
-            find_byte(&[0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01], 0x01, 0),
+            find_byte(
+                &[0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01],
+                0x01,
+                0
+            ),
             Some(8)
         );
-        assert_eq!(find_any3(b"xxxxxxxx>", b'"', b'\'', b'>', 0), Some((8, b'>')));
+        assert_eq!(
+            find_any3(b"xxxxxxxx>", b'"', b'\'', b'>', 0),
+            Some((8, b'>'))
+        );
         assert_eq!(
             find_any3(&[0x00, 0x01, 0x80], 0x80, 0x01, 0x00, 0),
             Some((0, 0x00))

@@ -301,12 +301,7 @@ pub fn template_filter(text: &str, vars_json: &str) -> Option<String> {
 ///
 /// Returns false when the tag should be kept as written (empty key or a
 /// missing value that no `default` filter filled in).
-fn filter_tag<'a>(
-    expr: &'a str,
-    vars: &Value,
-    out: &mut String,
-    parts: &mut Vec<&'a str>,
-) -> bool {
+fn filter_tag<'a>(expr: &'a str, vars: &Value, out: &mut String, parts: &mut Vec<&'a str>) -> bool {
     // Fast path: a plain tag without a filter chain.
     if !expr.as_bytes().contains(&b'|') {
         let key = expr.trim();
@@ -1037,9 +1032,7 @@ mod tests {
         let out = one(
             &conn,
             "select template_compile(?1)",
-            params![
-                "Hi  {{  name  }} {{ key | upper }} {{# items }}x{{/ items }} $ {bad} ${ k }"
-            ],
+            params!["Hi  {{  name  }} {{ key | upper }} {{# items }}x{{/ items }} $ {bad} ${ k }"],
         )?;
         assert_eq!(
             out.as_deref(),
@@ -1226,7 +1219,11 @@ mod tests {
             assert_eq!(out, None, "loop input {:?}", bad);
             let out = one(&conn, "select template_if('x', ?1)", params![bad])?;
             assert_eq!(out, None, "if input {:?}", bad);
-            let out = one(&conn, "select template_partial('x', '{}', ?1)", params![bad])?;
+            let out = one(
+                &conn,
+                "select template_partial('x', '{}', ?1)",
+                params![bad],
+            )?;
             assert_eq!(out, None, "partial input {:?}", bad);
         }
         Ok(())

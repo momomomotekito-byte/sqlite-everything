@@ -49,7 +49,12 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
         Ok(http_head_status(&s(ctx, 0)?, DEFAULT_TIMEOUT_MS))
     })?;
     db.create_scalar_function("http_post", 2, flags(), |ctx| {
-        Ok(http_post(&s(ctx, 0)?, &s(ctx, 1)?, None, DEFAULT_TIMEOUT_MS))
+        Ok(http_post(
+            &s(ctx, 0)?,
+            &s(ctx, 1)?,
+            None,
+            DEFAULT_TIMEOUT_MS,
+        ))
     })?;
     db.create_scalar_function("http_post_json", 2, flags(), |ctx| {
         Ok(http_post(
@@ -165,12 +170,7 @@ fn http_head_status(url: &str, timeout_ms: u64) -> Option<i64> {
 
 /// POST `body` to a URL and return the response body, or NULL on failure.
 /// `content_type` adds a Content-Type header when set.
-fn http_post(
-    url: &str,
-    body: &str,
-    content_type: Option<&str>,
-    timeout_ms: u64,
-) -> Option<String> {
+fn http_post(url: &str, body: &str, content_type: Option<&str>, timeout_ms: u64) -> Option<String> {
     if !url_ok(url) {
         return None;
     }
@@ -585,7 +585,10 @@ mod tests {
         let addr = serve_redirect("arrived");
         let db = setup()?;
         assert_eq!(
-            query_text(&db, &format!("select http_final_url('http://{addr}/start')"))?,
+            query_text(
+                &db,
+                &format!("select http_final_url('http://{addr}/start')")
+            )?,
             Some(format!("http://{addr}/final"))
         );
         Ok(())
@@ -629,7 +632,10 @@ mod tests {
             Some(0)
         );
         assert_eq!(query_int(&db, "select http_url_ok('http:///x')")?, Some(0));
-        assert_eq!(query_int(&db, "select http_url_ok('http://[::1]/')")?, Some(1));
+        assert_eq!(
+            query_int(&db, "select http_url_ok('http://[::1]/')")?,
+            Some(1)
+        );
         Ok(())
     }
 

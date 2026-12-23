@@ -17,7 +17,7 @@
 //! alike) go through a small bounded compile cache, so repeating the same
 //! pattern stays cheap.
 
-use crate::util::{flags, s, int};
+use crate::util::{flags, int, s};
 use regex::Regex;
 use regex_automata::dfa::{dense, Automaton};
 use regex_automata::util::prefilter::Prefilter;
@@ -130,7 +130,9 @@ impl CachedRegex {
     }
 
     fn dfa(&self) -> Option<&Dfa> {
-        self.dfa.get_or_init(|| build_dfa(self.re.as_str())).as_ref()
+        self.dfa
+            .get_or_init(|| build_dfa(self.re.as_str()))
+            .as_ref()
     }
 }
 
@@ -142,7 +144,9 @@ struct AnchoredRegex {
 
 impl AnchoredRegex {
     fn dfa(&self) -> Option<&Dfa> {
-        self.dfa.get_or_init(|| build_dfa(self.re.as_str())).as_ref()
+        self.dfa
+            .get_or_init(|| build_dfa(self.re.as_str()))
+            .as_ref()
     }
 }
 
@@ -208,7 +212,8 @@ fn is_literal_pattern(pattern: &str) -> bool {
                             i += 1;
                         } else {
                             let mut digits = 0;
-                            while digits < 2 && bytes.get(i).map_or(false, |b| b.is_ascii_hexdigit())
+                            while digits < 2
+                                && bytes.get(i).map_or(false, |b| b.is_ascii_hexdigit())
                             {
                                 i += 1;
                                 digits += 1;
@@ -447,7 +452,9 @@ impl<'a> LiteralScan<'a> {
             if !byte.is_ascii_digit() {
                 break;
             }
-            min = min.saturating_mul(10).saturating_add(u32::from(byte - b'0'));
+            min = min
+                .saturating_mul(10)
+                .saturating_add(u32::from(byte - b'0'));
             self.pos += 1;
             digits += 1;
         }
@@ -915,9 +922,12 @@ fn anchored_regex(pattern: &str) -> Option<Arc<AnchoredRegex>> {
             return hit;
         }
     }
-    let compiled = Regex::new(&format!("^(?:{})$", pattern))
-        .ok()
-        .map(|re| Arc::new(AnchoredRegex { re, dfa: OnceLock::new() }));
+    let compiled = Regex::new(&format!("^(?:{})$", pattern)).ok().map(|re| {
+        Arc::new(AnchoredRegex {
+            re,
+            dfa: OnceLock::new(),
+        })
+    });
     if let Ok(mut map) = cache.lock() {
         cache_store(&mut map.anchored, pattern, compiled.clone());
     }
@@ -1669,10 +1679,7 @@ mod tests {
         );
         // Named groups work with multibyte values.
         assert_eq!(
-            one::<Option<String>>(
-                &db,
-                r"select regex_captures('日-本', '(?P<a>.)-(?P<b>.)')"
-            )?,
+            one::<Option<String>>(&db, r"select regex_captures('日-本', '(?P<a>.)-(?P<b>.)')")?,
             Some(r#"[{"a":"日"},{"b":"本"},"日-本","日","本"]"#.to_string())
         );
         Ok(())
@@ -1752,18 +1759,50 @@ mod tests {
     #[test]
     fn required_literal_never_hides_a_match() {
         let patterns = [
-            r"\d+", r"\w+", r"ERROR\d+", r"^The", r"dog$", r"(?i)quick", r"a|b",
-            r"(?:ab|cd)+", r"[[:alpha:]]+", r"(ab)+?x", r"a{3}", r"(?=abc)def",
-            r"a(?=x)b", r"\p{Greek}+", r"(?m)^x", r"a\x41b", r"(?P<name>\d+)",
-            r"[a&&b]", r"(?s).+", r"\bfoo\b", r"[\d&&[^5]]+",
+            r"\d+",
+            r"\w+",
+            r"ERROR\d+",
+            r"^The",
+            r"dog$",
+            r"(?i)quick",
+            r"a|b",
+            r"(?:ab|cd)+",
+            r"[[:alpha:]]+",
+            r"(ab)+?x",
+            r"a{3}",
+            r"(?=abc)def",
+            r"a(?=x)b",
+            r"\p{Greek}+",
+            r"(?m)^x",
+            r"a\x41b",
+            r"(?P<name>\d+)",
+            r"[a&&b]",
+            r"(?s).+",
+            r"\bfoo\b",
+            r"[\d&&[^5]]+",
         ];
         let texts = [
-            "", "The quick brown fox 0123456789", "ERROR 42", "ERROR42", "dog",
-            "DOG", "aaaaaaaaaaa", "abababx", "xyx", "aAb", "def", "axb", "αβγ",
-            "x\ny", "あ1い", "😀abc",
+            "",
+            "The quick brown fox 0123456789",
+            "ERROR 42",
+            "ERROR42",
+            "dog",
+            "DOG",
+            "aaaaaaaaaaa",
+            "abababx",
+            "xyx",
+            "aAb",
+            "def",
+            "axb",
+            "αβγ",
+            "x\ny",
+            "あ1い",
+            "😀abc",
         ];
         for pattern in patterns {
-            let Ok(re) = Regex::new(pattern) else { continue };
+            let Ok(re) = Regex::new(pattern) else {
+                continue;
+            };
             let entry = CachedRegex::new(re.clone());
             for text in texts {
                 if re.is_match(text) {
@@ -1776,9 +1815,21 @@ mod tests {
     #[test]
     fn full_match_fast_agrees() {
         let patterns = [r"a|aa", r"dog$", r"^The", r"(?m)a$", r"", r"\d+"];
-        let texts = ["", "aa", "a", "dog", "xdog", "dogx", "The quick", "a\nb", "42"];
+        let texts = [
+            "",
+            "aa",
+            "a",
+            "dog",
+            "xdog",
+            "dogx",
+            "The quick",
+            "a\nb",
+            "42",
+        ];
         for pattern in patterns {
-            let Ok(re) = Regex::new(pattern) else { continue };
+            let Ok(re) = Regex::new(pattern) else {
+                continue;
+            };
             let entry = CachedRegex::new(re.clone());
             for text in texts {
                 assert_eq!(

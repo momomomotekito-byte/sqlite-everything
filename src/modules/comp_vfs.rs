@@ -417,10 +417,14 @@ fn read_page(inner: &Inner, state: &State, page_index: u64) -> Result<(usize, [u
     let orig_len = fields.orig_len as usize;
     let stored_len = fields.stored_len as usize;
     let mut payload = [0u8; PAGE];
-    io_read_exact(inner, &mut payload[..stored_len], entry.offset + HDR_LEN as u64)?;
+    io_read_exact(
+        inner,
+        &mut payload[..stored_len],
+        entry.offset + HDR_LEN as u64,
+    )?;
     if fields.flags & FLAG_ZLIB != 0 {
-        let decoded = zlib_decompress(&payload[..stored_len], orig_len)
-            .ok_or(ffi::SQLITE_CORRUPT)?;
+        let decoded =
+            zlib_decompress(&payload[..stored_len], orig_len).ok_or(ffi::SQLITE_CORRUPT)?;
         out[..orig_len].copy_from_slice(&decoded);
     } else {
         if stored_len != orig_len {
@@ -617,7 +621,11 @@ fn write_logical(inner: &Inner, state: &mut State, data: &[u8], offset: u64) -> 
     let new_end = old.max(write_end);
     // When writing past the end, start from the page containing the old end so
     // the gap is materialized as zero pages instead of a hole.
-    let first = if offset > old { old / PAGE as u64 } else { offset / PAGE as u64 };
+    let first = if offset > old {
+        old / PAGE as u64
+    } else {
+        offset / PAGE as u64
+    };
     let last = (new_end - 1) / PAGE as u64;
     for page_index in first..=last {
         let page_start = page_index * PAGE as u64;
@@ -903,10 +911,7 @@ unsafe extern "C" fn comp_unlock(file: *mut sqlite3_file, lock: c_int) -> c_int 
     }
 }
 
-unsafe extern "C" fn comp_check_reserved_lock(
-    file: *mut sqlite3_file,
-    out: *mut c_int,
-) -> c_int {
+unsafe extern "C" fn comp_check_reserved_lock(file: *mut sqlite3_file, out: *mut c_int) -> c_int {
     if file.is_null() || out.is_null() {
         return ffi::SQLITE_IOERR_CHECKRESERVEDLOCK;
     }

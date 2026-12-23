@@ -707,7 +707,10 @@ mod tests {
             Some("2001:db8::/32".to_string())
         );
         assert_eq!(
-            query_i64(&db, "select cidr_contains('2001:db8::/32', '2001:db8:1::1')")?,
+            query_i64(
+                &db,
+                "select cidr_contains('2001:db8::/32', '2001:db8:1::1')"
+            )?,
             Some(1)
         );
         assert_eq!(
@@ -801,10 +804,7 @@ mod tests {
             Some(0)
         );
         assert_eq!(
-            query_i64(
-                &db,
-                "select cidr_overlaps('10.0.0.0/25', '10.0.0.128/25')"
-            )?,
+            query_i64(&db, "select cidr_overlaps('10.0.0.0/25', '10.0.0.128/25')")?,
             Some(0)
         );
         assert_eq!(
@@ -857,7 +857,10 @@ mod tests {
             query_text(&db, "select cidr_to_range('2001:db8::/126')")?,
             Some("2001:db8::-2001:db8::3".to_string())
         );
-        assert_eq!(query_text(&db, "select cidr_to_range('10.0.0.0/33')")?, None);
+        assert_eq!(
+            query_text(&db, "select cidr_to_range('10.0.0.0/33')")?,
+            None
+        );
         Ok(())
     }
 
@@ -874,9 +877,7 @@ mod tests {
         );
         assert_eq!(
             query_text(&db, "select cidr_split('2001:db8::/126', 128)")?,
-            Some(
-                "2001:db8::/128|2001:db8::1/128|2001:db8::2/128|2001:db8::3/128".to_string()
-            )
+            Some("2001:db8::/128|2001:db8::1/128|2001:db8::2/128|2001:db8::3/128".to_string())
         );
         // /0 works for both families (the IPv6 step collapses to zero).
         assert_eq!(

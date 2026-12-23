@@ -399,8 +399,8 @@ fn hex_char(text: &str, pos: &mut usize, digits: usize) -> Option<char> {
 fn parse_array(text: &str, pos: &mut usize, depth: usize) -> Option<Value> {
     let bytes = text.as_bytes();
     *pos += 1; // '['
-    // Most TOML arrays are short; start with room for a few items and let
-    // amortized growth handle the rest.
+               // Most TOML arrays are short; start with room for a few items and let
+               // amortized growth handle the rest.
     let mut items = Vec::with_capacity(4);
     loop {
         skip_ws(bytes, pos);

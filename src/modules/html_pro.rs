@@ -673,9 +673,8 @@ mod tests {
         let db = setup()?;
         let html = r#"<ul><li><a href="/x">X</a></li><li><a href="/y">Y</a></li></ul>"#;
 
-        let text: String = db.query_row("SELECT html_pro_select(?1, 'a')", [html], |row| {
-            row.get(0)
-        })?;
+        let text: String =
+            db.query_row("SELECT html_pro_select(?1, 'a')", [html], |row| row.get(0))?;
         assert_eq!(text, "X|Y");
 
         // Attribute names are matched case-insensitively.
@@ -686,10 +685,9 @@ mod tests {
         )?;
         assert_eq!(attrs, "/x|/y");
 
-        let count: i64 =
-            db.query_row("SELECT html_pro_select_count(?1, 'li')", [html], |row| {
-                row.get(0)
-            })?;
+        let count: i64 = db.query_row("SELECT html_pro_select_count(?1, 'li')", [html], |row| {
+            row.get(0)
+        })?;
         assert_eq!(count, 2);
 
         let outer: String =
@@ -797,7 +795,9 @@ mod tests {
         for index in 0..(DOCUMENT_CACHE_CAPACITY + 2) {
             let html = format!("<p>item {index}</p>");
             let text: String =
-                db.query_row("SELECT html_pro_text(?1)", [html.as_str()], |row| row.get(0))?;
+                db.query_row("SELECT html_pro_text(?1)", [html.as_str()], |row| {
+                    row.get(0)
+                })?;
             assert_eq!(text, format!("item {index}"));
         }
         Ok(())

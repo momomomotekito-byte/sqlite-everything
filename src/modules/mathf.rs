@@ -827,21 +827,48 @@ mod tests {
     #[test]
     fn decimal_arithmetic_rounds_half_away_from_zero() -> rusqlite::Result<()> {
         let db = setup()?;
-        assert_eq!(text(&db, "SELECT dec_add('0.1', '0.2', 2)")?, Some("0.30".into()));
-        assert_eq!(text(&db, "SELECT dec_add('0.19', '0.01', 1)")?, Some("0.2".into()));
-        assert_eq!(text(&db, "SELECT dec_add('-0.15', '0', 1)")?, Some("-0.2".into()));
-        assert_eq!(text(&db, "SELECT dec_sub('1', '0.005', 2)")?, Some("1.00".into()));
-        assert_eq!(text(&db, "SELECT dec_mul('1.5', '2.5', 2)")?, Some("3.75".into()));
-        assert_eq!(text(&db, "SELECT dec_mul('1.234', '5.678', 2)")?, Some("7.01".into()));
+        assert_eq!(
+            text(&db, "SELECT dec_add('0.1', '0.2', 2)")?,
+            Some("0.30".into())
+        );
+        assert_eq!(
+            text(&db, "SELECT dec_add('0.19', '0.01', 1)")?,
+            Some("0.2".into())
+        );
+        assert_eq!(
+            text(&db, "SELECT dec_add('-0.15', '0', 1)")?,
+            Some("-0.2".into())
+        );
+        assert_eq!(
+            text(&db, "SELECT dec_sub('1', '0.005', 2)")?,
+            Some("1.00".into())
+        );
+        assert_eq!(
+            text(&db, "SELECT dec_mul('1.5', '2.5', 2)")?,
+            Some("3.75".into())
+        );
+        assert_eq!(
+            text(&db, "SELECT dec_mul('1.234', '5.678', 2)")?,
+            Some("7.01".into())
+        );
         Ok(())
     }
 
     #[test]
     fn decimal_parser_handles_exponents_and_rejects_garbage() -> rusqlite::Result<()> {
         let db = setup()?;
-        assert_eq!(text(&db, "SELECT dec_add('1e3', '1', 0)")?, Some("1001".into()));
-        assert_eq!(text(&db, "SELECT dec_add('.5', '.5', 0)")?, Some("1".into()));
-        assert_eq!(text(&db, "SELECT dec_add('1.5e-1', '0', 1)")?, Some("0.2".into()));
+        assert_eq!(
+            text(&db, "SELECT dec_add('1e3', '1', 0)")?,
+            Some("1001".into())
+        );
+        assert_eq!(
+            text(&db, "SELECT dec_add('.5', '.5', 0)")?,
+            Some("1".into())
+        );
+        assert_eq!(
+            text(&db, "SELECT dec_add('1.5e-1', '0', 1)")?,
+            Some("0.2".into())
+        );
         for bad in ["''", "'abc'", "'1.2.3'", "'1e'", "'-'", "'.'", "NULL"] {
             let sql = format!("SELECT dec_add({}, '1', 2)", bad);
             assert_eq!(text(&db, &sql)?, None, "input {bad} should yield NULL");
@@ -852,10 +879,22 @@ mod tests {
     #[test]
     fn decimal_division_precision_and_zero_divisor() -> rusqlite::Result<()> {
         let db = setup()?;
-        assert_eq!(text(&db, "SELECT dec_div('2', '3', 2)")?, Some("0.67".into()));
-        assert_eq!(text(&db, "SELECT dec_div('1', '3', 4)")?, Some("0.3333".into()));
-        assert_eq!(text(&db, "SELECT dec_div('-1', '2', 0)")?, Some("-1".into()));
-        assert_eq!(text(&db, "SELECT dec_div('1e3', '4', 2)")?, Some("250.00".into()));
+        assert_eq!(
+            text(&db, "SELECT dec_div('2', '3', 2)")?,
+            Some("0.67".into())
+        );
+        assert_eq!(
+            text(&db, "SELECT dec_div('1', '3', 4)")?,
+            Some("0.3333".into())
+        );
+        assert_eq!(
+            text(&db, "SELECT dec_div('-1', '2', 0)")?,
+            Some("-1".into())
+        );
+        assert_eq!(
+            text(&db, "SELECT dec_div('1e3', '4', 2)")?,
+            Some("250.00".into())
+        );
         assert_eq!(text(&db, "SELECT dec_div('1', '0', 2)")?, None);
         assert_eq!(text(&db, "SELECT dec_div('1', '0.000', 2)")?, None);
         Ok(())
@@ -893,8 +932,14 @@ mod tests {
     fn extension_helpers_cover_domains_and_types() -> rusqlite::Result<()> {
         let db = setup()?;
         // dec_round accepts INTEGER x and REAL scale (rusqlite is strict).
-        assert_eq!(text(&db, "SELECT dec_round(1.005, 2)")?, Some("1.01".into()));
-        assert_eq!(text(&db, "SELECT dec_round(-1.005, 2)")?, Some("-1.01".into()));
+        assert_eq!(
+            text(&db, "SELECT dec_round(1.005, 2)")?,
+            Some("1.01".into())
+        );
+        assert_eq!(
+            text(&db, "SELECT dec_round(-1.005, 2)")?,
+            Some("-1.01".into())
+        );
         assert_eq!(text(&db, "SELECT dec_round(5, 2.0)")?, Some("5.00".into()));
         assert_eq!(text(&db, "SELECT dec_round(1e308 * 10, 2)")?, None);
 
@@ -926,7 +971,10 @@ mod tests {
     fn decimal_scale_is_clamped_and_exponents_normalise() -> rusqlite::Result<()> {
         let db = setup()?;
         // The output scale argument is clamped to 0..=12.
-        assert_eq!(text(&db, "SELECT dec_add('1.5', '1', -3)")?, Some("3".into()));
+        assert_eq!(
+            text(&db, "SELECT dec_add('1.5', '1', -3)")?,
+            Some("3".into())
+        );
         assert_eq!(
             text(&db, "SELECT dec_add('1', '0', 13)")?,
             Some("1.000000000000".into())
@@ -936,14 +984,23 @@ mod tests {
             Some("0.000000000000".into())
         );
         // Exponent forms, including an explicit '+' sign.
-        assert_eq!(text(&db, "SELECT dec_add('1E3', '0', 0)")?, Some("1000".into()));
+        assert_eq!(
+            text(&db, "SELECT dec_add('1E3', '0', 0)")?,
+            Some("1000".into())
+        );
         assert_eq!(
             text(&db, "SELECT dec_add('+2.5e+2', '0', 1)")?,
             Some("250.0".into())
         );
-        assert_eq!(text(&db, "SELECT dec_mul('1e-3', '1e3', 2)")?, Some("1.00".into()));
+        assert_eq!(
+            text(&db, "SELECT dec_mul('1e-3', '1e3', 2)")?,
+            Some("1.00".into())
+        );
         // Negative zero normalises to plain zero.
-        assert_eq!(text(&db, "SELECT dec_add('-0.0', '0', 1)")?, Some("0.0".into()));
+        assert_eq!(
+            text(&db, "SELECT dec_add('-0.0', '0', 1)")?,
+            Some("0.0".into())
+        );
         Ok(())
     }
 
@@ -963,7 +1020,9 @@ mod tests {
             )?,
             None
         );
-        for bad in ["'1 2'", "'--1'", "'1e+'", "'1e--2'", "'NaN'", "'Inf'", "'0x10'", "'1_000'"] {
+        for bad in [
+            "'1 2'", "'--1'", "'1e+'", "'1e--2'", "'NaN'", "'Inf'", "'0x10'", "'1_000'",
+        ] {
             let sql = format!("SELECT dec_add({}, '1', 2)", bad);
             assert_eq!(text(&db, &sql)?, None, "input {bad} should yield NULL");
         }
@@ -1003,7 +1062,10 @@ mod tests {
             int(&db, "SELECT int_pow(-9223372036854775808, 1)")?,
             Some(i64::MIN)
         );
-        assert_eq!(int(&db, "SELECT int_pow(-1, 9223372036854775807)")?, Some(-1));
+        assert_eq!(
+            int(&db, "SELECT int_pow(-1, 9223372036854775807)")?,
+            Some(-1)
+        );
         assert_eq!(int(&db, "SELECT next_pow2(-5)")?, Some(1));
         assert_eq!(int(&db, "SELECT next_pow2(9223372036854775807)")?, None);
         assert_eq!(int(&db, "SELECT is_pow2(-9223372036854775808)")?, Some(0));

@@ -353,7 +353,11 @@ fn token_pairs<'a>(a: &'a str, b: &'a str) -> FastMap<&'a str, (usize, usize)> {
 fn token_set_sizes(a: &str, b: &str) -> (usize, usize, usize) {
     let ta = split_tokens(a);
     let tb = split_tokens(b);
-    let (first, second) = if ta.len() >= tb.len() { (ta, tb) } else { (tb, ta) };
+    let (first, second) = if ta.len() >= tb.len() {
+        (ta, tb)
+    } else {
+        (tb, ta)
+    };
     let mut seen: FastMap<&str, u8> =
         FastMap::with_capacity_and_hasher(first.len(), BuildHasherDefault::default());
     for token in first {
@@ -418,7 +422,11 @@ pub fn dice_coefficient(a: &str, b: &str) -> f64 {
     // Only the smaller side is counted; the larger side consumes those counts
     // one occurrence at a time, which sums min(count_a, count_b) exactly
     // without a second table or a final pass over the pairs.
-    let (counted, scanned) = if ta.len() <= tb.len() { (ta, tb) } else { (tb, ta) };
+    let (counted, scanned) = if ta.len() <= tb.len() {
+        (ta, tb)
+    } else {
+        (tb, ta)
+    };
     let mut counts: FastMap<&str, usize> =
         FastMap::with_capacity_and_hasher(counted.len(), BuildHasherDefault::default());
     for token in counted {
@@ -1092,13 +1100,11 @@ mod tests {
             })?;
         assert_eq!(contained, 1.0);
         // Empty conventions match the other set metrics.
-        let both_empty: f64 = db.query_row("SELECT token_overlap_ratio('', '')", [], |row| {
-            row.get(0)
-        })?;
+        let both_empty: f64 =
+            db.query_row("SELECT token_overlap_ratio('', '')", [], |row| row.get(0))?;
         assert_eq!(both_empty, 1.0);
-        let one_empty: f64 = db.query_row("SELECT token_overlap_ratio('', 'x')", [], |row| {
-            row.get(0)
-        })?;
+        let one_empty: f64 =
+            db.query_row("SELECT token_overlap_ratio('', 'x')", [], |row| row.get(0))?;
         assert_eq!(one_empty, 0.0);
         Ok(())
     }

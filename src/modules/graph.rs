@@ -13,7 +13,7 @@
 //! undirected edge between `a` and `b` with weight 2. Weights must be finite
 //! and non-negative.
 
-use crate::util::{flags, s, int};
+use crate::util::{flags, int, s};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
 
@@ -59,9 +59,7 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("graph_has_cycle", 1, flags(), |ctx| {
         Ok(has_cycle(&s(ctx, 0)?))
     })?;
-    db.create_scalar_function("graph_is_dag", 1, flags(), |ctx| {
-        Ok(is_dag(&s(ctx, 0)?))
-    })?;
+    db.create_scalar_function("graph_is_dag", 1, flags(), |ctx| Ok(is_dag(&s(ctx, 0)?)))?;
     db.create_scalar_function("graph_pagerank", 3, flags(), |ctx| {
         let edges = s(ctx, 0)?;
         let iterations = int(ctx, 1)?;
@@ -173,7 +171,10 @@ fn bfs(edges: &str, start: &str) -> Option<String> {
         }
     }
     let mut out = String::with_capacity(
-        order.iter().map(|&i| graph.names[i as usize].len() + 1).sum(),
+        order
+            .iter()
+            .map(|&i| graph.names[i as usize].len() + 1)
+            .sum(),
     );
     for (k, &node) in order.iter().enumerate() {
         if k > 0 {
@@ -208,7 +209,10 @@ fn dfs(edges: &str, start: &str) -> Option<String> {
         }
     }
     let mut out = String::with_capacity(
-        order.iter().map(|&i| graph.names[i as usize].len() + 1).sum(),
+        order
+            .iter()
+            .map(|&i| graph.names[i as usize].len() + 1)
+            .sum(),
     );
     for (k, &node) in order.iter().enumerate() {
         if k > 0 {
@@ -229,9 +233,7 @@ fn reconstruct(parent: &[u32], start: u32, end: u32, names: &[&str]) -> Option<S
         path.push(cur);
     }
     path.reverse();
-    let mut out = String::with_capacity(
-        path.iter().map(|&i| names[i as usize].len() + 2).sum(),
-    );
+    let mut out = String::with_capacity(path.iter().map(|&i| names[i as usize].len() + 2).sum());
     for (k, &node) in path.iter().enumerate() {
         if k > 0 {
             out.push_str("->");
@@ -371,9 +373,7 @@ fn components(edges: &str) -> Option<String> {
     let graph = undirected_graph(edges)?;
     let n = graph.names.len();
     let mut seen = vec![false; n];
-    let mut out = String::with_capacity(
-        graph.names.iter().map(|name| name.len() + 1).sum(),
-    );
+    let mut out = String::with_capacity(graph.names.iter().map(|name| name.len() + 1).sum());
     let mut first = true;
     for start in 0..n {
         if seen[start] {
@@ -449,7 +449,10 @@ fn topo_sort(edges: &str) -> Option<String> {
     let graph = directed_graph(edges)?;
     let order = topo_order(&graph)?;
     let mut out = String::with_capacity(
-        order.iter().map(|&i| graph.names[i as usize].len() + 1).sum(),
+        order
+            .iter()
+            .map(|&i| graph.names[i as usize].len() + 1)
+            .sum(),
     );
     for (k, &node) in order.iter().enumerate() {
         if k > 0 {
@@ -530,9 +533,7 @@ fn pagerank(edges: &str, iterations: i64, damping: f64) -> Option<String> {
         }
         std::mem::swap(&mut rank, &mut next);
     }
-    let mut out = String::with_capacity(
-        graph.names.iter().map(|name| name.len() + 12).sum(),
-    );
+    let mut out = String::with_capacity(graph.names.iter().map(|name| name.len() + 12).sum());
     for (i, &score) in rank.iter().enumerate() {
         if i > 0 {
             out.push('|');
@@ -547,9 +548,7 @@ fn pagerank(edges: &str, iterations: i64, damping: f64) -> Option<String> {
 /// Expand every edge in both directions: `'a-b,b-c'` -> `'a-b,b-a,b-c,c-b'`.
 fn undirected(edges: &str) -> Option<String> {
     let pairs = parse_edges(edges)?;
-    let mut out = String::with_capacity(
-        edges.len().saturating_mul(2).saturating_add(pairs.len()),
-    );
+    let mut out = String::with_capacity(edges.len().saturating_mul(2).saturating_add(pairs.len()));
     for (k, &(a, b)) in pairs.iter().enumerate() {
         if k > 0 {
             out.push(',');
@@ -640,7 +639,10 @@ mod tests {
             text(&db, "select graph_shortest_path('a-b,b-c', 'c', 'a')")?.as_deref(),
             Some("c->b->a")
         );
-        assert_eq!(text(&db, "select graph_shortest_path('a-b,c-d', 'a', 'd')")?, None);
+        assert_eq!(
+            text(&db, "select graph_shortest_path('a-b,c-d', 'a', 'd')")?,
+            None
+        );
         assert_eq!(
             text(&db, "select graph_dijkstra('a-b:2,b-c:3,a-c:10', 'a', 'c')")?.as_deref(),
             Some("a->b->c:5")
@@ -666,7 +668,10 @@ mod tests {
             Some("a|b|c|d")
         );
         assert_eq!(text(&db, "select graph_topo_sort('a-b,b-a')")?, None);
-        assert_eq!(number(&db, "select graph_has_cycle('a-b,b-c,c-a')")?, Some(1));
+        assert_eq!(
+            number(&db, "select graph_has_cycle('a-b,b-c,c-a')")?,
+            Some(1)
+        );
         assert_eq!(number(&db, "select graph_has_cycle('a-b,b-c')")?, Some(0));
         assert_eq!(number(&db, "select graph_is_dag('a-b,b-c')")?, Some(1));
         assert_eq!(number(&db, "select graph_is_dag('a-b,b-a')")?, Some(0));
@@ -677,7 +682,10 @@ mod tests {
     #[test]
     fn degree_undirected_and_pagerank() -> rusqlite::Result<()> {
         let db = db()?;
-        assert_eq!(number(&db, "select graph_degree('a-b,a-c,a-d', 'a')")?, Some(3));
+        assert_eq!(
+            number(&db, "select graph_degree('a-b,a-c,a-d', 'a')")?,
+            Some(3)
+        );
         assert_eq!(number(&db, "select graph_degree('a-b', 'z')")?, Some(0));
         assert_eq!(
             text(&db, "select graph_undirected('a-b,b-c')")?.as_deref(),
@@ -696,8 +704,14 @@ mod tests {
         let db = db()?;
         assert_eq!(text(&db, "select graph_bfs('a-b,nope', 'a')")?, None);
         assert_eq!(number(&db, "select graph_has_cycle('a-')")?, None);
-        assert_eq!(text(&db, "select graph_dijkstra('a-b:-1', 'a', 'b')")?, None);
-        assert_eq!(text(&db, "select graph_dijkstra('a-b:oops', 'a', 'b')")?, None);
+        assert_eq!(
+            text(&db, "select graph_dijkstra('a-b:-1', 'a', 'b')")?,
+            None
+        );
+        assert_eq!(
+            text(&db, "select graph_dijkstra('a-b:oops', 'a', 'b')")?,
+            None
+        );
         Ok(())
     }
 }

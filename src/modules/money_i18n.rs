@@ -61,10 +61,26 @@ fn locale_style(locale: &str) -> LocaleStyle {
     match lang.as_str() {
         // French normally groups with a narrow no-break space; a plain space
         // is used here so the output stays easy to read, compare and copy.
-        "de" => LocaleStyle { group: '.', decimal: ',', suffix: true },
-        "fr" => LocaleStyle { group: ' ', decimal: ',', suffix: true },
-        "ja" => LocaleStyle { group: ',', decimal: '.', suffix: false },
-        _ => LocaleStyle { group: ',', decimal: '.', suffix: false },
+        "de" => LocaleStyle {
+            group: '.',
+            decimal: ',',
+            suffix: true,
+        },
+        "fr" => LocaleStyle {
+            group: ' ',
+            decimal: ',',
+            suffix: true,
+        },
+        "ja" => LocaleStyle {
+            group: ',',
+            decimal: '.',
+            suffix: false,
+        },
+        _ => LocaleStyle {
+            group: ',',
+            decimal: '.',
+            suffix: false,
+        },
     }
 }
 
@@ -114,11 +130,7 @@ pub fn money_fmt_locale(amount: f64, code: &str, locale: &str) -> String {
     let mut number = group_digits(whole, style.group);
     if decimals > 0 {
         number.push(style.decimal);
-        number.push_str(&format!(
-            "{:0width$}",
-            fraction,
-            width = decimals as usize
-        ));
+        number.push_str(&format!("{:0width$}", fraction, width = decimals as usize));
     }
     let body = match symbol(&upper) {
         Some(sym) if style.suffix => format!("{} {}", number, sym),
@@ -149,10 +161,7 @@ pub fn money_fmt_locale(amount: f64, code: &str, locale: &str) -> String {
 pub fn money_parse_locale(text: &str, locale: &str) -> f64 {
     let style = locale_style(locale);
     let trimmed = text.trim();
-    let (body, paren_negative) = match trimmed
-        .strip_prefix('(')
-        .and_then(|t| t.strip_suffix(')'))
-    {
+    let (body, paren_negative) = match trimmed.strip_prefix('(').and_then(|t| t.strip_suffix(')')) {
         Some(inner) => (inner, true),
         None => (trimmed, false),
     };
@@ -199,8 +208,29 @@ pub fn money_parse_locale(text: &str, locale: &str) -> f64 {
 fn is_currency_symbol(c: char) -> bool {
     matches!(
         c,
-        '$' | '€' | '¥' | '£' | '₿' | '￥' | '₹' | '₽' | '₩' | '₪' | '₫' | '₴' | '₦' | '₱'
-            | '฿' | '₡' | '₲' | '₵' | '₸' | '₺' | '₼' | '₾' | '¢' | '¤'
+        '$' | '€'
+            | '¥'
+            | '£'
+            | '₿'
+            | '￥'
+            | '₹'
+            | '₽'
+            | '₩'
+            | '₪'
+            | '₫'
+            | '₴'
+            | '₦'
+            | '₱'
+            | '฿'
+            | '₡'
+            | '₲'
+            | '₵'
+            | '₸'
+            | '₺'
+            | '₼'
+            | '₾'
+            | '¢'
+            | '¤'
     )
 }
 
@@ -216,8 +246,8 @@ fn is_currency_symbol(c: char) -> bool {
 pub fn currency_decimals(code: &str) -> i64 {
     match code.trim().to_ascii_uppercase().as_str() {
         // Currencies without a minor unit.
-        "JPY" | "KRW" | "VND" | "CLP" | "ISK" | "PYG" | "XAF" | "XOF" | "XPF" | "BIF"
-        | "DJF" | "GNF" | "KMF" | "RWF" | "UGX" | "VUV" => 0,
+        "JPY" | "KRW" | "VND" | "CLP" | "ISK" | "PYG" | "XAF" | "XOF" | "XPF" | "BIF" | "DJF"
+        | "GNF" | "KMF" | "RWF" | "UGX" | "VUV" => 0,
         // Three minor digits.
         "BHD" | "IQD" | "JOD" | "KWD" | "LYD" | "OMR" | "TND" => 3,
         // Four minor digits.
@@ -305,9 +335,26 @@ pub fn currency_name(code: &str) -> String {
 
 /// Number words from zero to nineteen.
 const ONES: [&str; 20] = [
-    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-    "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
-    "eighteen", "nineteen",
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
 ];
 
 /// Tens words indexed by the tens digit.

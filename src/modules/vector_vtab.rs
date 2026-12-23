@@ -29,11 +29,11 @@
 use std::borrow::Cow;
 use std::ffi::{c_int, CStr};
 
+use rusqlite::types::{Value, ValueRef};
 use rusqlite::vtab::{
     ConflictMode, Context, CreateVTab, Filters, IndexConstraintOp, IndexInfo, Inserts, Module,
     UpdateVTab, Updates, VTab, VTabConnection, VTabCursor, VTabKind,
 };
-use rusqlite::types::{Value, ValueRef};
 use rusqlite::{ffi, Connection, Error, OptionalExtension, Result};
 
 use crate::util::{int_like, int_like_ref};
@@ -337,7 +337,10 @@ impl VecIndexTab {
     /// Whether `vec_id` already exists in this table's shadow table.
     fn row_exists(&self, conn: &Connection, vec_id: i64) -> Result<bool> {
         Ok(conn.query_row(
-            &format!("SELECT EXISTS(SELECT 1 FROM {} WHERE vec_id = ?1)", self.shadow()),
+            &format!(
+                "SELECT EXISTS(SELECT 1 FROM {} WHERE vec_id = ?1)",
+                self.shadow()
+            ),
             [vec_id],
             |row| row.get(0),
         )?)
@@ -389,11 +392,7 @@ impl UpdateVTab for VecIndexTab {
                         }
                         // OR IGNORE: skip the row and report success.
                         ConflictMode::Ignore => return Ok(vec_id),
-                        _ => {
-                            return Err(Self::constraint_error(
-                                "vec_index: duplicate vec_id",
-                            ))
-                        }
+                        _ => return Err(Self::constraint_error("vec_index: duplicate vec_id")),
                     }
                 }
                 conn.execute(
@@ -469,9 +468,7 @@ impl UpdateVTab for VecIndexTab {
                 }
                 // OR IGNORE: leave the row untouched and report success.
                 ConflictMode::Ignore => return Ok(()),
-                _ => {
-                    return Err(Self::constraint_error("vec_index: duplicate vec_id"))
-                }
+                _ => return Err(Self::constraint_error("vec_index: duplicate vec_id")),
             }
         }
         if args.no_change(3) {
@@ -677,7 +674,9 @@ unsafe impl VTabCursor for VecIndexCursor {
         // Fetch the following chunk only when needed, so LIMIT stops the scan.
         let (last, lower, upper, chunk) = match self.scan.as_ref() {
             Some(state) if !state.exhausted && self.rows.len() > 0 => {
-                let chunk = state.remaining.map_or(SCAN_CHUNK, |left| left.min(SCAN_CHUNK));
+                let chunk = state
+                    .remaining
+                    .map_or(SCAN_CHUNK, |left| left.min(SCAN_CHUNK));
                 if chunk == 0 {
                     return Ok(());
                 }

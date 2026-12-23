@@ -31,9 +31,7 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("to_roman", 1, flags(), |ctx| {
         Ok(real_to_roman_value(num(ctx, 0)?).and_then(to_roman))
     })?;
-    db.create_scalar_function("from_roman", 1, flags(), |ctx| {
-        Ok(from_roman(&s(ctx, 0)?))
-    })?;
+    db.create_scalar_function("from_roman", 1, flags(), |ctx| Ok(from_roman(&s(ctx, 0)?)))?;
     db.create_scalar_function("is_roman", 1, flags(), |ctx| {
         Ok(is_roman(&s(ctx, 0)?) as i64)
     })?;
@@ -225,7 +223,10 @@ mod tests {
         register(&db)?;
         assert_eq!(text_value(&db, "SELECT to_roman(1)")?, Some("I".into()));
         assert_eq!(text_value(&db, "SELECT to_roman(4)")?, Some("IV".into()));
-        assert_eq!(text_value(&db, "SELECT to_roman(944)")?, Some("CMXLIV".into()));
+        assert_eq!(
+            text_value(&db, "SELECT to_roman(944)")?,
+            Some("CMXLIV".into())
+        );
         assert_eq!(
             text_value(&db, "SELECT to_roman(1994)")?,
             Some("MCMXCIV".into())
@@ -267,7 +268,10 @@ mod tests {
         assert_eq!(int_value(&db, "SELECT from_roman('MCMXCIV')")?, Some(1994));
         assert_eq!(int_value(&db, "SELECT from_roman('IV')")?, Some(4));
         assert_eq!(int_value(&db, "SELECT from_roman('XLII')")?, Some(42));
-        assert_eq!(int_value(&db, "SELECT from_roman('MMMCMXCIX')")?, Some(3999));
+        assert_eq!(
+            int_value(&db, "SELECT from_roman('MMMCMXCIX')")?,
+            Some(3999)
+        );
         // Lenient parser: non-canonical but readable sequences still parse.
         assert_eq!(int_value(&db, "SELECT from_roman('IIII')")?, Some(4));
         assert_eq!(int_value(&db, "SELECT from_roman('IM')")?, Some(999));
@@ -326,10 +330,7 @@ mod tests {
         );
         assert_eq!(int_value(&db, "SELECT roman_compare('X', 'X')")?, Some(0));
         assert_eq!(int_value(&db, "SELECT roman_compare('M', 'D')")?, Some(1));
-        assert_eq!(
-            int_value(&db, "SELECT roman_compare('nope', 'I')")?,
-            None
-        );
+        assert_eq!(int_value(&db, "SELECT roman_compare('nope', 'I')")?, None);
 
         assert_eq!(
             text_value(&db, "SELECT roman_max('IV', 'IX')")?,

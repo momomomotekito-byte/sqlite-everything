@@ -37,10 +37,12 @@ pub fn register(db: &Connection) -> Result<()> {
         })
     })?;
     db.create_scalar_function("json_set_path", 3, flags(), |ctx| {
-        Ok(match (text_arg(ctx, 0), text_arg(ctx, 1), text_arg(ctx, 2)) {
-            (Some(doc), Some(ptr), Some(value)) => set(&doc, &ptr, &value),
-            _ => None,
-        })
+        Ok(
+            match (text_arg(ctx, 0), text_arg(ctx, 1), text_arg(ctx, 2)) {
+                (Some(doc), Some(ptr), Some(value)) => set(&doc, &ptr, &value),
+                _ => None,
+            },
+        )
     })?;
     db.create_scalar_function("json_remove_path", 2, flags(), |ctx| {
         Ok(match (text_arg(ctx, 0), text_arg(ctx, 1)) {
@@ -192,7 +194,11 @@ fn array_at(doc: &str, index: i64) -> Option<String> {
         _ => return None,
     };
     let len = i64::try_from(arr.len()).ok()?;
-    let pos = if index < 0 { len.checked_add(index)? } else { index };
+    let pos = if index < 0 {
+        len.checked_add(index)?
+    } else {
+        index
+    };
     if pos < 0 || pos >= len {
         return None;
     }
@@ -599,11 +605,13 @@ fn sum_values(doc: &str) -> Option<SqlValue> {
         }
     }
     // Stay inside the range where f64 represents integers exactly.
-    Some(if total.fract() == 0.0 && total.abs() <= 9_007_199_254_740_992.0 {
-        SqlValue::Integer(total as i64)
-    } else {
-        SqlValue::Real(total)
-    })
+    Some(
+        if total.fract() == 0.0 && total.abs() <= 9_007_199_254_740_992.0 {
+            SqlValue::Integer(total as i64)
+        } else {
+            SqlValue::Real(total)
+        },
+    )
 }
 
 /// Applies an RFC 6902 style patch array. Supported operations are `add`,
@@ -908,7 +916,10 @@ mod tests {
         );
         // Out-of-range index and malformed document both yield NULL.
         assert_eq!(text(&db, r#"SELECT json_set_path('[1]', '5', '9')"#)?, None);
-        assert_eq!(text(&db, r#"SELECT json_set_path('nope', 'a', '1')"#)?, None);
+        assert_eq!(
+            text(&db, r#"SELECT json_set_path('nope', 'a', '1')"#)?,
+            None
+        );
         Ok(())
     }
 
@@ -937,7 +948,11 @@ mod tests {
     fn merge_prefers_the_second_object() -> rusqlite::Result<()> {
         let db = setup()?;
         assert_eq!(
-            text(&db, r#"SELECT json_merge('{"a":1,"b":2}', '{"b":3,"c":4}')"#)?.as_deref(),
+            text(
+                &db,
+                r#"SELECT json_merge('{"a":1,"b":2}', '{"b":3,"c":4}')"#
+            )?
+            .as_deref(),
             Some(r#"{"a":1,"b":3,"c":4}"#)
         );
         // Both sides must be objects.
@@ -988,12 +1003,20 @@ mod tests {
         );
         // A key that contains a dot is addressable through pointer syntax.
         assert_eq!(
-            text(&db, r#"SELECT json_remove_path('{"a.b":1,"a":{"b":2}}', '/a.b')"#)?.as_deref(),
+            text(
+                &db,
+                r#"SELECT json_remove_path('{"a.b":1,"a":{"b":2}}', '/a.b')"#
+            )?
+            .as_deref(),
             Some(r#"{"a":{"b":2}}"#)
         );
         // A key that contains a slash round-trips through ~1.
         assert_eq!(
-            text(&db, r#"SELECT json_remove_path('{"a/b":1,"a":{"b":2}}', '/a~1b')"#)?.as_deref(),
+            text(
+                &db,
+                r#"SELECT json_remove_path('{"a/b":1,"a":{"b":2}}', '/a~1b')"#
+            )?
+            .as_deref(),
             Some(r#"{"a":{"b":2}}"#)
         );
         Ok(())
@@ -1003,13 +1026,28 @@ mod tests {
     fn array_indices_are_strict() -> rusqlite::Result<()> {
         let db = setup()?;
         // Leading zeros and signs are not valid array indices.
-        assert_eq!(text(&db, r#"SELECT json_set_path('[1,2]', '01', '9')"#)?, None);
-        assert_eq!(text(&db, r#"SELECT json_set_path('[1,2]', '+1', '9')"#)?, None);
-        assert_eq!(text(&db, r#"SELECT json_remove_path('[1,2]', '01')"#)?, None);
+        assert_eq!(
+            text(&db, r#"SELECT json_set_path('[1,2]', '01', '9')"#)?,
+            None
+        );
+        assert_eq!(
+            text(&db, r#"SELECT json_set_path('[1,2]', '+1', '9')"#)?,
+            None
+        );
+        assert_eq!(
+            text(&db, r#"SELECT json_remove_path('[1,2]', '01')"#)?,
+            None
+        );
         // Negative indices are rejected too; json_array_at is the function
         // that interprets them.
-        assert_eq!(text(&db, r#"SELECT json_set_path('[1,2]', '-1', '9')"#)?, None);
-        assert_eq!(text(&db, r#"SELECT json_remove_path('[1,2]', '-1')"#)?, None);
+        assert_eq!(
+            text(&db, r#"SELECT json_set_path('[1,2]', '-1', '9')"#)?,
+            None
+        );
+        assert_eq!(
+            text(&db, r#"SELECT json_remove_path('[1,2]', '-1')"#)?,
+            None
+        );
         // Appending with "-" and writing at len are allowed.
         assert_eq!(
             text(&db, r#"SELECT json_set_path('[1,2]', '-', '3')"#)?.as_deref(),
@@ -1020,7 +1058,10 @@ mod tests {
             Some("[1,2,3]")
         );
         // Beyond len is out of range.
-        assert_eq!(text(&db, r#"SELECT json_set_path('[1,2]', '3', '9')"#)?, None);
+        assert_eq!(
+            text(&db, r#"SELECT json_set_path('[1,2]', '3', '9')"#)?,
+            None
+        );
         Ok(())
     }
 
@@ -1040,7 +1081,10 @@ mod tests {
             text(&db, r#"SELECT json_deep_merge('[1]', '{"b":2}')"#)?.as_deref(),
             Some(r#"{"b":2}"#)
         );
-        assert_eq!(text(&db, r#"SELECT json_deep_merge('{"a":1}', 'oops')"#)?, None);
+        assert_eq!(
+            text(&db, r#"SELECT json_deep_merge('{"a":1}', 'oops')"#)?,
+            None
+        );
         Ok(())
     }
 
@@ -1087,7 +1131,11 @@ mod tests {
     fn walk_paths_lists_leaf_paths() -> rusqlite::Result<()> {
         let db = setup()?;
         assert_eq!(
-            text(&db, r#"SELECT json_walk_paths('{"a":{"b":1,"c":[2,3]},"d":[]}')"#)?.as_deref(),
+            text(
+                &db,
+                r#"SELECT json_walk_paths('{"a":{"b":1,"c":[2,3]},"d":[]}')"#
+            )?
+            .as_deref(),
             Some("a.b|a.c[0]|a.c[1]|d")
         );
         // A scalar root has no path components.
@@ -1177,10 +1225,16 @@ mod tests {
         let flat = text(&db, &format!("SELECT json_flatten('{}')", doc))?;
         assert!(flat.as_deref().is_some_and(|s| s.contains("k[0].k[0]")));
         let walked = text(&db, &format!("SELECT json_walk_paths('{}')", doc))?;
-        assert!(walked.as_deref().is_some_and(|s| s.starts_with("k[0].k[0]")));
+        assert!(walked
+            .as_deref()
+            .is_some_and(|s| s.starts_with("k[0].k[0]")));
         // Sorting, merging and summing also survive the full depth.
         assert!(text(&db, &format!("SELECT json_sort_keys('{}')", doc))?.is_some());
-        assert!(text(&db, &format!("SELECT json_deep_merge('{}', '{}')", doc, doc))?.is_some());
+        assert!(text(
+            &db,
+            &format!("SELECT json_deep_merge('{}', '{}')", doc, doc)
+        )?
+        .is_some());
         assert_eq!(
             int(&db, &format!("SELECT json_sum_values('{}')", doc))?,
             Some(0)

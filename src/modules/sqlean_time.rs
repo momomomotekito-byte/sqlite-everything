@@ -84,7 +84,10 @@ fn flags() -> FunctionFlags {
 
 /// Any of the `n` arguments is NULL -> `None`; otherwise every argument must
 /// be an integer (C `int` range, like sqlean's `arg_int`), else `None`.
-fn int_args(ctx: &rusqlite::functions::Context<'_>, n: usize) -> rusqlite::Result<Option<[i64; 8]>> {
+fn int_args(
+    ctx: &rusqlite::functions::Context<'_>,
+    n: usize,
+) -> rusqlite::Result<Option<[i64; 8]>> {
     let mut parts = [0i64; 8];
     for (i, part) in parts.iter_mut().enumerate().take(n) {
         match arg_int64(ctx, i)? {
@@ -226,21 +229,7 @@ const UNIX_TO_INTERNAL: i64 = 62_135_596_800;
 const INTERNAL_TO_UNIX: i64 = -62_135_596_800;
 const NANOS: i64 = 1_000_000_000;
 
-const DAYS_BEFORE: [u64; 13] = [
-    0,
-    31,
-    59,
-    90,
-    120,
-    151,
-    181,
-    212,
-    243,
-    273,
-    304,
-    334,
-    365,
-];
+const DAYS_BEFORE: [u64; 13] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365];
 
 #[derive(Clone, Copy, Debug)]
 struct Time {

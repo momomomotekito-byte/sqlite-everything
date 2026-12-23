@@ -288,8 +288,7 @@ fn split_zone(s: &str) -> (&str, Option<&str>) {
 
 /// Zone designator accepted by ISO 8601: `Z` or `±hh`, `±hhmm`, `±hh:mm`.
 fn iso_zone_ok(z: &str) -> bool {
-    z.eq_ignore_ascii_case("Z")
-        || matches!(offset_parts(z), Some((h, m, _)) if h <= 23 && m <= 59)
+    z.eq_ignore_ascii_case("Z") || matches!(offset_parts(z), Some((h, m, _)) if h <= 23 && m <= 59)
 }
 
 /// Zone designator accepted by RFC 3339: `Z` or `±hh:mm` (colon mandatory).
@@ -691,7 +690,11 @@ mod tests {
             "2024-02-29T12:34:56.789+09:00",
             "2024-02-29T23:59:60Z",
         ] {
-            assert_eq!(scalar(&db, &format!("SELECT is_rfc3339('{ok}')"))?, 1, "{ok}");
+            assert_eq!(
+                scalar(&db, &format!("SELECT is_rfc3339('{ok}')"))?,
+                1,
+                "{ok}"
+            );
         }
         for bad in [
             "",
@@ -790,7 +793,11 @@ mod tests {
             "4901542032375188",
             "abc",
         ] {
-            assert_eq!(scalar(&db, &format!("SELECT is_imei('{bad}')"))?, 0, "{bad}");
+            assert_eq!(
+                scalar(&db, &format!("SELECT is_imei('{bad}')"))?,
+                0,
+                "{bad}"
+            );
         }
 
         // The last two examples hit the remainder 1 and remainder 0 branches,

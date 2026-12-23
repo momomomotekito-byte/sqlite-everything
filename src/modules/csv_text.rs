@@ -107,11 +107,7 @@ fn avx2_available() -> bool {
 /// The caller must have checked `is_x86_feature_detected!("avx2")`.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
-unsafe fn scan_special_avx2<const N: usize>(
-    bytes: &[u8],
-    from: usize,
-    needles: [u8; N],
-) -> usize {
+unsafe fn scan_special_avx2<const N: usize>(bytes: &[u8], from: usize, needles: [u8; N]) -> usize {
     use std::arch::x86_64::*;
     let n = bytes.len();
     let mut i = from;
@@ -860,10 +856,7 @@ fn push_field_count(out: &mut String, first: &mut bool, count: usize) {
 
 /// Flatten tabs and line breaks to spaces so a value stays in one TSV cell.
 pub fn tsv_escape(field: &str) -> String {
-    if !field
-        .bytes()
-        .any(|b| matches!(b, b'\t' | b'\n' | b'\r'))
-    {
+    if !field.bytes().any(|b| matches!(b, b'\t' | b'\n' | b'\r')) {
         return field.to_string();
     }
     let mut out = String::with_capacity(field.len());
@@ -950,14 +943,19 @@ mod tests {
     fn csv_parse_line_handles_crlf_bom_and_unclosed_quote() -> rusqlite::Result<()> {
         let conn = db()?;
         let crlf: String =
-            conn.query_row("SELECT csv_parse_line(?1)", params!["a,b\r\n"], |row| row.get(0))?;
+            conn.query_row("SELECT csv_parse_line(?1)", params!["a,b\r\n"], |row| {
+                row.get(0)
+            })?;
         assert_eq!(crlf, r#"["a","b"]"#);
-        let bom: String = conn.query_row("SELECT csv_parse_line(?1)", params!["\u{feff}x,y"], |row| {
-            row.get(0)
-        })?;
+        let bom: String =
+            conn.query_row("SELECT csv_parse_line(?1)", params!["\u{feff}x,y"], |row| {
+                row.get(0)
+            })?;
         assert_eq!(bom, r#"["x","y"]"#);
         let unclosed: String =
-            conn.query_row("SELECT csv_parse_line(?1)", params!["\"a,b"], |row| row.get(0))?;
+            conn.query_row("SELECT csv_parse_line(?1)", params!["\"a,b"], |row| {
+                row.get(0)
+            })?;
         assert_eq!(unclosed, r#"["a,b"]"#);
         let quoted_newline: String =
             conn.query_row("SELECT csv_parse_line(?1)", params!["\"a\nb\",c"], |row| {
@@ -983,7 +981,9 @@ mod tests {
         ];
         for &(input, expected) in cases {
             let out: String =
-                conn.query_row("SELECT csv_parse_line(?1)", params![input], |row| row.get(0))?;
+                conn.query_row("SELECT csv_parse_line(?1)", params![input], |row| {
+                    row.get(0)
+                })?;
             assert_eq!(out, expected, "input: {input:?}");
         }
         Ok(())
@@ -1019,11 +1019,10 @@ mod tests {
         let negative: Option<String> =
             conn.query_row("SELECT csv_field('a,b,c', -1)", [], |row| row.get(0))?;
         assert_eq!(negative, None);
-        let huge: Option<String> = conn.query_row(
-            "SELECT csv_field('a,b', 9223372036854775807)",
-            [],
-            |row| row.get(0),
-        )?;
+        let huge: Option<String> =
+            conn.query_row("SELECT csv_field('a,b', 9223372036854775807)", [], |row| {
+                row.get(0)
+            })?;
         assert_eq!(huge, None);
         let multibyte: String =
             conn.query_row("SELECT csv_field('日本,語', 1)", [], |row| row.get(0))?;
@@ -1064,13 +1063,15 @@ mod tests {
         assert_eq!(plain, 3);
         let empty: i64 = conn.query_row("SELECT csv_row_count('')", [], |row| row.get(0))?;
         assert_eq!(empty, 0);
-        let crlf: i64 = conn.query_row("SELECT csv_row_count(?1)", params!["a\r\nb\r\n"], |row| {
-            row.get(0)
-        })?;
+        let crlf: i64 =
+            conn.query_row("SELECT csv_row_count(?1)", params!["a\r\nb\r\n"], |row| {
+                row.get(0)
+            })?;
         assert_eq!(crlf, 2);
-        let bom_only: i64 = conn.query_row("SELECT csv_row_count(?1)", params!["\u{feff}"], |row| {
-            row.get(0)
-        })?;
+        let bom_only: i64 =
+            conn.query_row("SELECT csv_row_count(?1)", params!["\u{feff}"], |row| {
+                row.get(0)
+            })?;
         assert_eq!(bom_only, 0);
         Ok(())
     }
@@ -1078,8 +1079,9 @@ mod tests {
     #[test]
     fn csv_row_count_handles_cr_only_and_quoted_crlf() -> rusqlite::Result<()> {
         let conn = db()?;
-        let cr: i64 =
-            conn.query_row("SELECT csv_row_count(?1)", params!["a\rb\rc"], |row| row.get(0))?;
+        let cr: i64 = conn.query_row("SELECT csv_row_count(?1)", params!["a\rb\rc"], |row| {
+            row.get(0)
+        })?;
         assert_eq!(cr, 3);
         let quoted_crlf: i64 = conn.query_row(
             "SELECT csv_row_count(?1)",
@@ -1088,7 +1090,9 @@ mod tests {
         )?;
         assert_eq!(quoted_crlf, 1);
         let multibyte: i64 =
-            conn.query_row("SELECT csv_row_count(?1)", params!["日本\n語"], |row| row.get(0))?;
+            conn.query_row("SELECT csv_row_count(?1)", params!["日本\n語"], |row| {
+                row.get(0)
+            })?;
         assert_eq!(multibyte, 2);
         Ok(())
     }
@@ -1125,23 +1129,18 @@ mod tests {
             |row| row.get(0),
         )?;
         assert_eq!(json(&out), serde_json::json!([["a", "b"], ["x\ny", "z"]]));
-        let empty: String =
-            conn.query_row("SELECT csv_to_json_array('')", [], |row| row.get(0))?;
+        let empty: String = conn.query_row("SELECT csv_to_json_array('')", [], |row| row.get(0))?;
         assert_eq!(json(&empty), serde_json::json!([]));
         let crlf_bom: String = conn.query_row(
             "SELECT csv_to_json_array(?1)",
             params!["\u{feff}a,b\r\n1,2\r\n"],
             |row| row.get(0),
         )?;
-        assert_eq!(
-            json(&crlf_bom),
-            serde_json::json!([["a", "b"], ["1", "2"]])
-        );
-        let quoted_empty: String = conn.query_row(
-            "SELECT csv_to_json_array(?1)",
-            params!["\"\""],
-            |row| row.get(0),
-        )?;
+        assert_eq!(json(&crlf_bom), serde_json::json!([["a", "b"], ["1", "2"]]));
+        let quoted_empty: String =
+            conn.query_row("SELECT csv_to_json_array(?1)", params!["\"\""], |row| {
+                row.get(0)
+            })?;
         assert_eq!(json(&quoted_empty), serde_json::json!([[""]]));
         Ok(())
     }
@@ -1158,11 +1157,10 @@ mod tests {
             json(&out),
             serde_json::json!([["名前", "年齢"], ["太郎", "20"], ["花子", "19"]])
         );
-        let trailing_comma: String = conn.query_row(
-            "SELECT csv_to_json_array(?1)",
-            params!["a,b,\n"],
-            |row| row.get(0),
-        )?;
+        let trailing_comma: String =
+            conn.query_row("SELECT csv_to_json_array(?1)", params!["a,b,\n"], |row| {
+                row.get(0)
+            })?;
         assert_eq!(json(&trailing_comma), serde_json::json!([["a", "b", ""]]));
         Ok(())
     }
@@ -1187,10 +1185,11 @@ mod tests {
         let semicolon: String =
             conn.query_row("SELECT csv_detect_delimiter('a;b;c')", [], |row| row.get(0))?;
         assert_eq!(semicolon, ";");
-        let tab: String =
-            conn.query_row("SELECT csv_detect_delimiter(?1)", params!["a\tb\tc"], |row| {
-                row.get(0)
-            })?;
+        let tab: String = conn.query_row(
+            "SELECT csv_detect_delimiter(?1)",
+            params!["a\tb\tc"],
+            |row| row.get(0),
+        )?;
         assert_eq!(tab, "\t");
         let quoted: String = conn.query_row(
             "SELECT csv_detect_delimiter(?1)",
@@ -1219,11 +1218,10 @@ mod tests {
             |row| row.get(0),
         )?;
         assert_eq!(ages, "age|30");
-        let empty_field: String = conn.query_row(
-            "SELECT csv_column(?1, 1)",
-            params!["a,\nb,x"],
-            |row| row.get(0),
-        )?;
+        let empty_field: String =
+            conn.query_row("SELECT csv_column(?1, 1)", params!["a,\nb,x"], |row| {
+                row.get(0)
+            })?;
         assert_eq!(empty_field, "|x");
         let negative: String =
             conn.query_row("SELECT csv_column('a,b', -1)", [], |row| row.get(0))?;
@@ -1240,11 +1238,12 @@ mod tests {
             |row| row.get(0),
         )?;
         assert_eq!(out, "2|3|2");
-        let empty: String =
-            conn.query_row("SELECT csv_columns_count('')", [], |row| row.get(0))?;
+        let empty: String = conn.query_row("SELECT csv_columns_count('')", [], |row| row.get(0))?;
         assert_eq!(empty, "");
         let blank_line: String =
-            conn.query_row("SELECT csv_columns_count(?1)", params!["\n"], |row| row.get(0))?;
+            conn.query_row("SELECT csv_columns_count(?1)", params!["\n"], |row| {
+                row.get(0)
+            })?;
         assert_eq!(blank_line, "1");
         Ok(())
     }
@@ -1252,10 +1251,11 @@ mod tests {
     #[test]
     fn csv_escape_handles_newlines_and_multibyte() -> rusqlite::Result<()> {
         let conn = db()?;
-        let out: String =
-            conn.query_row("SELECT csv_escape(?1)", params!["日本語,テスト"], |row| {
-                row.get(0)
-            })?;
+        let out: String = conn.query_row(
+            "SELECT csv_escape(?1)",
+            params!["日本語,テスト"],
+            |row| row.get(0),
+        )?;
         assert_eq!(out, "\"日本語,テスト\"");
         let crlf: String =
             conn.query_row("SELECT csv_escape(?1)", params!["a\r\nb"], |row| row.get(0))?;

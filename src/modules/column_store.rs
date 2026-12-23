@@ -275,8 +275,10 @@ impl ColStoreTab {
         if tables > 1 {
             return Ok(false);
         }
-        for (legacy, suffix) in std::iter::once((LEGACY_META_TABLE.to_owned(), META_SUFFIX.to_owned()))
-            .chain((0..MAX_COLUMNS).map(|index| (legacy_column_table(index), format!("c{index}"))))
+        for (legacy, suffix) in
+            std::iter::once((LEGACY_META_TABLE.to_owned(), META_SUFFIX.to_owned())).chain(
+                (0..MAX_COLUMNS).map(|index| (legacy_column_table(index), format!("c{index}"))),
+            )
         {
             if exists(&legacy)? {
                 let renamed = conn.execute_batch(&format!(
@@ -621,7 +623,10 @@ impl ColStoreCursor {
                 // A NULL width (corrupt or manually edited shadow table) is
                 // treated as zero columns instead of failing the scan.
                 let ncols: Option<i64> = row.get(1)?;
-                meta.push((rowid, ncols.unwrap_or(0).clamp(0, MAX_COLUMNS as i64) as usize));
+                meta.push((
+                    rowid,
+                    ncols.unwrap_or(0).clamp(0, MAX_COLUMNS as i64) as usize,
+                ));
             }
         }
         let widest = match limit {
@@ -634,8 +639,7 @@ impl ColStoreCursor {
         };
         // Read each column table once and index it by rowid, instead of
         // running one query per row.
-        let mut columns: Vec<HashMap<i64, String>> =
-            (0..widest).map(|_| HashMap::new()).collect();
+        let mut columns: Vec<HashMap<i64, String>> = (0..widest).map(|_| HashMap::new()).collect();
         let ids: Vec<i64> = meta.iter().map(|&(rowid, _)| rowid).collect();
         for (index, column) in columns.iter_mut().enumerate() {
             match limit {
@@ -718,7 +722,10 @@ impl ColStoreCursor {
             }
             let value: Option<Option<Value>> = conn
                 .query_row(
-                    &format!("SELECT v FROM {} WHERE rowid = ?1", vtab.column_table(index)),
+                    &format!(
+                        "SELECT v FROM {} WHERE rowid = ?1",
+                        vtab.column_table(index)
+                    ),
                     params![rowid],
                     |row| row.get(0),
                 )

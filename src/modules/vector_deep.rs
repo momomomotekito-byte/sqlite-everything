@@ -329,12 +329,8 @@ fn binary_hamming(a: &[u8], b: &[u8]) -> i64 {
     let mut ca = a.chunks_exact(8);
     let mut cb = b.chunks_exact(8);
     for (wa, wb) in (&mut ca).zip(&mut cb) {
-        let xa = u64::from_le_bytes([
-            wa[0], wa[1], wa[2], wa[3], wa[4], wa[5], wa[6], wa[7],
-        ]);
-        let xb = u64::from_le_bytes([
-            wb[0], wb[1], wb[2], wb[3], wb[4], wb[5], wb[6], wb[7],
-        ]);
+        let xa = u64::from_le_bytes([wa[0], wa[1], wa[2], wa[3], wa[4], wa[5], wa[6], wa[7]]);
+        let xb = u64::from_le_bytes([wb[0], wb[1], wb[2], wb[3], wb[4], wb[5], wb[6], wb[7]]);
         total += u128::from((xa ^ xb).count_ones());
     }
     for (&x, &y) in ca.remainder().iter().zip(cb.remainder()) {
@@ -397,9 +393,7 @@ fn metric(a: &[f64], b: &[f64], name: &str) -> Option<f64> {
 
 /// Euclidean distance, accumulated with hypot so it cannot overflow.
 fn l2(a: &[f64], b: &[f64]) -> f64 {
-    a.iter()
-        .zip(b)
-        .fold(0.0f64, |acc, (x, y)| acc.hypot(x - y))
+    a.iter().zip(b).fold(0.0f64, |acc, (x, y)| acc.hypot(x - y))
 }
 
 /// Dot product.
@@ -428,10 +422,7 @@ fn cosine(a: &[f64], b: &[f64]) -> Option<f64> {
     if a.len() != b.len() {
         return None;
     }
-    let scale = a
-        .iter()
-        .chain(b)
-        .fold(0.0f64, |acc, x| acc.max(x.abs()));
+    let scale = a.iter().chain(b).fold(0.0f64, |acc, x| acc.max(x.abs()));
     if scale == 0.0 {
         return None;
     }
@@ -664,7 +655,10 @@ mod tests {
         let db = setup()?;
         assert_eq!(int(&db, "SELECT vec_int8_dot(x'0102', x'0304')")?, Some(11));
         assert_eq!(int(&db, "SELECT vec_int8_dot(x'01', x'0102')")?, None);
-        assert_eq!(real(&db, "SELECT vec_int8_l2(x'0300', x'0004')")?, Some(5.0));
+        assert_eq!(
+            real(&db, "SELECT vec_int8_l2(x'0300', x'0004')")?,
+            Some(5.0)
+        );
         assert_eq!(real(&db, "SELECT vec_int8_l2(x'01', x'0102')")?, None);
         Ok(())
     }
@@ -688,14 +682,13 @@ mod tests {
             Some("60")
         );
         assert_eq!(
-            text(
-                &db,
-                "SELECT hex(vec_binary_pack('1,0,1,0,1,0,1,0,1', 0.5))"
-            )?
-            .as_deref(),
+            text(&db, "SELECT hex(vec_binary_pack('1,0,1,0,1,0,1,0,1', 0.5))")?.as_deref(),
             Some("AA80")
         );
-        assert_eq!(int(&db, "SELECT vec_binary_hamming(x'FF', x'0F')")?, Some(4));
+        assert_eq!(
+            int(&db, "SELECT vec_binary_hamming(x'FF', x'0F')")?,
+            Some(4)
+        );
         assert_eq!(int(&db, "SELECT vec_binary_hamming(x'FF', x'FFFF')")?, None);
         Ok(())
     }
@@ -710,7 +703,9 @@ mod tests {
         // Unequal lengths are truncated to the shorter one.
         assert_eq!(binary_hamming(&a[..2], &b[..5]), 16);
         // 64 and 65 values: bit order stays MSB-first across the word edge.
-        let v: Vec<f64> = (0..65).map(|i| if i % 2 == 0 { 1.0 } else { 0.0 }).collect();
+        let v: Vec<f64> = (0..65)
+            .map(|i| if i % 2 == 0 { 1.0 } else { 0.0 })
+            .collect();
         let packed = binary_pack(&v, 0.5);
         assert_eq!(packed.len(), 9);
         assert_eq!(packed[0], 0xAA);
@@ -723,7 +718,10 @@ mod tests {
     #[test]
     fn metric_dispatch_and_validation() -> Result<()> {
         let db = setup()?;
-        assert_eq!(real(&db, "SELECT vec_metric('0,0', '3,4', 'l2')")?, Some(5.0));
+        assert_eq!(
+            real(&db, "SELECT vec_metric('0,0', '3,4', 'l2')")?,
+            Some(5.0)
+        );
         assert_eq!(
             real(&db, "SELECT vec_metric('1,0', '0,1', 'cosine')")?,
             Some(0.0)
@@ -740,16 +738,25 @@ mod tests {
             real(&db, "SELECT vec_metric('0,0', '3,-4', 'chebyshev')")?,
             Some(4.0)
         );
-        assert_eq!(real(&db, "SELECT vec_metric('1,2', '1,2', 'hamming')")?, None);
+        assert_eq!(
+            real(&db, "SELECT vec_metric('1,2', '1,2', 'hamming')")?,
+            None
+        );
         assert_eq!(real(&db, "SELECT vec_metric('1,2', '1', 'l2')")?, None);
-        assert_eq!(real(&db, "SELECT vec_metric('0,0', '1,0', 'cosine')")?, None);
+        assert_eq!(
+            real(&db, "SELECT vec_metric('0,0', '1,0', 'cosine')")?,
+            None
+        );
         Ok(())
     }
 
     #[test]
     fn metric_names_ignore_case_and_padding() -> Result<()> {
         let db = setup()?;
-        assert_eq!(real(&db, "SELECT vec_metric('0,0', '3,4', 'L2')")?, Some(5.0));
+        assert_eq!(
+            real(&db, "SELECT vec_metric('0,0', '3,4', 'L2')")?,
+            Some(5.0)
+        );
         assert_eq!(
             real(&db, "SELECT vec_metric('1,0', '0,1', ' CoSiNe ')")?,
             Some(0.0)
@@ -803,8 +810,14 @@ mod tests {
         assert_eq!(real(&db, "SELECT vec_metric('', '', 'l2')")?, None);
         assert_eq!(text(&db, "SELECT vec_center('')")?, None);
         // NaN/Inf entries are skipped, so nothing usable remains.
-        assert_eq!(real(&db, "SELECT vec_metric('NaN,Inf', '1,2', 'l2')")?, None);
-        assert_eq!(text(&db, "SELECT vec_center('NaN,1')")?.as_deref(), Some("0"));
+        assert_eq!(
+            real(&db, "SELECT vec_metric('NaN,Inf', '1,2', 'l2')")?,
+            None
+        );
+        assert_eq!(
+            text(&db, "SELECT vec_center('NaN,1')")?.as_deref(),
+            Some("0")
+        );
         // Empty BLOBs are NULL for every binary BLOB operation.
         assert_eq!(int(&db, "SELECT vec_int8_dot(x'', x'')")?, None);
         assert_eq!(int(&db, "SELECT vec_binary_hamming(x'', x'')")?, None);

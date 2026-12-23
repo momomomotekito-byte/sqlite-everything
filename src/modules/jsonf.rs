@@ -233,7 +233,6 @@ unsafe fn find_string_special_avx2(b: &[u8], from: usize) -> usize {
     find_string_special_swar(b, i)
 }
 
-
 /// Whitespace as defined by RFC 8259, skipped in 32-byte chunks when the CPU
 /// supports AVX2. The common case (no whitespace at all) stays one branch,
 /// and short runs (a space after `:`, one indent level) stay in the tight

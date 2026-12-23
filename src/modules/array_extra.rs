@@ -440,7 +440,9 @@ fn list_avg(items: &[&str]) -> rusqlite::Result<Option<f64>> {
     }
     let mut sum = 0.0f64;
     for item in items {
-        sum += parse_number(item).ok_or_else(|| not_a_number(item))?.as_f64();
+        sum += parse_number(item)
+            .ok_or_else(|| not_a_number(item))?
+            .as_f64();
     }
     if sum.is_nan() {
         return Err(err("average is not a number"));
@@ -465,7 +467,11 @@ fn list_intersect(a: &[&str], b: &[&str], sep: &str) -> String {
 /// yields NULL.
 fn list_get(items: &[&str], index: i64) -> Option<String> {
     let len = items.len() as i64;
-    let index = if index < 0 { len.saturating_add(index) } else { index };
+    let index = if index < 0 {
+        len.saturating_add(index)
+    } else {
+        index
+    };
     if index < 0 || index >= len {
         return None;
     }
@@ -511,7 +517,11 @@ fn list_reverse(items: &[&str], sep: &str) -> String {
 fn list_slice(items: &[&str], start: i64, end: i64, sep: &str) -> String {
     let len = items.len() as i64;
     let resolve = |index: i64| -> i64 {
-        let index = if index < 0 { len.saturating_add(index) } else { index };
+        let index = if index < 0 {
+            len.saturating_add(index)
+        } else {
+            index
+        };
         index.clamp(0, len)
     };
     let start = resolve(start);
@@ -588,7 +598,10 @@ mod tests {
         );
         assert_eq!(scalar::<i64>(&db, "SELECT list_contains('a,b,c', 'z')")?, 0);
         assert_eq!(scalar::<i64>(&db, "SELECT list_index('a,b,c', 'a')")?, 0);
-        assert_eq!(scalar::<i64>(&db, "SELECT list_index('a,b,a', ',', 'a')")?, 0);
+        assert_eq!(
+            scalar::<i64>(&db, "SELECT list_index('a,b,a', ',', 'a')")?,
+            0
+        );
         assert_eq!(scalar::<i64>(&db, "SELECT list_index('a,b,c', 'z')")?, -1);
         Ok(())
     }
@@ -679,10 +692,7 @@ mod tests {
             scalar::<Option<f64>>(&db, "SELECT list_max('3,1,2.5')")?,
             Some(3.0)
         );
-        assert_eq!(
-            scalar::<Option<i64>>(&db, "SELECT list_min('')")?,
-            None
-        );
+        assert_eq!(scalar::<Option<i64>>(&db, "SELECT list_min('')")?, None);
         assert_eq!(
             scalar::<Option<f64>>(&db, "SELECT list_avg('1,2,3,4')")?,
             Some(2.5)

@@ -79,18 +79,14 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
         let fill = s(ctx, 2)?;
         Ok(center_text(&text, width, &fill))
     })?;
-    db.create_scalar_function("quote_text", 1, flags(), |ctx| {
-        Ok(quote_text(&s(ctx, 0)?))
-    })?;
+    db.create_scalar_function("quote_text", 1, flags(), |ctx| Ok(quote_text(&s(ctx, 0)?)))?;
     db.create_scalar_function("unquote_text", 1, flags(), |ctx| {
         Ok(unquote_text(&s(ctx, 0)?))
     })?;
     db.create_scalar_function("common_prefix_lines", 2, flags(), |ctx| {
         Ok(common_prefix_lines(&s(ctx, 0)?, &s(ctx, 1)?))
     })?;
-    db.create_scalar_function("squish", 1, flags(), |ctx| {
-        Ok(squish(&s(ctx, 0)?))
-    })?;
+    db.create_scalar_function("squish", 1, flags(), |ctx| Ok(squish(&s(ctx, 0)?)))?;
     db.create_scalar_function("ellipsis", 2, flags(), |ctx| {
         Ok(ellipsis(&s(ctx, 0)?, count_arg(num(ctx, 1)?)))
     })?;
@@ -507,7 +503,10 @@ mod tests {
             "a\nb"
         );
         assert_eq!(
-            text(&db, "SELECT common_prefix_lines('x' || char(10) || 'y', 'z')")?,
+            text(
+                &db,
+                "SELECT common_prefix_lines('x' || char(10) || 'y', 'z')"
+            )?,
             ""
         );
         Ok(())

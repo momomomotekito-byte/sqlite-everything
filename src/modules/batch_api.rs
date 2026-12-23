@@ -447,22 +447,28 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
         })
     })?;
     db.create_scalar_function("batch_apply_sep", 3, flags(), |ctx| {
-        Ok(match (text_arg(ctx, 0), text_arg(ctx, 1), text_arg(ctx, 2)) {
-            (Some(name), Some(list), Some(sep)) => apply_list(&name, &list, &sep),
-            _ => None,
-        })
+        Ok(
+            match (text_arg(ctx, 0), text_arg(ctx, 1), text_arg(ctx, 2)) {
+                (Some(name), Some(list), Some(sep)) => apply_list(&name, &list, &sep),
+                _ => None,
+            },
+        )
     })?;
     db.create_scalar_function("batch_apply_args", 3, flags(), |ctx| {
-        Ok(match (text_arg(ctx, 0), text_arg(ctx, 1), text_arg(ctx, 2)) {
-            (Some(name), Some(list), Some(args)) => apply_args(&name, &list, &args),
-            _ => None,
-        })
+        Ok(
+            match (text_arg(ctx, 0), text_arg(ctx, 1), text_arg(ctx, 2)) {
+                (Some(name), Some(list), Some(args)) => apply_args(&name, &list, &args),
+                _ => None,
+            },
+        )
     })?;
     db.create_scalar_function("batch_zip_apply", 3, flags(), |ctx| {
-        Ok(match (text_arg(ctx, 0), text_arg(ctx, 1), text_arg(ctx, 2)) {
-            (Some(name), Some(a), Some(b)) => zip_apply(&name, &a, &b),
-            _ => None,
-        })
+        Ok(
+            match (text_arg(ctx, 0), text_arg(ctx, 1), text_arg(ctx, 2)) {
+                (Some(name), Some(a), Some(b)) => zip_apply(&name, &a, &b),
+                _ => None,
+            },
+        )
     })?;
     db.create_scalar_function("batch_sort_by", 2, flags(), |ctx| {
         Ok(match (text_arg(ctx, 0), text_arg(ctx, 1)) {
@@ -1671,7 +1677,10 @@ mod tests {
             Some("x|y")
         );
         // An empty separator cannot be split on.
-        assert_eq!(text(&db, "SELECT batch_apply_sep('lower', 'ab', '')")?, None);
+        assert_eq!(
+            text(&db, "SELECT batch_apply_sep('lower', 'ab', '')")?,
+            None
+        );
         Ok(())
     }
 
@@ -1695,7 +1704,11 @@ mod tests {
             Some("0000a|000bb")
         );
         assert_eq!(
-            text(&db, "SELECT batch_apply_args('clamp', '5|-3|12', '[0, 10]')")?.as_deref(),
+            text(
+                &db,
+                "SELECT batch_apply_args('clamp', '5|-3|12', '[0, 10]')"
+            )?
+            .as_deref(),
             Some("5|0|10")
         );
         // No extra arguments means the plain unary form.
@@ -1705,14 +1718,20 @@ mod tests {
         );
         // Wrong arity, an unknown name or malformed argument JSON is invalid.
         assert_eq!(
-            text(&db, r#"SELECT batch_apply_args('split_part', 'a-b', '["-"]')"#)?,
+            text(
+                &db,
+                r#"SELECT batch_apply_args('split_part', 'a-b', '["-"]')"#
+            )?,
             None
         );
         assert_eq!(
             text(&db, "SELECT batch_apply_args('lower', 'a', '[1]')")?,
             None
         );
-        assert_eq!(text(&db, "SELECT batch_apply_args('lower', 'a', '{')")?, None);
+        assert_eq!(
+            text(&db, "SELECT batch_apply_args('lower', 'a', '{')")?,
+            None
+        );
         assert_eq!(
             text(&db, r#"SELECT batch_apply_args('nope', 'a', '[]')"#)?,
             None
@@ -1762,7 +1781,10 @@ mod tests {
             Some("50")
         );
         // Arity mismatches and unknown names are invalid.
-        assert_eq!(text(&db, "SELECT batch_zip_apply('lower', 'a', 'b')")?, None);
+        assert_eq!(
+            text(&db, "SELECT batch_zip_apply('lower', 'a', 'b')")?,
+            None
+        );
         assert_eq!(text(&db, "SELECT batch_zip_apply('nope', 'a', 'b')")?, None);
         Ok(())
     }
@@ -1788,7 +1810,11 @@ mod tests {
         );
         // An invalid pattern is skipped like any other failed conversion.
         assert_eq!(
-            text(&db, r#"SELECT batch_apply_args('regex_match', 'abc', '["("]')"#)?.as_deref(),
+            text(
+                &db,
+                r#"SELECT batch_apply_args('regex_match', 'abc', '["("]')"#
+            )?
+            .as_deref(),
             Some("")
         );
         Ok(())
@@ -1816,8 +1842,11 @@ mod tests {
         );
         // Scalars are stringified and string escapes round-trip.
         assert_eq!(
-            text(&db, r#"SELECT batch_map_json('lower', '["A\"B", 7, true, null]')"#)?
-                .as_deref(),
+            text(
+                &db,
+                r#"SELECT batch_map_json('lower', '["A\"B", 7, true, null]')"#
+            )?
+            .as_deref(),
             Some(r#"["a\"b","7","true","null"]"#)
         );
         assert_eq!(
@@ -1838,7 +1867,11 @@ mod tests {
     fn map_object_transforms_values_and_keeps_keys() -> rusqlite::Result<()> {
         let db = setup()?;
         assert_eq!(
-            text(&db, r#"SELECT batch_map_object('upper', '{"a":"x","b":1}')"#)?.as_deref(),
+            text(
+                &db,
+                r#"SELECT batch_map_object('upper', '{"a":"x","b":1}')"#
+            )?
+            .as_deref(),
             Some(r#"{"a":"X","b":"1"}"#)
         );
         assert_eq!(
@@ -1913,11 +1946,7 @@ mod tests {
             Some("3|6")
         );
         assert_eq!(
-            text(
-                &db,
-                "SELECT batch_apply('capitalize', 'hello WORLD|ÉCOLE')"
-            )?
-            .as_deref(),
+            text(&db, "SELECT batch_apply('capitalize', 'hello WORLD|ÉCOLE')")?.as_deref(),
             Some("Hello WORLD|ÉCOLE")
         );
         assert_eq!(

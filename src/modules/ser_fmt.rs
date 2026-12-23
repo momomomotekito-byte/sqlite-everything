@@ -42,7 +42,11 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     })?;
     db.create_scalar_function("cbor_to_json", 1, flags(), |ctx| {
         Ok(blob(ctx, 0).and_then(|data| {
-            let mut reader = Cbor { data: &data, pos: 0, depth: 0 };
+            let mut reader = Cbor {
+                data: &data,
+                pos: 0,
+                depth: 0,
+            };
             let value = reader.value()?;
             if reader.pos != reader.data.len() {
                 return None;
@@ -60,7 +64,11 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     })?;
     db.create_scalar_function("msgpack_to_json", 1, flags(), |ctx| {
         Ok(blob(ctx, 0).and_then(|data| {
-            let mut reader = Msgpack { data: &data, pos: 0, depth: 0 };
+            let mut reader = Msgpack {
+                data: &data,
+                pos: 0,
+                depth: 0,
+            };
             let value = reader.value()?;
             if reader.pos != reader.data.len() {
                 return None;
@@ -186,8 +194,12 @@ impl Cbor<'_> {
         let arg = match info {
             0..=23 => Some(u64::from(info)),
             24 => Some(u64::from(self.byte()?)),
-            25 => Some(u64::from(u16::from_be_bytes(self.take(2)?.try_into().ok()?))),
-            26 => Some(u64::from(u32::from_be_bytes(self.take(4)?.try_into().ok()?))),
+            25 => Some(u64::from(u16::from_be_bytes(
+                self.take(2)?.try_into().ok()?,
+            ))),
+            26 => Some(u64::from(u32::from_be_bytes(
+                self.take(4)?.try_into().ok()?,
+            ))),
             27 => Some(u64::from_be_bytes(self.take(8)?.try_into().ok()?)),
             31 => None,
             _ => return None,
@@ -549,17 +561,20 @@ impl Msgpack<'_> {
             }
             0xcb => {
                 let bits = self.be_u64()?;
-                Number::from_f64(f64::from_bits(bits)).map_or(Some(Value::Null), |n| {
-                    Some(Value::Number(n))
-                })
+                Number::from_f64(f64::from_bits(bits))
+                    .map_or(Some(Value::Null), |n| Some(Value::Number(n)))
             }
             0xcc => Some(Value::Number(Number::from(self.byte()?))),
             0xcd => Some(Value::Number(Number::from(self.be_u16()?))),
             0xce => Some(Value::Number(Number::from(self.be_u32()?))),
             0xcf => Some(Value::Number(Number::from(self.be_u64()?))),
             0xd0 => Some(Value::Number(Number::from(i64::from(self.byte()? as i8)))),
-            0xd1 => Some(Value::Number(Number::from(i64::from(self.be_u16()? as i16)))),
-            0xd2 => Some(Value::Number(Number::from(i64::from(self.be_u32()? as i32)))),
+            0xd1 => Some(Value::Number(Number::from(
+                i64::from(self.be_u16()? as i16),
+            ))),
+            0xd2 => Some(Value::Number(Number::from(
+                i64::from(self.be_u32()? as i32),
+            ))),
             0xd3 => Some(Value::Number(Number::from(self.be_u64()? as i64))),
             0xd9 => {
                 let len = usize::from(self.byte()?);

@@ -22,21 +22,15 @@
 use crate::util::{flags, s};
 
 pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
-    db.create_scalar_function("html_title", 1, flags(), |ctx| {
-        Ok(html_title(&s(ctx, 0)?))
-    })?;
-    db.create_scalar_function("html_text", 1, flags(), |ctx| {
-        Ok(html_text(&s(ctx, 0)?))
-    })?;
+    db.create_scalar_function("html_title", 1, flags(), |ctx| Ok(html_title(&s(ctx, 0)?)))?;
+    db.create_scalar_function("html_text", 1, flags(), |ctx| Ok(html_text(&s(ctx, 0)?)))?;
     db.create_scalar_function("html_elements", 2, flags(), |ctx| {
         Ok(html_elements(&s(ctx, 0)?, &s(ctx, 1)?))
     })?;
     db.create_scalar_function("html_attr", 3, flags(), |ctx| {
         Ok(html_attr(&s(ctx, 0)?, &s(ctx, 1)?, &s(ctx, 2)?))
     })?;
-    db.create_scalar_function("html_links", 1, flags(), |ctx| {
-        Ok(html_links(&s(ctx, 0)?))
-    })?;
+    db.create_scalar_function("html_links", 1, flags(), |ctx| Ok(html_links(&s(ctx, 0)?)))?;
     db.create_scalar_function("html_meta", 2, flags(), |ctx| {
         Ok(html_meta(&s(ctx, 0)?, &s(ctx, 1)?))
     })?;
@@ -311,10 +305,43 @@ fn is_void(name: &str) -> bool {
 /// Elements rendered as blocks; used to insert word breaks in extracted text.
 fn is_block(name: &str) -> bool {
     const BLOCK: &[&str] = &[
-        "address", "article", "aside", "blockquote", "br", "dd", "div", "dl", "dt", "fieldset",
-        "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header",
-        "hr", "li", "main", "nav", "ol", "p", "pre", "section", "table", "tbody", "td", "tfoot",
-        "th", "thead", "tr", "ul",
+        "address",
+        "article",
+        "aside",
+        "blockquote",
+        "br",
+        "dd",
+        "div",
+        "dl",
+        "dt",
+        "fieldset",
+        "figcaption",
+        "figure",
+        "footer",
+        "form",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "header",
+        "hr",
+        "li",
+        "main",
+        "nav",
+        "ol",
+        "p",
+        "pre",
+        "section",
+        "table",
+        "tbody",
+        "td",
+        "tfoot",
+        "th",
+        "thead",
+        "tr",
+        "ul",
     ];
     BLOCK.iter().any(|b| name.eq_ignore_ascii_case(b))
 }
@@ -679,9 +706,7 @@ fn parse_attrs(attrs: &str) -> Vec<(String, String)> {
                     }
                 }
                 Some(_) => {
-                    let end = rest
-                        .find(|c: char| c.is_whitespace())
-                        .unwrap_or(rest.len());
+                    let end = rest.find(|c: char| c.is_whitespace()).unwrap_or(rest.len());
                     value = rest.get(..end).unwrap_or("").to_string();
                     rest = rest.get(end..).unwrap_or("");
                 }
@@ -738,7 +763,10 @@ fn decode_entity(body: &str) -> Option<char> {
         _ => {}
     }
     let digits = body.strip_prefix('#')?;
-    let code = match digits.strip_prefix('x').or_else(|| digits.strip_prefix('X')) {
+    let code = match digits
+        .strip_prefix('x')
+        .or_else(|| digits.strip_prefix('X'))
+    {
         Some(hex) => {
             if hex.is_empty() || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
                 return None;
@@ -839,10 +867,7 @@ mod tests {
             "SELECT html_table_rows('<table><tr><td>a</td><th>b</th></tr><tr><td>c</td></tr></table>')",
         )?;
         assert_eq!(rows, "a|b:c");
-        let good: i64 = one(
-            &db,
-            "SELECT html_is_well_formed('<div><p>x</p><br></div>')",
-        )?;
+        let good: i64 = one(&db, "SELECT html_is_well_formed('<div><p>x</p><br></div>')")?;
         assert_eq!(good, 1);
         let bad: i64 = one(&db, "SELECT html_is_well_formed('<div><p>x</div>')")?;
         assert_eq!(bad, 0);

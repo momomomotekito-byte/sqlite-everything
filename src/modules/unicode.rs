@@ -12,15 +12,9 @@ use crate::util::{err, flags, s};
 use rusqlite::{functions::Context, types::Value, Connection, Result};
 
 pub fn register(db: &Connection) -> Result<()> {
-    db.create_scalar_function("char_count", 1, flags(), |ctx| {
-        Ok(char_count(&s(ctx, 0)?))
-    })?;
-    db.create_scalar_function("byte_len", 1, flags(), |ctx| {
-        Ok(byte_len(&s(ctx, 0)?))
-    })?;
-    db.create_scalar_function("codepoint", 1, flags(), |ctx| {
-        Ok(codepoint(&s(ctx, 0)?))
-    })?;
+    db.create_scalar_function("char_count", 1, flags(), |ctx| Ok(char_count(&s(ctx, 0)?)))?;
+    db.create_scalar_function("byte_len", 1, flags(), |ctx| Ok(byte_len(&s(ctx, 0)?)))?;
+    db.create_scalar_function("codepoint", 1, flags(), |ctx| Ok(codepoint(&s(ctx, 0)?)))?;
     db.create_scalar_function("from_codepoint", 1, flags(), |ctx| {
         Ok(from_codepoint(int_arg(ctx, 0)?))
     })?;
@@ -51,12 +45,8 @@ pub fn register(db: &Connection) -> Result<()> {
     db.create_scalar_function("normalize_width", 1, flags(), |ctx| {
         Ok(normalize_width(&s(ctx, 0)?))
     })?;
-    db.create_scalar_function("is_cjk", 1, flags(), |ctx| {
-        Ok(is_cjk(&s(ctx, 0)?))
-    })?;
-    db.create_scalar_function("is_control", 1, flags(), |ctx| {
-        Ok(is_control(&s(ctx, 0)?))
-    })?;
+    db.create_scalar_function("is_cjk", 1, flags(), |ctx| Ok(is_cjk(&s(ctx, 0)?)))?;
+    db.create_scalar_function("is_control", 1, flags(), |ctx| Ok(is_control(&s(ctx, 0)?)))?;
     Ok(())
 }
 
@@ -572,7 +562,8 @@ mod tests {
         assert_eq!(cp, 65);
         let empty: i64 = conn.query_row("select codepoint('')", [], |r| r.get(0))?;
         assert_eq!(empty, -1);
-        let back: Option<String> = conn.query_row("select from_codepoint(26085)", [], |r| r.get(0))?;
+        let back: Option<String> =
+            conn.query_row("select from_codepoint(26085)", [], |r| r.get(0))?;
         assert_eq!(back.as_deref(), Some("日"));
         let bad: Option<String> =
             conn.query_row("select from_codepoint(1114112)", [], |r| r.get(0))?;
@@ -585,11 +576,10 @@ mod tests {
         let conn = db()?;
         let list: String = conn.query_row("select to_codepoints('ABC')", [], |r| r.get(0))?;
         assert_eq!(list, "65 66 67");
-        let text: String = conn.query_row(
-            "select from_codepoints('72 105 9999999 33')",
-            [],
-            |r| r.get(0),
-        )?;
+        let text: String =
+            conn.query_row("select from_codepoints('72 105 9999999 33')", [], |r| {
+                r.get(0)
+            })?;
         assert_eq!(text, "Hi!"); // the invalid code point is skipped
         Ok(())
     }
@@ -647,9 +637,10 @@ mod tests {
         let text: Option<String> =
             conn.query_row("select from_codepoint('26085')", [], |r| r.get(0))?;
         assert_eq!(text.as_deref(), Some("日"));
-        let real: Option<String> = conn.query_row("select from_codepoint(65.9)", [], |r| r.get(0))?;
+        let real: Option<String> =
+            conn.query_row("select from_codepoint(65.9)", [], |r| r.get(0))?;
         assert_eq!(real.as_deref(), Some("A")); // 65.9 truncates to 65
-        // Surrogate, negative and out-of-Unicode values give SQL NULL.
+                                                // Surrogate, negative and out-of-Unicode values give SQL NULL.
         let surrogate: Option<String> =
             conn.query_row("select from_codepoint(55296)", [], |r| r.get(0))?;
         assert_eq!(surrogate, None); // 0xD800 is not a scalar value
@@ -657,11 +648,8 @@ mod tests {
             conn.query_row("select from_codepoint(-1)", [], |r| r.get(0))?;
         assert_eq!(negative, None);
         // Non-numeric TEXT is an error, not a panic.
-        let bad = conn.query_row::<Option<String>, _, _>(
-            "select from_codepoint('abc')",
-            [],
-            |r| r.get(0),
-        );
+        let bad = conn
+            .query_row::<Option<String>, _, _>("select from_codepoint('abc')", [], |r| r.get(0));
         assert!(bad.is_err());
         Ok(())
     }
@@ -676,8 +664,7 @@ mod tests {
         // i64::MIN must not overflow when negated.
         let min: String = conn.query_row("select char_at('abc', ?1)", [i64::MIN], |r| r.get(0))?;
         assert_eq!(min, "");
-        let huge: String =
-            conn.query_row("select char_at('abc', ?1)", [i64::MAX], |r| r.get(0))?;
+        let huge: String = conn.query_row("select char_at('abc', ?1)", [i64::MAX], |r| r.get(0))?;
         assert_eq!(huge, "");
         Ok(())
     }
@@ -685,15 +672,17 @@ mod tests {
     #[test]
     fn width_conversion() -> Result<()> {
         let conn = db()?;
-        let call = |sql: &str, arg: &str| -> Result<String> {
-            conn.query_row(sql, [arg], |r| r.get(0))
-        };
+        let call =
+            |sql: &str, arg: &str| -> Result<String> { conn.query_row(sql, [arg], |r| r.get(0)) };
         assert_eq!(
             call("select to_fullwidth(?1)", "A 1?")?,
             "\u{FF21}\u{3000}\u{FF11}\u{FF1F}"
         );
         assert_eq!(
-            call("select to_halfwidth(?1)", "\u{FF21}\u{3000}\u{FF11}\u{FF1F}")?,
+            call(
+                "select to_halfwidth(?1)",
+                "\u{FF21}\u{3000}\u{FF11}\u{FF1F}"
+            )?,
             "A 1?"
         );
         // normalize_width folds ASCII-width forms but keeps kana and punctuation.

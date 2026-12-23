@@ -423,7 +423,10 @@ mod tests {
 
         // Extensions: hidden files have none, multi-dot names and trailing
         // dots follow std::path.
-        assert_eq!(t("SELECT path_ext('archive.tar.gz')").as_deref(), Some("gz"));
+        assert_eq!(
+            t("SELECT path_ext('archive.tar.gz')").as_deref(),
+            Some("gz")
+        );
         assert_eq!(
             t("SELECT path_stem('archive.tar.gz')").as_deref(),
             Some("archive.tar")
@@ -452,7 +455,10 @@ mod tests {
             t(r"SELECT path_filename('C:\x\y.txt')").as_deref(),
             Some("y.txt")
         );
-        assert_eq!(t(r"SELECT path_dir('C:\x\y.txt')").as_deref(), Some(r"C:\x"));
+        assert_eq!(
+            t(r"SELECT path_dir('C:\x\y.txt')").as_deref(),
+            Some(r"C:\x")
+        );
         assert_eq!(t(r"SELECT path_dir('C:\x')").as_deref(), Some(r"C:\"));
         assert_eq!(
             t(r"SELECT path_dir('\\server\share\f')").as_deref(),
@@ -501,7 +507,10 @@ mod tests {
         let native = std::path::MAIN_SEPARATOR.to_string();
 
         assert_eq!(t("SELECT path_join('a/b', 'c')").as_deref(), Some("a/b/c"));
-        assert_eq!(t(r"SELECT path_join('a\b', 'c')").as_deref(), Some(r"a\b\c"));
+        assert_eq!(
+            t(r"SELECT path_join('a\b', 'c')").as_deref(),
+            Some(r"a\b\c")
+        );
         assert_eq!(t("SELECT path_join('a', '')").as_deref(), Some("a"));
         assert_eq!(t("SELECT path_join('', 'b')").as_deref(), Some("b"));
         assert_eq!(t("SELECT path_join('a', '/b')").as_deref(), Some("/b"));

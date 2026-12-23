@@ -461,10 +461,7 @@ mod tests {
     fn ascii_runs_are_single_lowercase_tokens() {
         assert_eq!(
             tokens("Hello Rust2024"),
-            vec![
-                ("hello".to_string(), 0, 5),
-                ("rust2024".to_string(), 6, 14),
-            ]
+            vec![("hello".to_string(), 0, 5), ("rust2024".to_string(), 6, 14),]
         );
     }
 

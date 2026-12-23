@@ -61,9 +61,7 @@ impl Container {
     fn contains(&self, low: u16) -> bool {
         match self {
             Container::Array(v) => v.binary_search(&low).is_ok(),
-            Container::Bitmap(w) => {
-                w[low as usize / 64] & (1u64 << (low % 64)) != 0
-            }
+            Container::Bitmap(w) => w[low as usize / 64] & (1u64 << (low % 64)) != 0,
             Container::Run(r) => r.iter().any(|&(a, b)| a <= low && low <= b),
         }
     }
@@ -144,11 +142,7 @@ impl Container {
             Container::Bitmap(w) => {
                 let word = low as usize / 64;
                 let rem = low % 64;
-                let mask = if rem == 63 {
-                    0
-                } else {
-                    u64::MAX << (rem + 1)
-                };
+                let mask = if rem == 63 { 0 } else { u64::MAX << (rem + 1) };
                 let x = w[word] & mask;
                 if x != 0 {
                     return Some((word * 64) as u16 + x.trailing_zeros() as u16);
@@ -326,7 +320,9 @@ fn serialize(entries: &[(u16, Container)]) -> Vec<u8> {
         };
         out.extend_from_slice(&count.to_le_bytes());
         match c {
-            Container::Array(v) => v.iter().for_each(|x| out.extend_from_slice(&x.to_le_bytes())),
+            Container::Array(v) => v
+                .iter()
+                .for_each(|x| out.extend_from_slice(&x.to_le_bytes())),
             Container::Bitmap(w) => {
                 // Only the non-zero prefix is stored: the tail is implied.
                 let words = w.iter().rposition(|&x| x != 0).map_or(0, |i| i + 1);
@@ -376,7 +372,9 @@ fn parse(bytes: &[u8]) -> Result<Vec<(u16, Container)>> {
     while i < bytes.len() {
         let key = read_u16(bytes, i).ok_or_else(|| err("truncated bitmap container"))?;
         i += 2;
-        let tag = *bytes.get(i).ok_or_else(|| err("truncated bitmap container"))?;
+        let tag = *bytes
+            .get(i)
+            .ok_or_else(|| err("truncated bitmap container"))?;
         i += 1;
         let card = read_u32(bytes, i).ok_or_else(|| err("truncated bitmap container"))?;
         i += 4;
@@ -402,8 +400,8 @@ fn parse(bytes: &[u8]) -> Result<Vec<(u16, Container)>> {
                 Container::Array(v)
             }
             1 => {
-                let words = read_u32(bytes, i).ok_or_else(|| err("truncated bitmap container"))?
-                    as usize;
+                let words =
+                    read_u32(bytes, i).ok_or_else(|| err("truncated bitmap container"))? as usize;
                 i += 4;
                 if words > BITMAP_WORDS || i + words * 8 > bytes.len() {
                     return Err(err("truncated bitmap container"));
@@ -584,8 +582,12 @@ fn op_containers(op: BinOp, a: Option<&Container>, b: Option<&Container>) -> Opt
         }
         return normalize(Container::Array(out));
     }
-    let wa = a.map(container_words).unwrap_or_else(|| Box::new([0u64; BITMAP_WORDS]));
-    let wb = b.map(container_words).unwrap_or_else(|| Box::new([0u64; BITMAP_WORDS]));
+    let wa = a
+        .map(container_words)
+        .unwrap_or_else(|| Box::new([0u64; BITMAP_WORDS]));
+    let wb = b
+        .map(container_words)
+        .unwrap_or_else(|| Box::new([0u64; BITMAP_WORDS]));
     let mut out = Box::new([0u64; BITMAP_WORDS]);
     for i in 0..BITMAP_WORDS {
         out[i] = apply_word(op, wa[i], wb[i]);
@@ -719,7 +721,11 @@ fn range_bitmap(start: i64, end: i64) -> Result<Vec<u8>> {
     let last_key = ((end - 1) >> 16) as u16;
     for key in first_key..=last_key {
         let lo = if key == first_key { start as u16 } else { 0 };
-        let hi = if key == last_key { (end - 1) as u16 } else { u16::MAX };
+        let hi = if key == last_key {
+            (end - 1) as u16
+        } else {
+            u16::MAX
+        };
         if let Some(c) = normalize(Container::Run(vec![(lo, hi)])) {
             out.push((key, c));
         }
@@ -758,7 +764,9 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("bitmap_and", 2, flags(), |ctx| binary_op(ctx, BinOp::And))?;
     db.create_scalar_function("bitmap_or", 2, flags(), |ctx| binary_op(ctx, BinOp::Or))?;
     db.create_scalar_function("bitmap_xor", 2, flags(), |ctx| binary_op(ctx, BinOp::Xor))?;
-    db.create_scalar_function("bitmap_andnot", 2, flags(), |ctx| binary_op(ctx, BinOp::AndNot))?;
+    db.create_scalar_function("bitmap_andnot", 2, flags(), |ctx| {
+        binary_op(ctx, BinOp::AndNot)
+    })?;
     db.create_scalar_function("bitmap_popcount", 1, flags(), |ctx| {
         Ok(to_i64(popcount(&bitmap_arg(ctx, 0)?)))
     })?;
@@ -807,9 +815,17 @@ mod tests {
     #[test]
     fn containers_round_trip() -> rusqlite::Result<()> {
         let conn = db()?;
-        let list: String = conn.query_row("select bitmap_to_list(bitmap_from_list('1,5,9'))", [], |r| r.get(0))?;
+        let list: String = conn.query_row(
+            "select bitmap_to_list(bitmap_from_list('1,5,9'))",
+            [],
+            |r| r.get(0),
+        )?;
         assert_eq!(list, "1|5|9");
-        let dense: i64 = conn.query_row("select bitmap_popcount(bitmap_from_range(0, 100000))", [], |r| r.get(0))?;
+        let dense: i64 = conn.query_row(
+            "select bitmap_popcount(bitmap_from_range(0, 100000))",
+            [],
+            |r| r.get(0),
+        )?;
         assert_eq!(dense, 100000);
         Ok(())
     }
@@ -817,11 +833,23 @@ mod tests {
     #[test]
     fn rank_select_and_next() -> rusqlite::Result<()> {
         let conn = db()?;
-        let rank: i64 = conn.query_row("select bitmap_rank(bitmap_from_list('1,5,9'), 5)", [], |r| r.get(0))?;
+        let rank: i64 = conn.query_row(
+            "select bitmap_rank(bitmap_from_list('1,5,9'), 5)",
+            [],
+            |r| r.get(0),
+        )?;
         assert_eq!(rank, 2);
-        let sel: i64 = conn.query_row("select bitmap_select(bitmap_from_list('1,5,9'), 2)", [], |r| r.get(0))?;
+        let sel: i64 = conn.query_row(
+            "select bitmap_select(bitmap_from_list('1,5,9'), 2)",
+            [],
+            |r| r.get(0),
+        )?;
         assert_eq!(sel, 9);
-        let next: i64 = conn.query_row("select bitmap_next_set(bitmap_from_list('1,5,9'), 5)", [], |r| r.get(0))?;
+        let next: i64 = conn.query_row(
+            "select bitmap_next_set(bitmap_from_list('1,5,9'), 5)",
+            [],
+            |r| r.get(0),
+        )?;
         assert_eq!(next, 9);
         Ok(())
     }

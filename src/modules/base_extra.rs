@@ -61,12 +61,8 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("base62_decode", 1, flags(), |ctx| {
         Ok(base62_decode(&s(ctx, 0)?))
     })?;
-    db.create_scalar_function("z85_encode", 1, flags(), |ctx| {
-        Ok(z85_encode(&s(ctx, 0)?))
-    })?;
-    db.create_scalar_function("z85_decode", 1, flags(), |ctx| {
-        Ok(z85_decode(&s(ctx, 0)?))
-    })?;
+    db.create_scalar_function("z85_encode", 1, flags(), |ctx| Ok(z85_encode(&s(ctx, 0)?)))?;
+    db.create_scalar_function("z85_decode", 1, flags(), |ctx| Ok(z85_decode(&s(ctx, 0)?)))?;
     db.create_scalar_function("base45_encode", 1, flags(), |ctx| {
         Ok(base45_encode(&s(ctx, 0)?))
     })?;
@@ -207,9 +203,7 @@ fn radix_encode(data: &[u8], alphabet: &[u8]) -> String {
     }
     let zeros = data.iter().take_while(|&&b| b == 0).count();
     if zeros == data.len() {
-        return std::iter::repeat(alphabet[0] as char)
-            .take(zeros)
-            .collect();
+        return std::iter::repeat(alphabet[0] as char).take(zeros).collect();
     }
     let body = &data[zeros..];
     let mut limbs: Vec<u32> = Vec::with_capacity(body.len() / 4 + 1);
@@ -325,7 +319,8 @@ fn radix_decode(text: &str, alphabet: &[u8], fold_ascii_case: bool) -> Option<St
         }
         i += take;
     }
-    let mut decoded: Vec<u8> = Vec::with_capacity(zeros.saturating_add(limbs.len().saturating_mul(4)));
+    let mut decoded: Vec<u8> =
+        Vec::with_capacity(zeros.saturating_add(limbs.len().saturating_mul(4)));
     decoded.resize(zeros, 0);
     if let Some(highest) = limbs.iter().rposition(|&l| l != 0) {
         let top = limbs[highest];
@@ -605,7 +600,10 @@ mod tests {
     #[test]
     fn base36_round_trip_and_invalid_input() -> rusqlite::Result<()> {
         let db = db()?;
-        assert_eq!(text(&db, "select base36_encode('1')")?.as_deref(), Some("1d"));
+        assert_eq!(
+            text(&db, "select base36_encode('1')")?.as_deref(),
+            Some("1d")
+        );
         assert_eq!(
             text(&db, "select base36_encode('abc')")?.as_deref(),
             Some("3ssir")
@@ -637,12 +635,27 @@ mod tests {
     #[test]
     fn base62_round_trip_and_case_sensitivity() -> rusqlite::Result<()> {
         let db = db()?;
-        assert_eq!(text(&db, "select base62_encode('1')")?.as_deref(), Some("n"));
-        assert_eq!(text(&db, "select base62_encode('a')")?.as_deref(), Some("1Z"));
-        assert_eq!(text(&db, "select base62_decode('1Z')")?.as_deref(), Some("a"));
+        assert_eq!(
+            text(&db, "select base62_encode('1')")?.as_deref(),
+            Some("n")
+        );
+        assert_eq!(
+            text(&db, "select base62_encode('a')")?.as_deref(),
+            Some("1Z")
+        );
+        assert_eq!(
+            text(&db, "select base62_decode('1Z')")?.as_deref(),
+            Some("a")
+        );
         // Base62 is case-sensitive: 'z' (61) and 'Z' (35) are different digits.
-        assert_eq!(text(&db, "select base62_decode('z')")?.as_deref(), Some("="));
-        assert_eq!(text(&db, "select base62_decode('Z')")?.as_deref(), Some("#"));
+        assert_eq!(
+            text(&db, "select base62_decode('z')")?.as_deref(),
+            Some("=")
+        );
+        assert_eq!(
+            text(&db, "select base62_decode('Z')")?.as_deref(),
+            Some("#")
+        );
         // Characters outside the alphabet yield NULL.
         assert_eq!(text(&db, "select base62_decode('a-b')")?, None);
         // Arbitrary UTF-8 text survives a round trip.

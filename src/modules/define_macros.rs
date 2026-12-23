@@ -136,7 +136,9 @@ fn call_body(ctx: &mut Context<'_>, body: &str) -> Result<Value> {
     let mut stmt = conn.prepare(&sql)?;
     let argc = ctx.len();
     let params = stmt.parameter_count();
-    let values: Vec<Value> = (0..argc).map(|i| value_ref_to_value(ctx.get_raw(i))).collect();
+    let values: Vec<Value> = (0..argc)
+        .map(|i| value_ref_to_value(ctx.get_raw(i)))
+        .collect();
     if params > argc {
         return Err(err("wrong number of arguments to function"));
     }
@@ -161,7 +163,10 @@ pub fn register(db: &Connection) -> Result<()> {
         let db_handle = unsafe { conn.handle() } as usize;
         {
             let mut macros = lock();
-            let per_db = macros.iter().filter(|(handle, _, _)| *handle == db_handle).count();
+            let per_db = macros
+                .iter()
+                .filter(|(handle, _, _)| *handle == db_handle)
+                .count();
             match macros
                 .iter_mut()
                 .find(|(handle, n, _)| *handle == db_handle && *n == name)

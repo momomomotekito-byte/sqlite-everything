@@ -999,7 +999,10 @@ mod tests {
         // only second-order exact (the longitude spread shrinks the
         // horizontal component by cos of half the span), the longitude is
         // exact by symmetry.
-        let c = text(&db, "select polygon_centroid('35,139;35,140;36,140;36,139')")?;
+        let c = text(
+            &db,
+            "select polygon_centroid('35,139;35,140;36,140;36,139')",
+        )?;
         let (lat, lon) = split_pair(&c);
         assert!((lat - 35.5).abs() < 1e-2, "lat: {lat}");
         assert!((lon - 139.5).abs() < 1e-9, "lon: {lon}");
@@ -1012,11 +1015,10 @@ mod tests {
         assert!((lat - 5.0).abs() < 1e-2, "lat: {lat}");
         assert!(lon.abs() > 179.0, "lon: {lon}");
         // A ring symmetric about the sphere's centre has no centroid.
-        let none: Option<String> = db.query_row(
-            "select polygon_centroid('0,0;0,120;0,240')",
-            [],
-            |row| row.get(0),
-        )?;
+        let none: Option<String> =
+            db.query_row("select polygon_centroid('0,0;0,120;0,240')", [], |row| {
+                row.get(0)
+            })?;
         assert_eq!(none, None);
         // A degenerate (collinear) ring still has a direction.
         let c = text(&db, "select polygon_centroid('0,0;0,1;0,2')")?;
@@ -1028,11 +1030,8 @@ mod tests {
         let (lat, _) = split_pair(&c);
         assert!((lat - 90.0).abs() < 1e-9, "lat: {lat}");
         // Malformed polygons are NULL, never an error.
-        let none: Option<String> = db.query_row(
-            "select polygon_centroid('0,0;1,1')",
-            [],
-            |row| row.get(0),
-        )?;
+        let none: Option<String> =
+            db.query_row("select polygon_centroid('0,0;1,1')", [], |row| row.get(0))?;
         assert_eq!(none, None);
         Ok(())
     }

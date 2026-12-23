@@ -57,9 +57,7 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("easter_date", 1, flags(), |ctx| {
         Ok(easter_date(int(ctx, 0)?))
     })?;
-    db.create_scalar_function("iso_week", 1, flags(), |ctx| {
-        Ok(iso_week(int(ctx, 0)?))
-    })?;
+    db.create_scalar_function("iso_week", 1, flags(), |ctx| Ok(iso_week(int(ctx, 0)?)))?;
     db.create_scalar_function("quarter_of_year", 1, flags(), |ctx| {
         Ok(quarter_of_year(int(ctx, 0)?))
     })?;
@@ -581,7 +579,10 @@ mod tests {
         assert_eq!(int_at(&db, sun)?, Some(0));
         assert_eq!(int_at(&db, mon)?, Some(1));
         // Out-of-range timestamps yield NULL.
-        assert_eq!(int_at(&db, "select is_business_day(9223372036854775807)")?, None);
+        assert_eq!(
+            int_at(&db, "select is_business_day(9223372036854775807)")?,
+            None
+        );
         Ok(())
     }
 
@@ -590,7 +591,10 @@ mod tests {
         let db = setup()?;
         let fri_noon = "select datetime(next_business_day(cast(strftime('%s','2026-12-18 12:00:00') as integer)), 'unixepoch')";
         let sat = "select datetime(next_business_day(cast(strftime('%s','2026-12-19') as integer)), 'unixepoch')";
-        assert_eq!(text_at(&db, fri_noon)?, Some("2026-12-21 00:00:00".to_string()));
+        assert_eq!(
+            text_at(&db, fri_noon)?,
+            Some("2026-12-21 00:00:00".to_string())
+        );
         assert_eq!(text_at(&db, sat)?, Some("2026-12-21 00:00:00".to_string()));
         Ok(())
     }
@@ -601,11 +605,23 @@ mod tests {
         let fri_plus_one = "select datetime(add_business_days(cast(strftime('%s','2026-12-18 15:30:00') as integer), 1), 'unixepoch')";
         let mon_minus_one = "select datetime(add_business_days(cast(strftime('%s','2026-12-21 09:00:00') as integer), -1), 'unixepoch')";
         let sat_plus_one = "select datetime(add_business_days(cast(strftime('%s','2026-12-19 08:00:00') as integer), 1), 'unixepoch')";
-        assert_eq!(text_at(&db, fri_plus_one)?, Some("2026-12-21 15:30:00".to_string()));
-        assert_eq!(text_at(&db, mon_minus_one)?, Some("2026-12-18 09:00:00".to_string()));
-        assert_eq!(text_at(&db, sat_plus_one)?, Some("2026-12-21 08:00:00".to_string()));
+        assert_eq!(
+            text_at(&db, fri_plus_one)?,
+            Some("2026-12-21 15:30:00".to_string())
+        );
+        assert_eq!(
+            text_at(&db, mon_minus_one)?,
+            Some("2026-12-18 09:00:00".to_string())
+        );
+        assert_eq!(
+            text_at(&db, sat_plus_one)?,
+            Some("2026-12-21 08:00:00".to_string())
+        );
         // n = 0 is the identity.
-        assert_eq!(int_at(&db, "select add_business_days(1700000000, 0)")?, Some(1700000000));
+        assert_eq!(
+            int_at(&db, "select add_business_days(1700000000, 0)")?,
+            Some(1700000000)
+        );
         Ok(())
     }
 
@@ -624,9 +640,18 @@ mod tests {
     #[test]
     fn easter_date_matches_known_years() -> rusqlite::Result<()> {
         let db = setup()?;
-        assert_eq!(text_at(&db, "select easter_date(2024)")?, Some("2024-03-31".to_string()));
-        assert_eq!(text_at(&db, "select easter_date(2025)")?, Some("2025-04-20".to_string()));
-        assert_eq!(text_at(&db, "select easter_date(2026)")?, Some("2026-04-05".to_string()));
+        assert_eq!(
+            text_at(&db, "select easter_date(2024)")?,
+            Some("2024-03-31".to_string())
+        );
+        assert_eq!(
+            text_at(&db, "select easter_date(2025)")?,
+            Some("2025-04-20".to_string())
+        );
+        assert_eq!(
+            text_at(&db, "select easter_date(2026)")?,
+            Some("2026-04-05".to_string())
+        );
         assert_eq!(text_at(&db, "select easter_date(0)")?, None);
         Ok(())
     }
@@ -647,13 +672,34 @@ mod tests {
     fn add_business_days_rejects_out_of_range_inputs() -> rusqlite::Result<()> {
         let db = setup()?;
         // Out-of-range timestamps and huge shifts yield NULL, never panic.
-        assert_eq!(int_at(&db, "select add_business_days(9223372036854775807, 1)")?, None);
-        assert_eq!(int_at(&db, "select add_business_days(-9223372036854775807 - 1, -1)")?, None);
-        assert_eq!(int_at(&db, "select add_business_days(0, 9223372036854775807)")?, None);
-        assert_eq!(int_at(&db, "select add_business_days(0, -9223372036854775807 - 1)")?, None);
-        assert_eq!(int_at(&db, "select business_days_between(0, 9223372036854775807)")?, None);
+        assert_eq!(
+            int_at(&db, "select add_business_days(9223372036854775807, 1)")?,
+            None
+        );
+        assert_eq!(
+            int_at(
+                &db,
+                "select add_business_days(-9223372036854775807 - 1, -1)"
+            )?,
+            None
+        );
+        assert_eq!(
+            int_at(&db, "select add_business_days(0, 9223372036854775807)")?,
+            None
+        );
+        assert_eq!(
+            int_at(&db, "select add_business_days(0, -9223372036854775807 - 1)")?,
+            None
+        );
+        assert_eq!(
+            int_at(&db, "select business_days_between(0, 9223372036854775807)")?,
+            None
+        );
         // A negative (pre-1970) timestamp still works.
-        assert_eq!(int_at(&db, "select add_business_days(-86400, 0)")?, Some(-86400));
+        assert_eq!(
+            int_at(&db, "select add_business_days(-86400, 0)")?,
+            Some(-86400)
+        );
         Ok(())
     }
 
@@ -673,8 +719,14 @@ mod tests {
         // 1900 is not a leap year, 2000 is.
         assert_eq!(int_at(&db, century)?, Some(0));
         assert_eq!(int_at(&db, y2000)?, Some(1));
-        assert_eq!(int_at(&db, "select quarter_of_year(9223372036854775807)")?, None);
-        assert_eq!(int_at(&db, "select is_leap_year_ts(9223372036854775807)")?, None);
+        assert_eq!(
+            int_at(&db, "select quarter_of_year(9223372036854775807)")?,
+            None
+        );
+        assert_eq!(
+            int_at(&db, "select is_leap_year_ts(9223372036854775807)")?,
+            None
+        );
         Ok(())
     }
 
@@ -723,11 +775,20 @@ mod tests {
         let dec21 = "select datetime(business_date_add_months(cast(strftime('%s','2026-12-21 09:00:00') as integer), -1), 'unixepoch')";
         // n = 0 is the identity, even on a weekend.
         let sat = "select business_date_add_months(cast(strftime('%s','2026-12-19 08:00:00') as integer), 0)";
-        assert_eq!(text_at(&db, jan31)?, Some("2026-03-02 15:00:00".to_string()));
-        assert_eq!(text_at(&db, dec21)?, Some("2026-11-20 09:00:00".to_string()));
+        assert_eq!(
+            text_at(&db, jan31)?,
+            Some("2026-03-02 15:00:00".to_string())
+        );
+        assert_eq!(
+            text_at(&db, dec21)?,
+            Some("2026-11-20 09:00:00".to_string())
+        );
         assert_eq!(
             int_at(&db, sat)?,
-            int_at(&db, "select cast(strftime('%s','2026-12-19 08:00:00') as integer)")?
+            int_at(
+                &db,
+                "select cast(strftime('%s','2026-12-19 08:00:00') as integer)"
+            )?
         );
         Ok(())
     }
@@ -745,17 +806,32 @@ mod tests {
         let sat = "cast(strftime('%s','1969-12-27 08:00:00') as integer)";
         let back = format!("select datetime(add_business_days({sat}, -1), 'unixepoch')");
         let forward = format!("select datetime(add_business_days({sat}, 1), 'unixepoch')");
-        assert_eq!(text_at(&db, &back)?, Some("1969-12-26 08:00:00".to_string()));
-        assert_eq!(text_at(&db, &forward)?, Some("1969-12-29 08:00:00".to_string()));
+        assert_eq!(
+            text_at(&db, &back)?,
+            Some("1969-12-26 08:00:00".to_string())
+        );
+        assert_eq!(
+            text_at(&db, &forward)?,
+            Some("1969-12-29 08:00:00".to_string())
+        );
         // Wednesday 1969-12-31 + 1 business day = Thursday 1970-01-01 (ts 0).
         assert_eq!(int_at(&db, "select add_business_days(-86400, 1)")?, Some(0));
         // Monday 1969-12-29 .. Friday 1970-01-02 = 5 weekdays.
-        assert_eq!(int_at(&db, "select business_days_between(-259200, 86400)")?, Some(5));
-        assert_eq!(text_at(&db, "select iso_week(-86400)")?, Some("1970-W01".to_string()));
+        assert_eq!(
+            int_at(&db, "select business_days_between(-259200, 86400)")?,
+            Some(5)
+        );
+        assert_eq!(
+            text_at(&db, "select iso_week(-86400)")?,
+            Some("1970-W01".to_string())
+        );
         assert_eq!(int_at(&db, "select quarter_of_year(-86400)")?, Some(4));
         assert_eq!(int_at(&db, "select fiscal_year(-86400, 4)")?, Some(1969));
         assert_eq!(
-            int_at(&db, "select is_leap_year_ts(cast(strftime('%s','1968-02-29') as integer))")?,
+            int_at(
+                &db,
+                "select is_leap_year_ts(cast(strftime('%s','1968-02-29') as integer))"
+            )?,
             Some(1)
         );
         Ok(())
@@ -770,10 +846,22 @@ mod tests {
         let sat_forward = format!("select datetime(add_business_days({sat}, 1), 'unixepoch')");
         let sun_back = format!("select datetime(add_business_days({sun}, -1), 'unixepoch')");
         let sun_forward = format!("select datetime(add_business_days({sun}, 1), 'unixepoch')");
-        assert_eq!(text_at(&db, &sat_back)?, Some("2026-12-18 10:00:00".to_string()));
-        assert_eq!(text_at(&db, &sat_forward)?, Some("2026-12-21 10:00:00".to_string()));
-        assert_eq!(text_at(&db, &sun_back)?, Some("2026-12-18 10:00:00".to_string()));
-        assert_eq!(text_at(&db, &sun_forward)?, Some("2026-12-21 10:00:00".to_string()));
+        assert_eq!(
+            text_at(&db, &sat_back)?,
+            Some("2026-12-18 10:00:00".to_string())
+        );
+        assert_eq!(
+            text_at(&db, &sat_forward)?,
+            Some("2026-12-21 10:00:00".to_string())
+        );
+        assert_eq!(
+            text_at(&db, &sun_back)?,
+            Some("2026-12-18 10:00:00".to_string())
+        );
+        assert_eq!(
+            text_at(&db, &sun_forward)?,
+            Some("2026-12-21 10:00:00".to_string())
+        );
         // n = 0 never moves, weekend or not.
         assert_eq!(
             int_at(&db, &format!("select add_business_days({sat}, 0) = {sat}"))?,
@@ -841,26 +929,28 @@ mod tests {
         let db = setup()?;
         let day = |d: &str| format!("cast(strftime('%s','{d}') as integer)");
         // A single day counts 0 on weekends and 1 on weekdays.
-        for (date, want) in [
-            ("2026-12-19", 0),
-            ("2026-12-20", 0),
-            ("2026-12-21", 1),
-        ] {
-            let sql = format!(
-                "select business_days_between({}, {})",
-                day(date),
-                day(date)
-            );
+        for (date, want) in [("2026-12-19", 0), ("2026-12-20", 0), ("2026-12-21", 1)] {
+            let sql = format!("select business_days_between({}, {})", day(date), day(date));
             assert_eq!(int_at(&db, &sql)?, Some(want), "{date}");
         }
         // Monday..Sunday is one full week.
         assert_eq!(
-            int_at(&db, &format!("select business_days_between({}, {})", day("2026-12-14"), day("2026-12-20")))?,
+            int_at(
+                &db,
+                &format!(
+                    "select business_days_between({}, {})",
+                    day("2026-12-14"),
+                    day("2026-12-20")
+                )
+            )?,
             Some(5)
         );
         // The whole representable range.
         assert_eq!(
-            int_at(&db, "select business_days_between(-8334601228800, 8210266876799)")?,
+            int_at(
+                &db,
+                "select business_days_between(-8334601228800, 8210266876799)"
+            )?,
             Some(136779663)
         );
         Ok(())
@@ -888,14 +978,35 @@ mod tests {
     fn easter_date_boundaries() -> rusqlite::Result<()> {
         let db = setup()?;
         // Earliest possible Easter (March 22) and latest (April 25).
-        assert_eq!(text_at(&db, "select easter_date(1818)")?, Some("1818-03-22".to_string()));
-        assert_eq!(text_at(&db, "select easter_date(2285)")?, Some("2285-03-22".to_string()));
-        assert_eq!(text_at(&db, "select easter_date(1943)")?, Some("1943-04-25".to_string()));
-        assert_eq!(text_at(&db, "select easter_date(2000)")?, Some("2000-04-23".to_string()));
-        assert_eq!(text_at(&db, "select easter_date(1900)")?, Some("1900-04-15".to_string()));
+        assert_eq!(
+            text_at(&db, "select easter_date(1818)")?,
+            Some("1818-03-22".to_string())
+        );
+        assert_eq!(
+            text_at(&db, "select easter_date(2285)")?,
+            Some("2285-03-22".to_string())
+        );
+        assert_eq!(
+            text_at(&db, "select easter_date(1943)")?,
+            Some("1943-04-25".to_string())
+        );
+        assert_eq!(
+            text_at(&db, "select easter_date(2000)")?,
+            Some("2000-04-23".to_string())
+        );
+        assert_eq!(
+            text_at(&db, "select easter_date(1900)")?,
+            Some("1900-04-15".to_string())
+        );
         // Edges of the accepted year range.
-        assert_eq!(text_at(&db, "select easter_date(1)")?, Some("0001-04-01".to_string()));
-        assert_eq!(text_at(&db, "select easter_date(9999)")?, Some("9999-03-28".to_string()));
+        assert_eq!(
+            text_at(&db, "select easter_date(1)")?,
+            Some("0001-04-01".to_string())
+        );
+        assert_eq!(
+            text_at(&db, "select easter_date(9999)")?,
+            Some("9999-03-28".to_string())
+        );
         assert_eq!(text_at(&db, "select easter_date(10000)")?, None);
         assert_eq!(text_at(&db, "select easter_date(-1)")?, None);
         Ok(())
@@ -905,7 +1016,10 @@ mod tests {
     fn next_n_business_days_range_edges() -> rusqlite::Result<()> {
         let db = setup()?;
         // The last representable day is a Monday: one more step is out of range.
-        assert_eq!(text_at(&db, "select next_n_business_days(8210266876799, 1)")?, None);
+        assert_eq!(
+            text_at(&db, "select next_n_business_days(8210266876799, 1)")?,
+            None
+        );
         // From the Sunday before it, Monday is still representable.
         assert_eq!(
             text_at(&db, "select next_n_business_days(8210266876799 - 86400, 1)")?,
@@ -916,7 +1030,10 @@ mod tests {
             text_at(&db, "select next_n_business_days(8210266876799, 0)")?,
             Some(String::new())
         );
-        assert_eq!(text_at(&db, "select next_n_business_days(-8334601228801, 0)")?, None);
+        assert_eq!(
+            text_at(&db, "select next_n_business_days(-8334601228801, 0)")?,
+            None
+        );
         // First representable day is a Thursday.
         assert_eq!(
             text_at(&db, "select next_n_business_days(-8334601228800, 1)")?,
@@ -924,7 +1041,10 @@ mod tests {
         );
         // The list continues across the year boundary.
         assert_eq!(
-            text_at(&db, "select next_n_business_days(cast(strftime('%s','2026-12-31') as integer), 2)")?,
+            text_at(
+                &db,
+                "select next_n_business_days(cast(strftime('%s','2026-12-31') as integer), 2)"
+            )?,
             Some("2027-01-01|2027-01-04".to_string())
         );
         Ok(())

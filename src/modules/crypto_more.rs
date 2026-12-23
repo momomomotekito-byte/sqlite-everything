@@ -21,9 +21,7 @@ use rusqlite::types::ValueRef;
 use sha2::{Digest, Sha384};
 
 pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
-    db.create_scalar_function("md5", 1, flags(), |ctx| {
-        Ok(hex::encode(md5(arg(ctx, 0)?)))
-    })?;
+    db.create_scalar_function("md5", 1, flags(), |ctx| Ok(hex::encode(md5(arg(ctx, 0)?))))?;
     db.create_scalar_function("sha1", 1, flags(), |ctx| {
         Ok(hex::encode(sha1(arg(ctx, 0)?)))
     })?;
@@ -168,10 +166,9 @@ const MD5_K: [u32; 64] = [
 /// Message-word index used by each of the 64 MD5 steps (RFC 1321 round
 /// order: the index permutation of rounds F, G, H and I).
 const MD5_M_ORDER: [usize; 64] = [
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
-    1, 6, 11, 0, 5, 10, 15, 4, 9, 14, 3, 8, 13, 2, 7, 12,
-    5, 8, 11, 14, 1, 4, 7, 10, 13, 0, 3, 6, 9, 12, 15, 2,
-    0, 7, 14, 5, 12, 3, 10, 1, 8, 15, 6, 13, 4, 11, 2, 9,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 1, 6, 11, 0, 5, 10, 15, 4, 9, 14, 3, 8,
+    13, 2, 7, 12, 5, 8, 11, 14, 1, 4, 7, 10, 13, 0, 3, 6, 9, 12, 15, 2, 0, 7, 14, 5, 12, 3, 10, 1,
+    8, 15, 6, 13, 4, 11, 2, 9,
 ];
 
 /// One MD5 block: the 64 steps are fully unrolled. The four classic macros
@@ -421,10 +418,7 @@ fn sha1_compress(h: &mut [u32; 5], block: &[u8; 64]) {
             // The rolling window already holds w[i]; prepare w[i+16] now so
             // the dependency chain of the schedule is hidden by this round.
             if $i < 64 {
-                w[$i & 15] = (w[($i + 13) & 15]
-                    ^ w[($i + 8) & 15]
-                    ^ w[($i + 2) & 15]
-                    ^ w[$i & 15])
+                w[$i & 15] = (w[($i + 13) & 15] ^ w[($i + 8) & 15] ^ w[($i + 2) & 15] ^ w[$i & 15])
                     .rotate_left(1);
             }
             let temp = a
@@ -639,7 +633,11 @@ fn keccak_f1600(state: &mut [u64; 25]) {
 
 /// Absorbs one rate-sized block into the sponge state.
 fn keccak_absorb(state: &mut [u64; 25], block: &[u8]) {
-    for (lane, chunk) in state.iter_mut().take(KECCAK_RATE / 8).zip(block.chunks_exact(8)) {
+    for (lane, chunk) in state
+        .iter_mut()
+        .take(KECCAK_RATE / 8)
+        .zip(block.chunks_exact(8))
+    {
         *lane ^= u64::from_le_bytes([
             chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7],
         ]);
@@ -969,10 +967,7 @@ mod tests {
             hex::encode(sha1(&long)),
             "291e9a6c66994949b57ba5e650361e98fc36b1ba"
         );
-        assert_eq!(
-            hex::encode(md5(&long)),
-            "cabe45dcc9ae5b66ba86600cca6b8ba8"
-        );
+        assert_eq!(hex::encode(md5(&long)), "cabe45dcc9ae5b66ba86600cca6b8ba8");
         assert_eq!(
             hex::encode(keccak_256(&long, 0x06)),
             "8f3934e6f7a15698fe0f396b95d8c4440929a8fa6eae140171c068b4549fbf81"
@@ -987,12 +982,36 @@ mod tests {
         );
         // Lengths around the 56-byte padding threshold and the block edge.
         let vectors: [(usize, &str, &str); 6] = [
-            (55, "c1c8bbdc22796e28c0e15163d20899b65621d65a", "ef1772b6dff9a122358552954ad0df65"),
-            (56, "c2db330f6083854c99d4b5bfb6e8f29f201be699", "3b0c8ac703f828b04c6c197006d17218"),
-            (57, "f08f24908d682555111be7ff6f004e78283d989a", "652b906d60af96844ebd21b674f35e93"),
-            (63, "03f09f5b158a7a8cdad920bddc29b81c18a551f5", "b06521f39153d618550606be297466d5"),
-            (64, "0098ba824b5c16427bd7a1122a5a442a25ec644d", "014842d480b571495a4a0363793f7367"),
-            (65, "11655326c708d70319be2610e8a57d9a5b959d3b", "c743a45e0d2e6a95cb859adae0248435"),
+            (
+                55,
+                "c1c8bbdc22796e28c0e15163d20899b65621d65a",
+                "ef1772b6dff9a122358552954ad0df65",
+            ),
+            (
+                56,
+                "c2db330f6083854c99d4b5bfb6e8f29f201be699",
+                "3b0c8ac703f828b04c6c197006d17218",
+            ),
+            (
+                57,
+                "f08f24908d682555111be7ff6f004e78283d989a",
+                "652b906d60af96844ebd21b674f35e93",
+            ),
+            (
+                63,
+                "03f09f5b158a7a8cdad920bddc29b81c18a551f5",
+                "b06521f39153d618550606be297466d5",
+            ),
+            (
+                64,
+                "0098ba824b5c16427bd7a1122a5a442a25ec644d",
+                "014842d480b571495a4a0363793f7367",
+            ),
+            (
+                65,
+                "11655326c708d70319be2610e8a57d9a5b959d3b",
+                "c743a45e0d2e6a95cb859adae0248435",
+            ),
         ];
         for (len, sha1_hex, md5_hex) in vectors {
             let data = vec![b'a'; len];

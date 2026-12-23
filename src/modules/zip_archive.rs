@@ -404,7 +404,9 @@ mod tests {
         }
         let blob = cursor.into_inner();
         let text: String =
-            db.query_row("select zip_comment(?1)", params![blob.as_slice()], |r| r.get(0))?;
+            db.query_row("select zip_comment(?1)", params![blob.as_slice()], |r| {
+                r.get(0)
+            })?;
         assert_eq!(text, "built by sqlite-everything");
 
         // No comment: empty TEXT rather than NULL.

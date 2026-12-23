@@ -42,10 +42,12 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("blob_get", 2, flags(), |ctx| {
         let values = array_arg(ctx, 0)?;
         let index = int_arg(ctx, 1)?;
-        Ok(match index_of(index, values.len()).and_then(|i| values.get(i)) {
-            Some(value) => Value::Integer(i64::from(*value)),
-            None => Value::Null,
-        })
+        Ok(
+            match index_of(index, values.len()).and_then(|i| values.get(i)) {
+                Some(value) => Value::Integer(i64::from(*value)),
+                None => Value::Null,
+            },
+        )
     })?;
     db.create_scalar_function("blob_set", 3, flags(), |ctx| {
         let mut values = array_arg(ctx, 0)?;
@@ -72,7 +74,9 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
         let values = array_arg(ctx, 0)?;
         let start = int_arg(ctx, 1)?;
         let len = int_arg(ctx, 2)?;
-        Ok(Value::Blob(array_to_blob(slice_values(&values, start, len))))
+        Ok(Value::Blob(array_to_blob(slice_values(
+            &values, start, len,
+        ))))
     })?;
     db.create_scalar_function("blob_concat", 2, flags(), |ctx| {
         let mut values = array_arg(ctx, 0)?;
@@ -261,16 +265,17 @@ mod tests {
     #[test]
     fn get_set_push_and_bounds() -> Result<()> {
         let db = db()?;
-        let value: i64 = db.query_row(
-            "select blob_get(blob_set(blob_new(3), 1, 7), 1)",
-            [],
-            |r| r.get(0),
-        )?;
+        let value: i64 =
+            db.query_row("select blob_get(blob_set(blob_new(3), 1, 7), 1)", [], |r| {
+                r.get(0)
+            })?;
         assert_eq!(value, 7);
         // Out-of-range reads and writes are NULL.
-        let read: Option<i64> = db.query_row("select blob_get(blob_new(2), 5)", [], |r| r.get(0))?;
+        let read: Option<i64> =
+            db.query_row("select blob_get(blob_new(2), 5)", [], |r| r.get(0))?;
         assert_eq!(read, None);
-        let read: Option<i64> = db.query_row("select blob_get(blob_new(2), -1)", [], |r| r.get(0))?;
+        let read: Option<i64> =
+            db.query_row("select blob_get(blob_new(2), -1)", [], |r| r.get(0))?;
         assert_eq!(read, None);
         let written: Option<Vec<u8>> =
             db.query_row("select blob_set(blob_new(2), 5, 1)", [], |r| r.get(0))?;
@@ -286,9 +291,11 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(high, i64::from(u32::MAX));
-        let set_low: i64 = db.query_row("select blob_get(blob_set(blob_new(1), 0, -1), 0)", [], |r| {
-            r.get(0)
-        })?;
+        let set_low: i64 = db.query_row(
+            "select blob_get(blob_set(blob_new(1), 0, -1), 0)",
+            [],
+            |r| r.get(0),
+        )?;
         assert_eq!(set_low, 0);
         Ok(())
     }
@@ -333,7 +340,9 @@ mod tests {
         let len: i64 = db.query_row("select blob_len('7,8,9,10')", [], |r| r.get(0))?;
         assert_eq!(len, 4);
         let each: String =
-            db.query_row("select blob_each(blob_from_list(' 4 , 5 '))", [], |r| r.get(0))?;
+            db.query_row("select blob_each(blob_from_list(' 4 , 5 '))", [], |r| {
+                r.get(0)
+            })?;
         assert_eq!(each, "4|5");
         // Whitespace-only text and an empty BLOB are empty arrays.
         let len: i64 = db.query_row("select blob_len('')", [], |r| r.get(0))?;

@@ -35,9 +35,7 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("weekday_name", 1, flags(), |ctx| {
         Ok(weekday_name(int(ctx, 0)?))
     })?;
-    db.create_scalar_function("month_name", 1, flags(), |ctx| {
-        Ok(month_name(int(ctx, 0)?))
-    })?;
+    db.create_scalar_function("month_name", 1, flags(), |ctx| Ok(month_name(int(ctx, 0)?)))?;
     db.create_scalar_function("days_between", 2, flags(), |ctx| {
         Ok(days_between(int(ctx, 0)?, int(ctx, 1)?))
     })?;
@@ -406,16 +404,31 @@ mod tests {
     fn names_and_human_labels() -> rusqlite::Result<()> {
         let db = setup()?;
         assert_eq!(
-            text_at(&db, "select weekday_name(cast(strftime('%s','2026-12-18') as integer))")?,
+            text_at(
+                &db,
+                "select weekday_name(cast(strftime('%s','2026-12-18') as integer))"
+            )?,
             Some("Friday".to_string())
         );
         assert_eq!(
-            text_at(&db, "select weekday_name(cast(strftime('%s','2026-12-21') as integer))")?,
+            text_at(
+                &db,
+                "select weekday_name(cast(strftime('%s','2026-12-21') as integer))"
+            )?,
             Some("Monday".to_string())
         );
-        assert_eq!(text_at(&db, "select weekday_name(9223372036854775807)")?, None);
-        assert_eq!(text_at(&db, "select month_name(1)")?, Some("January".to_string()));
-        assert_eq!(text_at(&db, "select month_name(12)")?, Some("December".to_string()));
+        assert_eq!(
+            text_at(&db, "select weekday_name(9223372036854775807)")?,
+            None
+        );
+        assert_eq!(
+            text_at(&db, "select month_name(1)")?,
+            Some("January".to_string())
+        );
+        assert_eq!(
+            text_at(&db, "select month_name(12)")?,
+            Some("December".to_string())
+        );
         assert_eq!(text_at(&db, "select month_name(0)")?, None);
         assert_eq!(text_at(&db, "select month_name(13)")?, None);
         assert_eq!(
@@ -471,9 +484,15 @@ mod tests {
             Some(0)
         );
         assert_eq!(int_at(&db, "select seconds_between(10, 5)")?, Some(-5));
-        assert_eq!(int_at(&db, "select seconds_between(0, 86400)")?, Some(86400));
         assert_eq!(
-            int_at(&db, "select seconds_between(-9223372036854775807 - 1, 9223372036854775807)")?,
+            int_at(&db, "select seconds_between(0, 86400)")?,
+            Some(86400)
+        );
+        assert_eq!(
+            int_at(
+                &db,
+                "select seconds_between(-9223372036854775807 - 1, 9223372036854775807)"
+            )?,
             None
         );
         assert_eq!(real_at(&db, "select hours_between(0, 9000)")?, Some(2.5));
@@ -486,7 +505,10 @@ mod tests {
         let db = setup()?;
         let q2 = "cast(strftime('%s','2024-05-17 10:00:00') as integer)";
         assert_eq!(
-            text_at(&db, &format!("select datetime(quarter_end({q2}), 'unixepoch')"))?,
+            text_at(
+                &db,
+                &format!("select datetime(quarter_end({q2}), 'unixepoch')")
+            )?,
             Some("2024-06-30 23:59:59".to_string())
         );
         assert_eq!(
@@ -503,7 +525,10 @@ mod tests {
             )?,
             Some("2024-12-31 23:59:59".to_string())
         );
-        assert_eq!(int_at(&db, "select quarter_end(9223372036854775807)")?, None);
+        assert_eq!(
+            int_at(&db, "select quarter_end(9223372036854775807)")?,
+            None
+        );
         assert_eq!(
             text_at(
                 &db,
@@ -526,25 +551,40 @@ mod tests {
             Some("2024-06-03 00:00:00".to_string())
         );
         assert_eq!(
-            int_at(&db, "select week_number(cast(strftime('%s','2026-12-18') as integer))")?,
+            int_at(
+                &db,
+                "select week_number(cast(strftime('%s','2026-12-18') as integer))"
+            )?,
             Some(51)
         );
         assert_eq!(
-            int_at(&db, "select week_number(cast(strftime('%s','2027-01-01') as integer))")?,
+            int_at(
+                &db,
+                "select week_number(cast(strftime('%s','2027-01-01') as integer))"
+            )?,
             Some(53)
         );
         assert_eq!(
-            int_at(&db, "select week_number(cast(strftime('%s','2024-01-01') as integer))")?,
+            int_at(
+                &db,
+                "select week_number(cast(strftime('%s','2024-01-01') as integer))"
+            )?,
             Some(1)
         );
-        assert_eq!(int_at(&db, "select week_number(9223372036854775807)")?, None);
+        assert_eq!(
+            int_at(&db, "select week_number(9223372036854775807)")?,
+            None
+        );
         Ok(())
     }
 
     #[test]
     fn rrule_subset_walks_the_epoch_grid() -> rusqlite::Result<()> {
         let db = setup()?;
-        assert_eq!(int_at(&db, "select rrule_next('FREQ=DAILY', 0)")?, Some(86400));
+        assert_eq!(
+            int_at(&db, "select rrule_next('FREQ=DAILY', 0)")?,
+            Some(86400)
+        );
         assert_eq!(
             int_at(&db, "select rrule_next('FREQ=DAILY;INTERVAL=2', 0)")?,
             Some(2 * 86400)
@@ -560,7 +600,10 @@ mod tests {
         );
         // The time of day is kept, and a leading RRULE: prefix is accepted.
         assert_eq!(
-            int_at(&db, "select rrule_next('RRULE:freq=monthly', 15 * 86400 + 9 * 3600)")?,
+            int_at(
+                &db,
+                "select rrule_next('RRULE:freq=monthly', 15 * 86400 + 9 * 3600)"
+            )?,
             Some(31 * 86400 + 9 * 3600)
         );
         // Malformed rules and out-of-range timestamps yield NULL.
@@ -575,11 +618,20 @@ mod tests {
             None
         );
 
-        assert_eq!(int_at(&db, "select rrule_matches('FREQ=DAILY', 0)")?, Some(1));
-        // The time of day is ignored when matching.
-        assert_eq!(int_at(&db, "select rrule_matches('FREQ=DAILY', 1)")?, Some(1));
         assert_eq!(
-            int_at(&db, "select rrule_matches('FREQ=DAILY;INTERVAL=2', 2 * 86400)")?,
+            int_at(&db, "select rrule_matches('FREQ=DAILY', 0)")?,
+            Some(1)
+        );
+        // The time of day is ignored when matching.
+        assert_eq!(
+            int_at(&db, "select rrule_matches('FREQ=DAILY', 1)")?,
+            Some(1)
+        );
+        assert_eq!(
+            int_at(
+                &db,
+                "select rrule_matches('FREQ=DAILY;INTERVAL=2', 2 * 86400)"
+            )?,
             Some(1)
         );
         assert_eq!(
@@ -591,17 +643,29 @@ mod tests {
             int_at(&db, "select rrule_matches('FREQ=WEEKLY', 4 * 86400)")?,
             Some(1)
         );
-        assert_eq!(int_at(&db, "select rrule_matches('FREQ=WEEKLY', 0)")?, Some(0));
         assert_eq!(
-            int_at(&db, "select rrule_matches('FREQ=MONTHLY;INTERVAL=3', 90 * 86400)")?,
-            Some(1)
-        );
-        assert_eq!(
-            int_at(&db, "select rrule_matches('FREQ=MONTHLY;INTERVAL=3', 31 * 86400)")?,
+            int_at(&db, "select rrule_matches('FREQ=WEEKLY', 0)")?,
             Some(0)
         );
         assert_eq!(
-            int_at(&db, "select rrule_matches('FREQ=DAILY', 9223372036854775807)")?,
+            int_at(
+                &db,
+                "select rrule_matches('FREQ=MONTHLY;INTERVAL=3', 90 * 86400)"
+            )?,
+            Some(1)
+        );
+        assert_eq!(
+            int_at(
+                &db,
+                "select rrule_matches('FREQ=MONTHLY;INTERVAL=3', 31 * 86400)"
+            )?,
+            Some(0)
+        );
+        assert_eq!(
+            int_at(
+                &db,
+                "select rrule_matches('FREQ=DAILY', 9223372036854775807)"
+            )?,
             None
         );
         Ok(())

@@ -531,10 +531,7 @@ mod tests {
             for _ in 0..20 {
                 let id = nanoid(n);
                 assert_eq!(id.len(), n);
-                assert!(
-                    id.chars().all(|c| ALPHABET.contains(c)),
-                    "alphabet: {id}"
-                );
+                assert!(id.chars().all(|c| ALPHABET.contains(c)), "alphabet: {id}");
                 assert!(seen.insert(id), "nanoid collided");
             }
         }

@@ -633,7 +633,10 @@ mod tests {
     fn holiday_jp_matches_the_2026_calendar() -> rusqlite::Result<()> {
         let db = setup()?;
         let expected = "2026-01-01:元日|2026-01-12:成人の日|2026-02-11:建国記念の日|2026-02-23:天皇誕生日|2026-03-20:春分の日|2026-04-29:昭和の日|2026-05-03:憲法記念日|2026-05-04:みどりの日|2026-05-05:こどもの日|2026-07-20:海の日|2026-08-11:山の日|2026-09-21:敬老の日|2026-09-23:秋分の日|2026-10-12:スポーツの日|2026-11-03:文化の日|2026-11-23:勤労感謝の日";
-        assert_eq!(text_at(&db, "select holiday_jp(2026)")?, Some(expected.to_string()));
+        assert_eq!(
+            text_at(&db, "select holiday_jp(2026)")?,
+            Some(expected.to_string())
+        );
         // Years outside 1-9999 yield NULL.
         assert_eq!(text_at(&db, "select holiday_jp(0)")?, None);
         assert_eq!(text_at(&db, "select holiday_jp(10000)")?, None);
@@ -644,7 +647,10 @@ mod tests {
     fn holiday_us_matches_the_2026_calendar() -> rusqlite::Result<()> {
         let db = setup()?;
         let expected = "2026-01-01:New Year|2026-01-19:MLK Day|2026-02-16:Presidents Day|2026-05-25:Memorial Day|2026-07-04:Independence Day|2026-09-07:Labor Day|2026-10-12:Columbus Day|2026-11-11:Veterans Day|2026-11-26:Thanksgiving|2026-12-25:Christmas";
-        assert_eq!(text_at(&db, "select holiday_us(2026)")?, Some(expected.to_string()));
+        assert_eq!(
+            text_at(&db, "select holiday_us(2026)")?,
+            Some(expected.to_string())
+        );
         Ok(())
     }
 
@@ -653,25 +659,70 @@ mod tests {
         let db = setup()?;
         let expected =
             "2026-01-01:元旦|2026-02-17:春節|2026-04-05:清明|2026-06-19:端午|2026-09-25:中秋|2026-10-01:国慶節";
-        assert_eq!(text_at(&db, "select holiday_cn(2026)")?, Some(expected.to_string()));
+        assert_eq!(
+            text_at(&db, "select holiday_cn(2026)")?,
+            Some(expected.to_string())
+        );
         // Outside the lunar table only the fixed festivals remain.
         let fixed = "1999-01-01:元旦|1999-10-01:国慶節";
-        assert_eq!(text_at(&db, "select holiday_cn(1999)")?, Some(fixed.to_string()));
+        assert_eq!(
+            text_at(&db, "select holiday_cn(1999)")?,
+            Some(fixed.to_string())
+        );
         Ok(())
     }
 
     #[test]
     fn is_holiday_flags_dates_by_country() -> rusqlite::Result<()> {
         let db = setup()?;
-        assert_eq!(int_at(&db, &format!("select is_holiday({}, 'jp')", ts("2026-01-01")))?, Some(1));
-        assert_eq!(int_at(&db, &format!("select is_holiday({}, 'jp')", ts("2026-01-02")))?, Some(0));
-        assert_eq!(int_at(&db, &format!("select is_holiday({}, 'us')", ts("2026-07-04")))?, Some(1));
-        assert_eq!(int_at(&db, &format!("select is_holiday({}, 'cn')", ts("2026-10-01")))?, Some(1));
+        assert_eq!(
+            int_at(
+                &db,
+                &format!("select is_holiday({}, 'jp')", ts("2026-01-01"))
+            )?,
+            Some(1)
+        );
+        assert_eq!(
+            int_at(
+                &db,
+                &format!("select is_holiday({}, 'jp')", ts("2026-01-02"))
+            )?,
+            Some(0)
+        );
+        assert_eq!(
+            int_at(
+                &db,
+                &format!("select is_holiday({}, 'us')", ts("2026-07-04"))
+            )?,
+            Some(1)
+        );
+        assert_eq!(
+            int_at(
+                &db,
+                &format!("select is_holiday({}, 'cn')", ts("2026-10-01"))
+            )?,
+            Some(1)
+        );
         // Country codes are case-insensitive.
-        assert_eq!(int_at(&db, &format!("select is_holiday({}, 'JP')", ts("2026-01-01")))?, Some(1));
+        assert_eq!(
+            int_at(
+                &db,
+                &format!("select is_holiday({}, 'JP')", ts("2026-01-01"))
+            )?,
+            Some(1)
+        );
         // Unknown countries and out-of-range timestamps yield NULL.
-        assert_eq!(int_at(&db, &format!("select is_holiday({}, 'de')", ts("2026-01-01")))?, None);
-        assert_eq!(int_at(&db, "select is_holiday(9223372036854775807, 'jp')")?, None);
+        assert_eq!(
+            int_at(
+                &db,
+                &format!("select is_holiday({}, 'de')", ts("2026-01-01"))
+            )?,
+            None
+        );
+        assert_eq!(
+            int_at(&db, "select is_holiday(9223372036854775807, 'jp')")?,
+            None
+        );
         Ok(())
     }
 
@@ -722,16 +773,25 @@ mod tests {
         let db = setup()?;
         // Strictly after the day of ts, even on a holiday.
         assert_eq!(
-            text_at(&db, &format!("select next_holiday({}, 'jp')", ts("2026-01-01 12:00:00")))?,
+            text_at(
+                &db,
+                &format!("select next_holiday({}, 'jp')", ts("2026-01-01 12:00:00"))
+            )?,
             Some("2026-01-12:成人の日".to_string())
         );
         // The search crosses the year boundary.
         assert_eq!(
-            text_at(&db, &format!("select next_holiday({}, 'jp')", ts("2025-12-31")))?,
+            text_at(
+                &db,
+                &format!("select next_holiday({}, 'jp')", ts("2025-12-31"))
+            )?,
             Some("2026-01-01:元日".to_string())
         );
         assert_eq!(
-            text_at(&db, &format!("select next_holiday({}, 'us')", ts("2026-12-26")))?,
+            text_at(
+                &db,
+                &format!("select next_holiday({}, 'us')", ts("2026-12-26"))
+            )?,
             Some("2027-01-01:New Year".to_string())
         );
         Ok(())

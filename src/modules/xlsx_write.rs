@@ -373,7 +373,9 @@ impl JsonParser<'_> {
                 return None;
             }
         }
-        self.text.get(start..self.pos).map(|raw| Json::Number(raw.to_string()))
+        self.text
+            .get(start..self.pos)
+            .map(|raw| Json::Number(raw.to_string()))
     }
 
     fn string(&mut self) -> Option<String> {
@@ -619,12 +621,12 @@ fn xml_unescape(text: &str) -> String {
 /// number of bytes consumed.
 fn numeric_entity(text: &str) -> Option<(char, usize)> {
     let rest = text.strip_prefix("&#")?;
-    let (digits, radix) = if let Some(hex) = rest.strip_prefix('x').or_else(|| rest.strip_prefix('X'))
-    {
-        (hex, 16)
-    } else {
-        (rest, 10)
-    };
+    let (digits, radix) =
+        if let Some(hex) = rest.strip_prefix('x').or_else(|| rest.strip_prefix('X')) {
+            (hex, 16)
+        } else {
+            (rest, 10)
+        };
     let end = digits.find(';')?;
     let code = u32::from_str_radix(&digits[..end], radix).ok()?;
     Some((char::from_u32(code)?, 2 + end + 1))
@@ -838,7 +840,9 @@ fn parse_cell_reference(text: &str) -> Option<(usize, usize)> {
             }
             '0'..='9' => {
                 seen_digit = true;
-                row = row.checked_mul(10)?.checked_add((c as u8 - b'0') as usize)?;
+                row = row
+                    .checked_mul(10)?
+                    .checked_add((c as u8 - b'0') as usize)?;
                 if row > MAX_ROWS {
                     return None;
                 }
@@ -935,9 +939,7 @@ fn workbook_rels_xml(sheets: &[SheetData], with_styles: bool) -> String {
 
 fn sheet_xml(rows: &[Vec<Json>]) -> String {
     let mut out = String::from(XML_DECL);
-    out.push_str(&format!(
-        "<worksheet xmlns=\"{MAIN_NS}\"><sheetData>"
-    ));
+    out.push_str(&format!("<worksheet xmlns=\"{MAIN_NS}\"><sheetData>"));
     for (row_index, row) in rows.iter().enumerate() {
         let row_number = row_index + 1;
         let mut cells = String::new();
@@ -1270,9 +1272,7 @@ fn workbook_entry(archive: &mut MemArchive) -> Option<(String, String)> {
     let root_rels = read_text_entry(archive, "_rels/.rels")?.1;
     let mut target = None;
     for tag in opening_tags(&root_rels, "Relationship") {
-        if attribute(tag, "Type")
-            .is_some_and(|kind| kind.ends_with("/officeDocument"))
-        {
+        if attribute(tag, "Type").is_some_and(|kind| kind.ends_with("/officeDocument")) {
             target = attribute(tag, "Target");
             if target.is_some() {
                 break;
@@ -1418,9 +1418,10 @@ fn valid_sheet_name(name: &str) -> Option<()> {
     if length == 0 || length > 31 {
         return None;
     }
-    if name.chars().any(|c| {
-        c.is_control() || matches!(c, '[' | ']' | ':' | '*' | '?' | '/' | '\\')
-    }) {
+    if name
+        .chars()
+        .any(|c| c.is_control() || matches!(c, '[' | ']' | ':' | '*' | '?' | '/' | '\\'))
+    {
         return None;
     }
     if name.starts_with('\'') || name.ends_with('\'') {
@@ -1466,7 +1467,10 @@ fn build_workbook_inner(sheets: &[SheetData], dates: bool) -> Option<Vec<u8>> {
         content_types_xml(sheets.len(), with_styles).into_bytes(),
     ));
     parts.push(("_rels/.rels".to_string(), root_rels_xml().into_bytes()));
-    parts.push(("xl/workbook.xml".to_string(), workbook_xml(sheets).into_bytes()));
+    parts.push((
+        "xl/workbook.xml".to_string(),
+        workbook_xml(sheets).into_bytes(),
+    ));
     parts.push((
         "xl/_rels/workbook.xml.rels".to_string(),
         workbook_rels_xml(sheets, with_styles).into_bytes(),
@@ -1577,12 +1581,11 @@ fn scan_sheet(xml: &str) -> Option<SheetLayout> {
             }
             "c" if !tag.closing => {
                 let row_index = current_row?;
-                let (row, col) = match attribute(tag.text, "r")
-                    .and_then(|value| parse_cell_reference(&value))
-                {
-                    Some(position) => position,
-                    None => (row_index, last_col + 1),
-                };
+                let (row, col) =
+                    match attribute(tag.text, "r").and_then(|value| parse_cell_reference(&value)) {
+                        Some(position) => position,
+                        None => (row_index, last_col + 1),
+                    };
                 last_col = col;
                 let end = if tag.self_closing {
                     tag.end
@@ -1684,12 +1687,7 @@ fn append_row(bytes: Vec<u8>, sheet_name: &str, fields_json: &str) -> Option<Vec
 /// The SQL type of `value` decides the cell type: INTEGER/REAL become numeric
 /// cells and TEXT becomes an inline string. NULL and BLOB yield a NULL
 /// result, as do malformed cell references and unknown sheets.
-fn set_cell(
-    bytes: Vec<u8>,
-    sheet_name: &str,
-    cell: &str,
-    value: &CellValue,
-) -> Option<Vec<u8>> {
+fn set_cell(bytes: Vec<u8>, sheet_name: &str, cell: &str, value: &CellValue) -> Option<Vec<u8>> {
     let (row, col) = parse_cell_reference(cell)?;
     let mut archive = open_archive(bytes.clone())?;
     let (entry_name, xml) = sheet_entry(&mut archive, sheet_name)?;
@@ -1857,9 +1855,8 @@ mod tests {
              xl/_rels/workbook.xml.rels,xl/worksheets/sheet1.xml"
         );
         let sheet = entry(&blob, "xl/worksheets/sheet1.xml")?;
-        assert!(sheet.contains(
-            r#"<c r="A1" t="inlineStr"><is><t xml:space="preserve">name</t></is></c>"#
-        ));
+        assert!(sheet
+            .contains(r#"<c r="A1" t="inlineStr"><is><t xml:space="preserve">name</t></is></c>"#));
         assert!(sheet.contains(r#"<c r="B2"><v>30</v></c>"#));
         assert!(sheet.contains(
             r#"<c r="A2" t="inlineStr"><is><t xml:space="preserve">Alice &amp; Bob</t></is></c>"#
@@ -1894,9 +1891,8 @@ mod tests {
         let rels = entry(&blob, "xl/_rels/workbook.xml.rels")?;
         assert!(rels.contains(r#"Target="worksheets/sheet2.xml""#));
         let second = entry(&blob, "xl/worksheets/sheet2.xml")?;
-        assert!(second.contains(
-            r#"<c r="A1" t="inlineStr"><is><t xml:space="preserve">y</t></is></c>"#
-        ));
+        assert!(second
+            .contains(r#"<c r="A1" t="inlineStr"><is><t xml:space="preserve">y</t></is></c>"#));
         let valid: i64 =
             db.query_row("select xlsx_validate(?1)", params![blob], |row| row.get(0))?;
         assert_eq!(valid, 1);
@@ -1932,10 +1928,11 @@ mod tests {
             r#"<row r="2"><c r="A2" t="inlineStr"><is><t xml:space="preserve">c</t></is></c><c r="B2"><v>2</v></c></row>"#
         ));
         assert!(sheet.contains(r#"<row r="1">"#));
-        let valid: i64 =
-            db.query_row("select xlsx_validate(?1)", params![appended.clone()], |row| {
-                row.get(0)
-            })?;
+        let valid: i64 = db.query_row(
+            "select xlsx_validate(?1)",
+            params![appended.clone()],
+            |row| row.get(0),
+        )?;
         assert_eq!(valid, 1);
 
         let unknown: Option<Vec<u8>> = db.query_row(
@@ -1997,7 +1994,9 @@ mod tests {
         assert!(first < second && second < third);
         assert!(sheet.contains("&lt;&amp;&gt;"));
         let valid: i64 =
-            db.query_row("select xlsx_validate(?1)", params![row2.clone()], |row| row.get(0))?;
+            db.query_row("select xlsx_validate(?1)", params![row2.clone()], |row| {
+                row.get(0)
+            })?;
         assert_eq!(valid, 1);
 
         // Invalid references and unknown sheets return NULL.

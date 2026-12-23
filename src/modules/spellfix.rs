@@ -31,15 +31,9 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("spell_score", 2, flags(), |ctx| {
         Ok(spell_score(&s(ctx, 0)?, &s(ctx, 1)?))
     })?;
-    db.create_scalar_function("caverphone", 1, flags(), |ctx| {
-        Ok(caverphone(&s(ctx, 0)?))
-    })?;
-    db.create_scalar_function("metaphone", 1, flags(), |ctx| {
-        Ok(metaphone(&s(ctx, 0)?))
-    })?;
-    db.create_scalar_function("nysiis", 1, flags(), |ctx| {
-        Ok(nysiis(&s(ctx, 0)?))
-    })?;
+    db.create_scalar_function("caverphone", 1, flags(), |ctx| Ok(caverphone(&s(ctx, 0)?)))?;
+    db.create_scalar_function("metaphone", 1, flags(), |ctx| Ok(metaphone(&s(ctx, 0)?)))?;
+    db.create_scalar_function("nysiis", 1, flags(), |ctx| Ok(nysiis(&s(ctx, 0)?)))?;
     db.create_scalar_function("fuzzy_ratio", 2, flags(), |ctx| {
         Ok(fuzzy_ratio(&s(ctx, 0)?, &s(ctx, 1)?))
     })?;
@@ -497,7 +491,11 @@ pub fn metaphone(word: &str) -> String {
     let mut n = 0usize;
     while code.len() < 4 && n < letters.len() {
         let current = letters[n];
-        let previous = if n > 0 { letters.get(n - 1).copied() } else { None };
+        let previous = if n > 0 {
+            letters.get(n - 1).copied()
+        } else {
+            None
+        };
         let next = letters.get(n + 1).copied();
         let after_next = letters.get(n + 2).copied();
         let at_end = n + 1 == letters.len();
@@ -550,8 +548,7 @@ pub fn metaphone(word: &str) -> String {
                 if gh_silent {
                     // Silent "GH".
                 } else if n > 0
-                    && (region_matches(&letters, n, b"GN")
-                        || region_matches(&letters, n, b"GNED"))
+                    && (region_matches(&letters, n, b"GN") || region_matches(&letters, n, b"GNED"))
                 {
                     // Silent G in "GN"/"GNED" after the first letter.
                 } else if next.is_some_and(|c| matches!(c, b'E' | b'I' | b'Y')) {
@@ -1006,8 +1003,11 @@ mod tests {
         }
         for i in 1..=a.len() {
             for j in 1..=b.len() {
-                let substitute = rows[i - 1][j - 1]
-                    .saturating_add(if a[i - 1] == b[j - 1] { 0 } else { replace });
+                let substitute = rows[i - 1][j - 1].saturating_add(if a[i - 1] == b[j - 1] {
+                    0
+                } else {
+                    replace
+                });
                 let deleted = rows[i - 1][j].saturating_add(delete);
                 let inserted = rows[i][j - 1].saturating_add(insert);
                 rows[i][j] = substitute.min(deleted).min(inserted);
@@ -1020,24 +1020,39 @@ mod tests {
     fn weighted_edit_distance_respects_costs() -> rusqlite::Result<()> {
         let conn = db()?;
         assert_eq!(
-            integer(&conn, "select editdist_weighted('kitten', 'sitting', 1, 1, 1)")?,
+            integer(
+                &conn,
+                "select editdist_weighted('kitten', 'sitting', 1, 1, 1)"
+            )?,
             3
         );
         assert_eq!(
-            integer(&conn, "select editdist_weighted('kitten', 'sitting', 2, 1, 3)")?,
+            integer(
+                &conn,
+                "select editdist_weighted('kitten', 'sitting', 2, 1, 3)"
+            )?,
             8
         );
         // Swapping the strings swaps insert/delete: same total.
         assert_eq!(
-            integer(&conn, "select editdist_weighted('sitting', 'kitten', 1, 2, 3)")?,
+            integer(
+                &conn,
+                "select editdist_weighted('sitting', 'kitten', 1, 2, 3)"
+            )?,
             8
         );
         assert_eq!(
             integer(&conn, "select editdist_weighted('日本語', '日本', 1, 1, 1)")?,
             1
         );
-        assert_eq!(integer(&conn, "select editdist_weighted('ab', '', 5, 2, 7)")?, 4);
-        assert_eq!(integer(&conn, "select editdist_weighted('', '', 5, 2, 7)")?, 0);
+        assert_eq!(
+            integer(&conn, "select editdist_weighted('ab', '', 5, 2, 7)")?,
+            4
+        );
+        assert_eq!(
+            integer(&conn, "select editdist_weighted('', '', 5, 2, 7)")?,
+            0
+        );
         Ok(())
     }
 
@@ -1045,7 +1060,19 @@ mod tests {
     fn weighted_edit_distance_matches_a_naive_matrix() {
         // Includes negative costs (which disable the equal-ends trimming) and
         // multi-byte text (which takes the char path).
-        let corpus = ["", "a", "b", "ab", "ba", "abc", "cab", "aab", "日本語", "日本", "日a"];
+        let corpus = [
+            "",
+            "a",
+            "b",
+            "ab",
+            "ba",
+            "abc",
+            "cab",
+            "aab",
+            "日本語",
+            "日本",
+            "日a",
+        ];
         let costs = [
             (1, 1, 1),
             (2, 1, 3),
@@ -1073,7 +1100,10 @@ mod tests {
     fn suggestions_are_ranked_capped_and_deduplicated() -> rusqlite::Result<()> {
         let conn = db()?;
         assert_eq!(
-            text(&conn, "select spell_suggest('cat', 'cat,cats,cut,car,dog', 3)")?,
+            text(
+                &conn,
+                "select spell_suggest('cat', 'cat,cats,cut,car,dog', 3)"
+            )?,
             "cat:1.0000|car:0.6667|cats:0.7500"
         );
         // max_results is clamped to 1..=100.
@@ -1088,7 +1118,10 @@ mod tests {
         // Entries are trimmed and duplicates are reported once; ties are
         // ordered lexicographically ("hello" before "help").
         assert_eq!(
-            text(&conn, "select spell_suggest('helo', ' hello , help , hello ', 2)")?,
+            text(
+                &conn,
+                "select spell_suggest('helo', ' hello , help , hello ', 2)"
+            )?,
             "hello:0.8000|help:0.7500"
         );
         Ok(())

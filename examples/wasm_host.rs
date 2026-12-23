@@ -22,11 +22,10 @@ fn main() -> rusqlite::Result<()> {
     )?;
     println!("median(1,3,2) = {median}");
 
-    let pretty: String = db.query_row(
-        r#"SELECT json_pretty('{"b":[1,2],"a":true}')"#,
-        [],
-        |row| row.get(0),
-    )?;
+    let pretty: String =
+        db.query_row(r#"SELECT json_pretty('{"b":[1,2],"a":true}')"#, [], |row| {
+            row.get(0)
+        })?;
     println!("json_pretty = {pretty}");
 
     let version: String = db.query_row("SELECT sx_version()", [], |row| row.get(0))?;

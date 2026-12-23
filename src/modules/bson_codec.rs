@@ -49,7 +49,9 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
 use bson::raw::{RawArray, RawBsonRef, RawDocument};
 use bson::spec::BinarySubtype;
-use bson::{Binary, Bson, DateTime, Decimal128, Document, JavaScriptCodeWithScope, Regex, Timestamp};
+use bson::{
+    Binary, Bson, DateTime, Decimal128, Document, JavaScriptCodeWithScope, Regex, Timestamp,
+};
 use rusqlite::functions::Context;
 use rusqlite::types::ValueRef;
 use serde_json::{Map, Number, Value};
@@ -461,8 +463,7 @@ fn extended_object(map: &Map<String, Value>, depth: usize) -> Extended {
         "$numberDouble" => as_str(Some(value)).and_then(parse_double).map(Bson::Double),
         "$regularExpression" => parse_regex(value),
         "$timestamp" => parse_timestamp(value),
-        "$code" => as_str(Some(value))
-            .map(|s| Bson::JavaScriptCode(s.to_string())),
+        "$code" => as_str(Some(value)).map(|s| Bson::JavaScriptCode(s.to_string())),
         "$symbol" => as_str(Some(value)).map(|s| Bson::Symbol(s.to_string())),
         "$minKey" => Some(Bson::MinKey),
         "$maxKey" => Some(Bson::MaxKey),

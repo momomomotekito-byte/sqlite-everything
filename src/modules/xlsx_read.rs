@@ -55,7 +55,7 @@ use std::io::{Cursor, Read};
 use rusqlite::{functions::Context, types::Value};
 use zip::ZipArchive;
 
-use crate::util::{flags, s, int};
+use crate::util::{flags, int, s};
 
 /// Upper bound for the decompressed size of a single entry (64 MiB).
 const MAX_ENTRY_BYTES: usize = 64 * 1024 * 1024;
@@ -802,7 +802,10 @@ fn translate_formula(formula: &str, base_row: i64, base_col: i64, row: i64, col:
             }
             _ => {}
         }
-        if !in_string && !in_sheet && (c == '$' || c.is_ascii_alphabetic()) && !is_ident_char(previous)
+        if !in_string
+            && !in_sheet
+            && (c == '$' || c.is_ascii_alphabetic())
+            && !is_ident_char(previous)
         {
             if let Some((consumed, shifted)) = shift_reference(rest, dr, dc) {
                 out.push_str(&shifted);
@@ -873,9 +876,18 @@ fn shift_reference(text: &str, dr: i64, dc: i64) -> Option<(usize, String)> {
     if col == 0 || row == 0 {
         return None;
     }
-    let new_col = if col_absolute { i64::from(col) } else { i64::from(col) + dc };
-    let new_row = if row_absolute { i64::from(row) } else { i64::from(row) + dr };
-    if new_col < 1 || new_row < 1 || new_col > i64::from(MAX_COLS) || new_row > i64::from(MAX_ROWS) {
+    let new_col = if col_absolute {
+        i64::from(col)
+    } else {
+        i64::from(col) + dc
+    };
+    let new_row = if row_absolute {
+        i64::from(row)
+    } else {
+        i64::from(row) + dr
+    };
+    if new_col < 1 || new_row < 1 || new_col > i64::from(MAX_COLS) || new_row > i64::from(MAX_ROWS)
+    {
         return None;
     }
     let mut shifted = String::new();
@@ -915,7 +927,8 @@ fn parse_shared_strings(xml: &str) -> Option<Vec<String>> {
                 "rPh" => phonetic_depth = phonetic_depth.saturating_sub(1),
                 "t" => {
                     if let Some(start) = text_start.take() {
-                        if let (Some(item), Some(raw)) = (current.as_mut(), xml.get(start..tag.start))
+                        if let (Some(item), Some(raw)) =
+                            (current.as_mut(), xml.get(start..tag.start))
                         {
                             item.push_str(&unescape(raw));
                         }
@@ -1125,9 +1138,10 @@ fn parse_styles(xml: &str) -> StyleTable {
             "numFmts" => in_num_fmts = !tag.self_closing,
             "cellXfs" => in_cell_xfs = !tag.self_closing,
             "numFmt" if in_num_fmts => {
-                if let (Some(id), Some(code)) =
-                    (tag.attr("numFmtId").and_then(parse_u32), tag.attr("formatCode"))
-                {
+                if let (Some(id), Some(code)) = (
+                    tag.attr("numFmtId").and_then(parse_u32),
+                    tag.attr("formatCode"),
+                ) {
                     table.formats.insert(id, code.to_string());
                 }
             }
@@ -1337,7 +1351,9 @@ fn parse_ref(reference: &str) -> Option<(u32, u32)> {
             }
             '0'..='9' => {
                 digits = true;
-                row = row.checked_mul(10)?.checked_add(u64::from(c as u8 - b'0'))?;
+                row = row
+                    .checked_mul(10)?
+                    .checked_add(u64::from(c as u8 - b'0'))?;
             }
             _ => return None,
         }
@@ -1386,7 +1402,11 @@ fn json_string(value: &str) -> String {
 }
 
 fn render_json_row(cells: &[(u32, &str)]) -> String {
-    let width = cells.iter().map(|(col, _)| *col as usize).max().unwrap_or(0);
+    let width = cells
+        .iter()
+        .map(|(col, _)| *col as usize)
+        .max()
+        .unwrap_or(0);
     let mut values: Vec<&str> = vec![""; width];
     for (col, value) in cells {
         if let Some(index) = (*col as usize).checked_sub(1) {
@@ -1479,9 +1499,7 @@ fn parse_tag<'a>(xml: &'a str, lt: usize) -> Option<Tag<'a>> {
     } else {
         body
     };
-    let name_end = body
-        .find(|c: char| c.is_whitespace())
-        .unwrap_or(body.len());
+    let name_end = body.find(|c: char| c.is_whitespace()).unwrap_or(body.len());
     let name = body.get(..name_end)?;
     if name.is_empty() {
         return None;
@@ -1730,11 +1748,10 @@ mod tests {
     fn lists_sheets_and_counts() -> std::result::Result<(), Box<dyn std::error::Error>> {
         let blob = sample_xlsx()?;
         let db = db()?;
-        let sheets: String = db.query_row(
-            "select xlsx_sheets(?1)",
-            params![blob.as_slice()],
-            |r| r.get(0),
-        )?;
+        let sheets: String =
+            db.query_row("select xlsx_sheets(?1)", params![blob.as_slice()], |r| {
+                r.get(0)
+            })?;
         assert_eq!(sheets, "Sheet1|Sheet2");
         let count: i64 = db.query_row(
             "select xlsx_sheet_names_count(?1)",
@@ -1835,15 +1852,13 @@ mod tests {
     }
 
     #[test]
-    fn detects_xlsx_and_handles_invalid_input() -> std::result::Result<(), Box<dyn std::error::Error>>
-    {
+    fn detects_xlsx_and_handles_invalid_input(
+    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
         let blob = sample_xlsx()?;
         let db = db()?;
-        let yes: i64 = db.query_row(
-            "select xlsx_is_xlsx(?1)",
-            params![blob.as_slice()],
-            |r| r.get(0),
-        )?;
+        let yes: i64 = db.query_row("select xlsx_is_xlsx(?1)", params![blob.as_slice()], |r| {
+            r.get(0)
+        })?;
         assert_eq!(yes, 1);
 
         // A readable ZIP without xl/workbook.xml is not an xlsx.
@@ -1981,8 +1996,7 @@ mod tests {
     }
 
     #[test]
-    fn resolves_date_cells_through_styles() -> std::result::Result<(), Box<dyn std::error::Error>>
-    {
+    fn resolves_date_cells_through_styles() -> std::result::Result<(), Box<dyn std::error::Error>> {
         let blob = typed_xlsx()?;
         let db = db()?;
         let date = |cell: &str| -> rusqlite::Result<Option<String>> {
@@ -2039,8 +2053,8 @@ mod tests {
     }
 
     #[test]
-    fn reads_formulas_and_expands_shared_ones() -> std::result::Result<(), Box<dyn std::error::Error>>
-    {
+    fn reads_formulas_and_expands_shared_ones(
+    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
         let blob = typed_xlsx()?;
         let db = db()?;
         let formula = |cell: &str| -> rusqlite::Result<Option<String>> {
@@ -2214,7 +2228,10 @@ mod tests {
             classify_format_code("yyyy\"年\"m\"月\"d\"日\""),
             Some(DateKind::Date)
         );
-        assert_eq!(classify_format_code("[$-409]d-mmm-yy"), Some(DateKind::Date));
+        assert_eq!(
+            classify_format_code("[$-409]d-mmm-yy"),
+            Some(DateKind::Date)
+        );
         assert_eq!(classify_format_code("0 \"days\""), None);
         assert_eq!(classify_format_code("h:mm AM/PM"), Some(DateKind::Time));
         assert_eq!(
@@ -2284,8 +2301,14 @@ mod tests {
             merged_cells_text(blob.clone(), "Sheet1").as_deref(),
             Some("A1:B2|D4:E5")
         );
-        assert_eq!(merged_cells_text(blob.clone(), "Sheet2").as_deref(), Some(""));
-        assert_eq!(cell_type(blob.clone(), "Sheet1", "M1").as_deref(), Some("s"));
+        assert_eq!(
+            merged_cells_text(blob.clone(), "Sheet2").as_deref(),
+            Some("")
+        );
+        assert_eq!(
+            cell_type(blob.clone(), "Sheet1", "M1").as_deref(),
+            Some("s")
+        );
         assert_eq!(cell_type(blob.clone(), "Sheet1", "Z9"), None);
         Ok(())
     }

@@ -14,7 +14,7 @@
 //!
 //! Every function is total: no input can make it panic.
 
-use crate::util::{flags, num, int, s};
+use crate::util::{flags, int, num, s};
 use rusqlite::{Connection, Result};
 
 pub fn register(db: &Connection) -> Result<()> {
@@ -24,9 +24,7 @@ pub fn register(db: &Connection) -> Result<()> {
     db.create_scalar_function("ieee754_exponent", 1, flags(), |ctx| {
         Ok(exponent_of(num(ctx, 0)?))
     })?;
-    db.create_scalar_function("ieee754_sign", 1, flags(), |ctx| {
-        Ok(sign_of(num(ctx, 0)?))
-    })?;
+    db.create_scalar_function("ieee754_sign", 1, flags(), |ctx| Ok(sign_of(num(ctx, 0)?)))?;
     db.create_scalar_function("ieee754_from_parts", 3, flags(), |ctx| {
         Ok(from_parts(int(ctx, 0)?, int(ctx, 1)?, int(ctx, 2)?))
     })?;
@@ -37,9 +35,7 @@ pub fn register(db: &Connection) -> Result<()> {
         let bytes: Option<Vec<u8>> = ctx.get(0)?;
         Ok(bytes.and_then(|b| from_blob(&b)))
     })?;
-    db.create_scalar_function("ieee754_bits", 1, flags(), |ctx| {
-        Ok(bits_hex(num(ctx, 0)?))
-    })?;
+    db.create_scalar_function("ieee754_bits", 1, flags(), |ctx| Ok(bits_hex(num(ctx, 0)?)))?;
     db.create_scalar_function("ieee754_from_bits", 1, flags(), |ctx| {
         match parse_bits(&s(ctx, 0)?) {
             Some(bits) => Ok(f64::from_bits(bits)),
@@ -53,7 +49,11 @@ pub fn register(db: &Connection) -> Result<()> {
         Ok(next_down(num(ctx, 0)?))
     })?;
     db.create_scalar_function("ieee754_is_subnormal", 1, flags(), |ctx| {
-        Ok(if is_subnormal(num(ctx, 0)?) { 1i64 } else { 0i64 })
+        Ok(if is_subnormal(num(ctx, 0)?) {
+            1i64
+        } else {
+            0i64
+        })
     })?;
     db.create_scalar_function("ieee754_ulp", 1, flags(), |ctx| Ok(ulp_of(num(ctx, 0)?)))?;
     Ok(())
@@ -273,10 +273,7 @@ mod tests {
         assert_eq!(real(&db, "select ieee754_from_parts(0, 7, 100)")?, 0.0);
         // Large exponents must not flush a representable result to zero.
         assert_eq!(
-            real(
-                &db,
-                "select ieee754_from_parts(1, 4503599627370496, -1075)"
-            )?,
+            real(&db, "select ieee754_from_parts(1, 4503599627370496, -1075)")?,
             2f64.powi(-1023)
         );
         Ok(())
@@ -307,23 +304,20 @@ mod tests {
         let len: i64 = db.query_row("select length(ieee754_to_blob(1.0))", [], |r| r.get(0))?;
         assert_eq!(len, 8);
         // Wrong length or NULL input yields NULL instead of an error.
-        let null: Option<f64> = db.query_row("select ieee754_from_blob(x'0001')", [], |r| {
-            r.get(0)
-        })?;
-        assert_eq!(null, None);
         let null: Option<f64> =
-            db.query_row("select ieee754_from_blob(NULL)", [], |r| r.get(0))?;
+            db.query_row("select ieee754_from_blob(x'0001')", [], |r| r.get(0))?;
+        assert_eq!(null, None);
+        let null: Option<f64> = db.query_row("select ieee754_from_blob(NULL)", [], |r| r.get(0))?;
         assert_eq!(null, None);
         // Malformed hex text is an error, not a silent NaN.
         assert!(db
             .query_row("select ieee754_from_bits('zz')", [], |r| r.get::<_, f64>(0))
             .is_err());
         assert!(db
-            .query_row(
-                "select ieee754_from_bits('1234567890abcdef0')",
-                [],
-                |r| r.get::<_, f64>(0)
-            )
+            .query_row("select ieee754_from_bits('1234567890abcdef0')", [], |r| r
+                .get::<_, f64>(
+                0
+            ))
             .is_err());
         Ok(())
     }
@@ -338,10 +332,7 @@ mod tests {
         );
         // Stepping away from zero crosses into the subnormals.
         assert_eq!(real(&db, "select ieee754_next(0.0)")?, f64::from_bits(1));
-        assert_eq!(
-            real(&db, "select ieee754_prev(-0.0)")?,
-            -f64::from_bits(1)
-        );
+        assert_eq!(real(&db, "select ieee754_prev(-0.0)")?, -f64::from_bits(1));
         // Saturation at the ends of the range.
         assert!(real(
             &db,
@@ -373,10 +364,7 @@ mod tests {
             1
         );
         assert_eq!(
-            int_val(
-                &db,
-                "select ieee754_is_subnormal(2.2250738585072014e-308)"
-            )?,
+            int_val(&db, "select ieee754_is_subnormal(2.2250738585072014e-308)")?,
             0
         );
         Ok(())

@@ -18,9 +18,9 @@ use crate::util::{err, flags, int};
 use base64::engine::general_purpose::{
     STANDARD, STANDARD_PAD_INDIFFERENT, URL_SAFE_NO_PAD_INDIFFERENT,
 };
-use base64::Engine as _;
 #[cfg(target_arch = "x86_64")]
 use base64::DecodeSliceError;
+use base64::Engine as _;
 use hmac::{Hmac, KeyInit, Mac};
 use rusqlite::{
     functions::Context,
@@ -195,9 +195,7 @@ fn bytes_arg<'a>(ctx: &'a Context<'_>, i: usize) -> Result<&'a [u8]> {
 #[inline]
 fn text_arg<'a>(ctx: &'a Context<'_>, i: usize) -> Result<&'a str> {
     match arg(ctx, i)? {
-        ValueRef::Text(t) => {
-            std::str::from_utf8(t).map_err(|_| err("expected valid UTF-8 text"))
-        }
+        ValueRef::Text(t) => std::str::from_utf8(t).map_err(|_| err("expected valid UTF-8 text")),
         other => Err(err(&format!(
             "expected a text argument, got {}",
             type_name(other)
@@ -258,7 +256,13 @@ fn hkdf_sha256(ikm: &[u8], salt: &[u8], info: &[u8], length: usize) -> Result<Ve
 /// Initial hash value of SHA-256 (FIPS 180-4, §5.3.3). The raw compression
 /// function takes the state explicitly, so the IV is spelled out here.
 const SHA256_IV: [u32; 8] = [
-    0x6a09_e667, 0xbb67_ae85, 0x3c6e_f372, 0xa54f_f53a, 0x510e_527f, 0x9b05_688c, 0x1f83_d9ab,
+    0x6a09_e667,
+    0xbb67_ae85,
+    0x3c6e_f372,
+    0xa54f_f53a,
+    0x510e_527f,
+    0x9b05_688c,
+    0x1f83_d9ab,
     0x5be0_cd19,
 ];
 
@@ -604,11 +608,9 @@ const BASE64_DECODE_SIMD_MIN: usize = 64;
 
 /// RFC 4648 alphabets used by the scalar tail writer.
 #[cfg(target_arch = "x86_64")]
-const B64_STANDARD: &[u8; 64] =
-    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const B64_STANDARD: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 #[cfg(target_arch = "x86_64")]
-const B64_URL_SAFE: &[u8; 64] =
-    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const B64_URL_SAFE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 /// Appends the encoding of `tail` - the bytes the AVX2 loop did not consume,
 /// fewer than 24 - to `out`, which already holds whole 24-byte groups and has
@@ -690,20 +692,60 @@ const B64_URL_SAFE_DECODE: [u8; 256] = b64_decode_table(true);
 // special characters live at different low nibbles).
 #[cfg(target_arch = "x86_64")]
 const B64_LUT_HI: [i8; 16] = [
-    0x80u8 as i8, 0x80u8 as i8, 1, 2, 4, 8, 16, 32, 0x80u8 as i8, 0x80u8 as i8, 0x80u8 as i8,
-    0x80u8 as i8, 0x80u8 as i8, 0x80u8 as i8, 0x80u8 as i8, 0x80u8 as i8,
+    0x80u8 as i8,
+    0x80u8 as i8,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    0x80u8 as i8,
+    0x80u8 as i8,
+    0x80u8 as i8,
+    0x80u8 as i8,
+    0x80u8 as i8,
+    0x80u8 as i8,
+    0x80u8 as i8,
+    0x80u8 as i8,
 ];
 #[cfg(target_arch = "x86_64")]
 const B64_LUT_LO: [i8; 16] = [
-    0x95u8 as i8, 0x81u8 as i8, 0x81u8 as i8, 0x81u8 as i8, 0x81u8 as i8, 0x81u8 as i8,
-    0x81u8 as i8, 0x81u8 as i8, 0x81u8 as i8, 0x81u8 as i8, 0x83u8 as i8, 0xAAu8 as i8,
-    0xABu8 as i8, 0xABu8 as i8, 0xABu8 as i8, 0xAAu8 as i8,
+    0x95u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x83u8 as i8,
+    0xAAu8 as i8,
+    0xABu8 as i8,
+    0xABu8 as i8,
+    0xABu8 as i8,
+    0xAAu8 as i8,
 ];
 #[cfg(target_arch = "x86_64")]
 const B64_LUT_LO_URL: [i8; 16] = [
-    0x95u8 as i8, 0x81u8 as i8, 0x81u8 as i8, 0x81u8 as i8, 0x81u8 as i8, 0x81u8 as i8,
-    0x81u8 as i8, 0x81u8 as i8, 0x81u8 as i8, 0x81u8 as i8, 0x83u8 as i8, 0xABu8 as i8,
-    0xABu8 as i8, 0xAAu8 as i8, 0xABu8 as i8, 0xA3u8 as i8,
+    0x95u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x81u8 as i8,
+    0x83u8 as i8,
+    0xABu8 as i8,
+    0xABu8 as i8,
+    0xAAu8 as i8,
+    0xABu8 as i8,
+    0xA3u8 as i8,
 ];
 
 /// `value = base[hi] + lo` for every alphabet byte except the irregular
@@ -720,9 +762,7 @@ const B64_MASK_HI_URL: [i8; 16] = [0, 0, -1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0
 #[cfg(target_arch = "x86_64")]
 const B64_SPECIAL: [i8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 62, 0, 0, 0, 63];
 #[cfg(target_arch = "x86_64")]
-const B64_SPECIAL_URL: [i8; 16] = [
-    15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 0, 0, 62, 0, 63,
-];
+const B64_SPECIAL_URL: [i8; 16] = [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 0, 0, 62, 0, 63];
 
 /// Decodes complete 4-character quanta made only of alphabet characters,
 /// appending them to `out`. Returns how many input bytes were consumed.
@@ -750,10 +790,7 @@ fn decode_base64_quads(input: &[u8], out: &mut Vec<u8>, url_safe: bool) -> usize
         if a | b | c | d > 63 {
             break;
         }
-        let n = (u32::from(a) << 18)
-            | (u32::from(b) << 12)
-            | (u32::from(c) << 6)
-            | u32::from(d);
+        let n = (u32::from(a) << 18) | (u32::from(b) << 12) | (u32::from(c) << 6) | u32::from(d);
         out.push((n >> 16) as u8);
         out.push((n >> 8) as u8);
         out.push(n as u8);
@@ -825,7 +862,9 @@ fn decode_base64(input: &[u8]) -> Option<Vec<u8>> {
     // whitespace, in which case the stripped retry is exact.
     match STANDARD_PAD_INDIFFERENT.decode(input) {
         Ok(bytes) => Some(bytes),
-        Err(_) => STANDARD_PAD_INDIFFERENT.decode(&*strip_ascii_ws(input)).ok(),
+        Err(_) => STANDARD_PAD_INDIFFERENT
+            .decode(&*strip_ascii_ws(input))
+            .ok(),
     }
 }
 
@@ -1150,8 +1189,8 @@ mod x86 {
             // earlier, still fully inside the 24 consumed bytes), so its
             // indices are the low lane's shifted by 4.
             let gather = _mm256_setr_epi8(
-                1, 0, 2, 1, 4, 3, 5, 4, 7, 6, 8, 7, 10, 9, 11, 10, 5, 4, 6, 5, 8, 7, 9, 8, 11,
-                10, 12, 11, 14, 13, 15, 14,
+                1, 0, 2, 1, 4, 3, 5, 4, 7, 6, 8, 7, 10, 9, 11, 10, 5, 4, 6, 5, 8, 7, 9, 8, 11, 10,
+                12, 11, 14, 13, 15, 14,
             );
             // SAFETY: `out` is an empty String, so its Vec exposes the whole
             // capacity as writable memory; the length is only updated below.
@@ -1171,8 +1210,8 @@ mod x86 {
             // ('A'), 1 for 26..=51 ('a'), 2..=11 for 52..=61 ('0'), 12/13 for
             // the two alphabet-specific characters.
             let translate = _mm256_setr_epi8(
-                65, 71, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, off62, off63, 0, 0, 65, 71, -4,
-                -4, -4, -4, -4, -4, -4, -4, -4, -4, off62, off63, 0, 0,
+                65, 71, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, off62, off63, 0, 0, 65, 71, -4, -4,
+                -4, -4, -4, -4, -4, -4, -4, -4, off62, off63, 0, 0,
             );
             // Only 24 input bytes are consumed per iteration, as four 3-byte
             // groups per 128-bit lane. Since 24 is not a multiple of 16, the
@@ -1242,23 +1281,34 @@ mod x86 {
             let nibbles = _mm256_set1_epi8(0x0f);
             // The tables are 16 bytes; broadcast them into both 128-bit lanes
             // so every pshufb sees the same table in each lane.
-            let lut_hi = _mm256_broadcastsi128_si256(_mm_loadu_si128(
-                B64_LUT_HI.as_ptr() as *const __m128i
-            ));
+            let lut_hi =
+                _mm256_broadcastsi128_si256(_mm_loadu_si128(B64_LUT_HI.as_ptr() as *const __m128i));
             let lut_lo = _mm256_broadcastsi128_si256(_mm_loadu_si128(
-                (if url_safe { &B64_LUT_LO_URL } else { &B64_LUT_LO }).as_ptr()
-                    as *const __m128i,
+                (if url_safe {
+                    &B64_LUT_LO_URL
+                } else {
+                    &B64_LUT_LO
+                })
+                .as_ptr() as *const __m128i,
             ));
             let value_base = _mm256_broadcastsi128_si256(_mm_loadu_si128(
                 B64_VALUE_BASE.as_ptr() as *const __m128i
             ));
             let special = _mm256_broadcastsi128_si256(_mm_loadu_si128(
-                (if url_safe { &B64_SPECIAL_URL } else { &B64_SPECIAL }).as_ptr()
-                    as *const __m128i,
+                (if url_safe {
+                    &B64_SPECIAL_URL
+                } else {
+                    &B64_SPECIAL
+                })
+                .as_ptr() as *const __m128i,
             ));
             let mask_hi = _mm256_broadcastsi128_si256(_mm_loadu_si128(
-                (if url_safe { &B64_MASK_HI_URL } else { &B64_MASK_HI }).as_ptr()
-                    as *const __m128i,
+                (if url_safe {
+                    &B64_MASK_HI_URL
+                } else {
+                    &B64_MASK_HI
+                })
+                .as_ptr() as *const __m128i,
             ));
             // dword bytes are [b2, b1, b0, 0]; compact to 12 bytes per lane.
             let pack = _mm256_setr_epi8(
@@ -1294,10 +1344,8 @@ mod x86 {
                 // dword bytes are [b2, b1, b0, 0]; compact to 12 bytes per
                 // lane and join both lanes as 6 dwords.
                 let p = _mm256_shuffle_epi8(d, pack);
-                let joined = _mm256_permutevar8x32_epi32(
-                    p,
-                    _mm256_setr_epi32(0, 1, 2, 4, 5, 6, 7, 7),
-                );
+                let joined =
+                    _mm256_permutevar8x32_epi32(p, _mm256_setr_epi32(0, 1, 2, 4, 5, 6, 7, 7));
                 // 24 bytes per step, written straight to the output: the
                 // capacity reservation above guarantees the last 8-byte
                 // store at written+16 stays inside the allocation.
@@ -1383,7 +1431,8 @@ mod tests {
 
     #[test]
     fn pbkdf2_sha256_vectors() {
-        let h = |iters: u32| encode_hex(pbkdf2_sha256(b"password", b"salt", iters).unwrap_or_default());
+        let h =
+            |iters: u32| encode_hex(pbkdf2_sha256(b"password", b"salt", iters).unwrap_or_default());
         assert_eq!(
             h(1),
             "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b"
@@ -1526,7 +1575,10 @@ mod tests {
             url_encode_bytes("https://example.com/あ い?q=1&x=#f".as_bytes()),
             "https%3A%2F%2Fexample.com%2F%E3%81%82%20%E3%81%84%3Fq%3D1%26x%3D%23f"
         );
-        assert_eq!(url_decode_bytes("%E3%81%82".as_bytes()).as_slice(), "あ".as_bytes());
+        assert_eq!(
+            url_decode_bytes("%E3%81%82".as_bytes()).as_slice(),
+            "あ".as_bytes()
+        );
         // '+' is a literal plus in RFC 3986, not a space.
         assert_eq!(url_decode_bytes(b"a+b%20c"), b"a+b c".to_vec());
         // Invalid escapes are preserved verbatim.
@@ -1692,7 +1744,11 @@ mod tests {
                     .zip(&other)
                     .fold(0u8, |acc, (x, y)| acc | (x ^ y))
                     == 0;
-            assert_eq!(constant_time_eq(&data, &other), expect, "ct_eq, case {case}");
+            assert_eq!(
+                constant_time_eq(&data, &other),
+                expect,
+                "ct_eq, case {case}"
+            );
         }
     }
 
@@ -1746,7 +1802,10 @@ mod tests {
             let hex = encode_hex_scalar(d).into_bytes();
             let b64 = STANDARD.encode(d);
             let row = |name: &str, scalar: f64, simd: f64| {
-                println!("{name:<15} {len:>8} {scalar:>13.1} {simd:>13.1} {:>8.2}x", simd / scalar);
+                println!(
+                    "{name:<15} {len:>8} {scalar:>13.1} {simd:>13.1} {:>8.2}x",
+                    simd / scalar
+                );
             };
             row(
                 "hex_encode",
@@ -1780,7 +1839,11 @@ mod tests {
             row(
                 "base64_decode",
                 mb_per_s(len, || {
-                    black_box(STANDARD_PAD_INDIFFERENT.decode(black_box(b64.as_bytes())).ok());
+                    black_box(
+                        STANDARD_PAD_INDIFFERENT
+                            .decode(black_box(b64.as_bytes()))
+                            .ok(),
+                    );
                 }),
                 mb_per_s(len, || {
                     black_box(decode_base64(black_box(b64.as_bytes())));

@@ -748,8 +748,7 @@ fn write_main(inner: &Inner, state: &mut State, data: &[u8], offset: u64) -> c_i
         // Only the payload belongs to SQLite; the reserve is ours.
         if page_offset < PAYLOAD {
             let copy = n.min(PAYLOAD - page_offset);
-            page[page_offset..page_offset + copy]
-                .copy_from_slice(&data[done..done + copy]);
+            page[page_offset..page_offset + copy].copy_from_slice(&data[done..done + copy]);
         }
         if let Err(rc) = seal_and_write(inner, state, page_no, &page) {
             return rc;
@@ -851,7 +850,7 @@ fn empty_db_page() -> [u8; PAGE_SIZE] {
     page[44..48].copy_from_slice(&4u32.to_be_bytes()); // schema format number
     page[56..60].copy_from_slice(&1u32.to_be_bytes()); // UTF-8 text encoding
     page[92..96].copy_from_slice(&1u32.to_be_bytes()); // version-valid-for
-    // B-tree header of page 1: empty leaf table page.
+                                                       // B-tree header of page 1: empty leaf table page.
     page[100] = 0x0D;
     page[105..107].copy_from_slice(&((PAGE_SIZE - RESERVE) as u16).to_be_bytes());
     page
@@ -1357,9 +1356,7 @@ struct ParsedHeader {
 
 /// Validates and extracts the 48-byte header from physical page 1.
 fn parse_header(page1: &[u8; PAGE_SIZE]) -> Option<ParsedHeader> {
-    let header: [u8; HEADER_LEN] = page1[HEADER_OFF..HEADER_OFF + HEADER_LEN]
-        .try_into()
-        .ok()?;
+    let header: [u8; HEADER_LEN] = page1[HEADER_OFF..HEADER_OFF + HEADER_LEN].try_into().ok()?;
     if &header[..8] != MAGIC {
         return None;
     }
@@ -1438,10 +1435,7 @@ fn valid_sqlite_page1(page: &[u8; PAGE_SIZE]) -> bool {
         return false;
     }
     let page_size = u16::from_be_bytes([page[16], page[17]]) as usize;
-    page_size == PAGE_SIZE
-        && page[20] as usize == RESERVE
-        && page[18] <= 1
-        && page[19] <= 1
+    page_size == PAGE_SIZE && page[20] as usize == RESERVE && page[18] <= 1 && page[19] <= 1
 }
 
 /// Parses a `key=` string the same way the VFS does, rejecting empty input.
@@ -1489,7 +1483,11 @@ fn temp_path(path: &Path, vfs: *mut sqlite3_vfs) -> Result<PathBuf, ()> {
         return Err(());
     }
     let mut name = path.as_os_str().to_owned();
-    name.push(format!(".rekey-{}-{}", std::process::id(), hex::encode(random)));
+    name.push(format!(
+        ".rekey-{}-{}",
+        std::process::id(),
+        hex::encode(random)
+    ));
     Ok(PathBuf::from(name))
 }
 
@@ -1904,10 +1902,7 @@ unsafe extern "C" fn enc_unlock(file: *mut sqlite3_file, lock: c_int) -> c_int {
     }
 }
 
-unsafe extern "C" fn enc_check_reserved_lock(
-    file: *mut sqlite3_file,
-    out: *mut c_int,
-) -> c_int {
+unsafe extern "C" fn enc_check_reserved_lock(file: *mut sqlite3_file, out: *mut c_int) -> c_int {
     if file.is_null() || out.is_null() {
         return ffi::SQLITE_IOERR_CHECKRESERVEDLOCK;
     }
@@ -2124,12 +2119,15 @@ unsafe extern "C" fn enc_open(
         if flags & ffi::SQLITE_OPEN_URI != 0 && !name.is_null() {
             // SAFETY: for URI database filenames SQLite guarantees the
             // double-NUL terminated parameter list that this function walks.
-            let value = unsafe {
-                ffi::sqlite3_uri_parameter(name, b"key\0".as_ptr() as *const c_char)
-            };
+            let value =
+                unsafe { ffi::sqlite3_uri_parameter(name, b"key\0".as_ptr() as *const c_char) };
             if !value.is_null() {
                 // SAFETY: parameter value is a valid C string.
-                text = Some(unsafe { CStr::from_ptr(value) }.to_string_lossy().into_owned());
+                text = Some(
+                    unsafe { CStr::from_ptr(value) }
+                        .to_string_lossy()
+                        .into_owned(),
+                );
             }
         }
         if text.is_none() {
@@ -2204,8 +2202,8 @@ unsafe extern "C" fn enc_open(
     if rc == SQLITE_OK && kind == Kind::MainDb {
         // Seed a brand-new database with an empty page 1 that declares the
         // reserve, so SQLite lays pages out with 96 bytes of codespace.
-        let can_write = flags & ffi::SQLITE_OPEN_CREATE != 0
-            && flags & ffi::SQLITE_OPEN_READONLY == 0;
+        let can_write =
+            flags & ffi::SQLITE_OPEN_CREATE != 0 && flags & ffi::SQLITE_OPEN_READONLY == 0;
         if can_write && base_file_size(&*inner) == Ok(0) {
             let mut state = match (*inner).state.lock() {
                 Ok(guard) => guard,
@@ -2280,10 +2278,7 @@ unsafe extern "C" fn enc_full_pathname(
     }
 }
 
-unsafe extern "C" fn enc_dlopen(
-    vfs: *mut sqlite3_vfs,
-    filename: *const c_char,
-) -> *mut c_void {
+unsafe extern "C" fn enc_dlopen(vfs: *mut sqlite3_vfs, filename: *const c_char) -> *mut c_void {
     let base = base_vfs(vfs);
     let vfs_methods = base_methods_of(base);
     match vfs_methods.xDlOpen {

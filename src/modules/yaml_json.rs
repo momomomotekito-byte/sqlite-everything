@@ -99,10 +99,12 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
         Ok(text_arg(ctx, 0).and_then(|doc| ini_to_json(&doc)))
     })?;
     db.create_scalar_function("ini_get", 3, flags(), |ctx| {
-        Ok(match (text_arg(ctx, 0), text_arg(ctx, 1), text_arg(ctx, 2)) {
-            (Some(doc), Some(section), Some(key)) => ini_get(&doc, &section, &key),
-            _ => None,
-        })
+        Ok(
+            match (text_arg(ctx, 0), text_arg(ctx, 1), text_arg(ctx, 2)) {
+                (Some(doc), Some(section), Some(key)) => ini_get(&doc, &section, &key),
+                _ => None,
+            },
+        )
     })?;
     db.create_scalar_function("ini_keys", 1, flags(), |ctx| {
         Ok(text_arg(ctx, 0).and_then(|doc| ini_keys(&doc)))
@@ -1172,9 +1174,7 @@ fn number(text: &str) -> Option<Value> {
     // No numeric grammar starts with any other byte, so most words are
     // rejected before a single parser runs.
     let first = *text.as_bytes().first()?;
-    if !first.is_ascii_digit()
-        && !matches!(first, b'+' | b'-' | b'.' | b'i' | b'I' | b'n' | b'N')
-    {
+    if !first.is_ascii_digit() && !matches!(first, b'+' | b'-' | b'.' | b'i' | b'I' | b'n' | b'N') {
         return None;
     }
     let digits = if first == b'+' || first == b'-' {
@@ -1363,14 +1363,30 @@ fn render_yaml(value: &Value, indent: usize) -> String {
 fn yaml_string(text: &str) -> String {
     let reserved = matches!(
         text,
-        "true" | "True" | "TRUE"
-            | "false" | "False" | "FALSE"
-            | "null" | "Null" | "NULL" | "~"
-            | "yes" | "Yes" | "YES"
-            | "no" | "No" | "NO"
-            | "on" | "On" | "ON"
-            | "off" | "Off" | "OFF"
-            | "---" | "..."
+        "true"
+            | "True"
+            | "TRUE"
+            | "false"
+            | "False"
+            | "FALSE"
+            | "null"
+            | "Null"
+            | "NULL"
+            | "~"
+            | "yes"
+            | "Yes"
+            | "YES"
+            | "no"
+            | "No"
+            | "NO"
+            | "on"
+            | "On"
+            | "ON"
+            | "off"
+            | "Off"
+            | "OFF"
+            | "---"
+            | "..."
     );
     let has_special = text.chars().any(|c| {
         c.is_control()
@@ -1454,7 +1470,8 @@ fn looks_numeric(text: &str) -> bool {
                 .strip_prefix("0x")
                 .or_else(|| unsigned.strip_prefix("0X"))
             {
-                return !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_hexdigit() || b == b'_');
+                return !rest.is_empty()
+                    && rest.bytes().all(|b| b.is_ascii_hexdigit() || b == b'_');
             }
             if let Some(rest) = unsigned
                 .strip_prefix("0o")
@@ -1812,7 +1829,9 @@ empty:')",
         )?;
         assert_eq!(
             json.as_deref(),
-            Some(r#"{"debug":true,"empty":null,"missing":null,"name":"app","nested":{"host":"localhost","options":{"note":"hello world","retries":3}},"people":[{"age":30,"name":"alice"},{"name":"bob"}],"port":8080,"ratio":0.5,"tags":["alpha","beta"]}"#)
+            Some(
+                r#"{"debug":true,"empty":null,"missing":null,"name":"app","nested":{"host":"localhost","options":{"note":"hello world","retries":3}},"people":[{"age":30,"name":"alice"},{"name":"bob"}],"port":8080,"ratio":0.5,"tags":["alpha","beta"]}"#
+            )
         );
         Ok(())
     }
@@ -1872,7 +1891,10 @@ empty:')",
             Some("localhost".to_string())
         );
         assert_eq!(
-            value(&db, &format!("SELECT ini_get('{}', 'nope', 'host')", sql_doc))?,
+            value(
+                &db,
+                &format!("SELECT ini_get('{}', 'nope', 'host')", sql_doc)
+            )?,
             None
         );
         assert_eq!(
@@ -1910,11 +1932,7 @@ empty:')",
         );
         // Escaped unicode, including a surrogate pair.
         assert_eq!(
-            value(
-                &db,
-                r#"SELECT yaml_to_json('a: "\u00e9 \ud83d\ude00"')"#
-            )?
-            .as_deref(),
+            value(&db, r#"SELECT yaml_to_json('a: "\u00e9 \ud83d\ude00"')"#)?.as_deref(),
             Some("{\"a\":\"é 😀\"}")
         );
         Ok(())
@@ -1930,7 +1948,10 @@ empty:')",
         }
         doc.push_str(&" ".repeat(1000));
         doc.push('1');
-        assert_eq!(value(&db, &format!("SELECT yaml_to_json('{}')", doc))?, None);
+        assert_eq!(
+            value(&db, &format!("SELECT yaml_to_json('{}')", doc))?,
+            None
+        );
         Ok(())
     }
 

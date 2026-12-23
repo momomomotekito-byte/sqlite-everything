@@ -92,9 +92,7 @@ impl Node {
             Node::Bool(b) => Value::Bool(b),
             Node::Number(n) => Value::Number(n),
             Node::String(text) => Value::String(text),
-            Node::Array(items) => {
-                Value::Array(items.into_iter().map(Node::into_value).collect())
-            }
+            Node::Array(items) => Value::Array(items.into_iter().map(Node::into_value).collect()),
             Node::Object(pairs) => {
                 let mut map = Map::new();
                 for (key, value) in pairs {
@@ -967,8 +965,11 @@ mod tests {
         );
         // A block comment keeps its line breaks, so line numbers survive.
         assert_eq!(
-            text(&db, "SELECT json5_strip_comments('a /* x
-y */ b')")?
+            text(
+                &db,
+                "SELECT json5_strip_comments('a /* x
+y */ b')"
+            )?
             .as_deref(),
             Some("a \n b")
         );
@@ -1087,10 +1088,7 @@ y */ b')")?
             text(&db, "SELECT json5_keys('[7, 8]')")?.as_deref(),
             Some("0|1")
         );
-        assert_eq!(
-            text(&db, "SELECT json5_keys('{}')")?.as_deref(),
-            Some("")
-        );
+        assert_eq!(text(&db, "SELECT json5_keys('{}')")?.as_deref(), Some(""));
         assert_eq!(text(&db, "SELECT json5_keys('42')")?, None);
         assert_eq!(text(&db, "SELECT json5_keys('{oops')")?, None);
         assert_eq!(text(&db, "SELECT json5_keys(NULL)")?, None);

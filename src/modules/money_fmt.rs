@@ -167,10 +167,7 @@ pub fn money_fmt(amount: f64, code: &str) -> String {
 /// as in accounting notation. Returns None when the rest is not a number.
 pub fn money_parse(text: &str) -> Option<f64> {
     let trimmed = text.trim();
-    let (body, paren_negative) = match trimmed
-        .strip_prefix('(')
-        .and_then(|t| t.strip_suffix(')'))
-    {
+    let (body, paren_negative) = match trimmed.strip_prefix('(').and_then(|t| t.strip_suffix(')')) {
         Some(inner) => (inner, true),
         None => (trimmed, false),
     };
@@ -538,8 +535,29 @@ fn push_grouped(out: &mut String, value: u64) {
 fn is_currency_symbol(c: char) -> bool {
     matches!(
         c,
-        '$' | '€' | '¥' | '£' | '₿' | '￥' | '₹' | '₽' | '₩' | '₪' | '₫' | '₴' | '₦' | '₱'
-            | '฿' | '₡' | '₲' | '₵' | '₸' | '₺' | '₼' | '₾' | '¢' | '¤'
+        '$' | '€'
+            | '¥'
+            | '£'
+            | '₿'
+            | '￥'
+            | '₹'
+            | '₽'
+            | '₩'
+            | '₪'
+            | '₫'
+            | '₴'
+            | '₦'
+            | '₱'
+            | '฿'
+            | '₡'
+            | '₲'
+            | '₵'
+            | '₸'
+            | '₺'
+            | '₼'
+            | '₾'
+            | '¢'
+            | '¤'
     )
 }
 
@@ -783,7 +801,8 @@ mod tests {
         // Every registered function is reachable from SQL.
         let got: String = db.query_row("SELECT money_split(10.00, 3)", [], |r| r.get(0))?;
         assert_eq!(got, "3.34|3.33|3.33");
-        let got: String = db.query_row("SELECT money_allocate(10.00, '3,2,1')", [], |r| r.get(0))?;
+        let got: String =
+            db.query_row("SELECT money_allocate(10.00, '3,2,1')", [], |r| r.get(0))?;
         assert_eq!(got, "5.01|3.33|1.66");
         let got: f64 = db.query_row("SELECT money_abs(-2.5)", [], |r| r.get(0))?;
         assert_eq!(got, 2.5);

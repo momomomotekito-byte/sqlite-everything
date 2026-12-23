@@ -30,9 +30,7 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("present_value", 3, flags(), |ctx| {
         Ok(present_value(num(ctx, 0)?, num(ctx, 1)?, num(ctx, 2)?))
     })?;
-    db.create_scalar_function("npv", 2, flags(), |ctx| {
-        Ok(npv(num(ctx, 0)?, &s(ctx, 1)?))
-    })?;
+    db.create_scalar_function("npv", 2, flags(), |ctx| Ok(npv(num(ctx, 0)?, &s(ctx, 1)?)))?;
     db.create_scalar_function("irr", 1, flags(), |ctx| Ok(irr(&s(ctx, 0)?)))?;
     db.create_scalar_function("loan_payment", 3, flags(), |ctx| {
         Ok(loan_payment(num(ctx, 0)?, num(ctx, 1)?, num(ctx, 2)?))
@@ -43,9 +41,7 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("real_return", 2, flags(), |ctx| {
         Ok(real_return(num(ctx, 0)?, num(ctx, 1)?))
     })?;
-    db.create_scalar_function("rule_of_72", 1, flags(), |ctx| {
-        Ok(rule_of_72(num(ctx, 0)?))
-    })?;
+    db.create_scalar_function("rule_of_72", 1, flags(), |ctx| Ok(rule_of_72(num(ctx, 0)?)))?;
     db.create_scalar_function("cagr", 3, flags(), |ctx| {
         Ok(cagr(num(ctx, 0)?, num(ctx, 1)?, num(ctx, 2)?))
     })?;
@@ -470,9 +466,17 @@ mod tests {
     #[test]
     fn npv_discounts_each_cashflow() {
         let db = conn();
-        approx(scalar(&db, "SELECT npv(0.0, '-100,30,30,30')"), -10.0, 1e-12);
+        approx(
+            scalar(&db, "SELECT npv(0.0, '-100,30,30,30')"),
+            -10.0,
+            1e-12,
+        );
         let expected = -100.0 + 30.0 / 1.1 + 30.0 / 1.21 + 30.0 / 1.331;
-        approx(scalar(&db, "SELECT npv(0.1, '-100,30,30,30')"), expected, 1e-9);
+        approx(
+            scalar(&db, "SELECT npv(0.1, '-100,30,30,30')"),
+            expected,
+            1e-9,
+        );
         // First cashflow is undiscounted.
         approx(scalar(&db, "SELECT npv(0.5, '100')"), 100.0, 1e-12);
         // Spaces, a trailing comma, and an empty field are tolerated.
@@ -538,17 +542,26 @@ mod tests {
         let first = scalar(&db, "SELECT amortization_interest(1000000.0, 3.0, 30.0, 1)");
         approx(first, principal * 0.03 / 12.0, 1e-6);
         // After the full term, all interest over the loan has been paid.
-        let at_end = scalar(&db, "SELECT amortization_interest(1000000.0, 3.0, 30.0, 360)");
+        let at_end = scalar(
+            &db,
+            "SELECT amortization_interest(1000000.0, 3.0, 30.0, 360)",
+        );
         approx(at_end, payment * 360.0 - principal, 1e-6);
         // Payments beyond the term are clamped to the term.
         approx(
-            scalar(&db, "SELECT amortization_interest(1000000.0, 3.0, 30.0, 999)"),
+            scalar(
+                &db,
+                "SELECT amortization_interest(1000000.0, 3.0, 30.0, 999)",
+            ),
             at_end,
             1e-6,
         );
         // Halfway, the interest paid is between the first payment and the
         // total.
-        let half = scalar(&db, "SELECT amortization_interest(1000000.0, 3.0, 30.0, 180)");
+        let half = scalar(
+            &db,
+            "SELECT amortization_interest(1000000.0, 3.0, 30.0, 180)",
+        );
         assert!(half > first && half < at_end);
         // Nothing paid yet, or a zero rate: no interest.
         approx(

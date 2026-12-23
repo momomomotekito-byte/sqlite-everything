@@ -113,15 +113,11 @@ impl Rng {
 }
 
 pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
-    db.create_scalar_function("hash_rand", 1, flags(), |ctx| {
-        Ok(hash_rand(&s(ctx, 0)?))
-    })?;
+    db.create_scalar_function("hash_rand", 1, flags(), |ctx| Ok(hash_rand(&s(ctx, 0)?)))?;
     db.create_scalar_function("rand_int", 3, flags(), |ctx| {
         Ok(rand_int(&s(ctx, 0)?, int(ctx, 1)?, int(ctx, 2)?))
     })?;
-    db.create_scalar_function("rand_float", 1, flags(), |ctx| {
-        Ok(rand_float(&s(ctx, 0)?))
-    })?;
+    db.create_scalar_function("rand_float", 1, flags(), |ctx| Ok(rand_float(&s(ctx, 0)?)))?;
     db.create_scalar_function("rand_choice", 2, flags(), |ctx| {
         Ok(rand_choice(&s(ctx, 0)?, &s(ctx, 1)?))
     })?;
@@ -376,7 +372,11 @@ mod tests {
         ];
         for call in calls {
             let sql = format!("SELECT CAST({call} AS TEXT)");
-            assert_eq!(text(&db, &sql)?, text(&db, &sql)?, "not deterministic: {call}");
+            assert_eq!(
+                text(&db, &sql)?,
+                text(&db, &sql)?,
+                "not deterministic: {call}"
+            );
         }
         Ok(())
     }
@@ -393,7 +393,11 @@ mod tests {
         ];
         for call in calls {
             let sql = format!("SELECT CAST({call} AS TEXT)");
-            assert_eq!(text(&db, &sql)?, text(&db, &sql)?, "not deterministic: {call}");
+            assert_eq!(
+                text(&db, &sql)?,
+                text(&db, &sql)?,
+                "not deterministic: {call}"
+            );
         }
         Ok(())
     }
@@ -546,7 +550,12 @@ mod tests {
             assert!(["a", "b", "c", "d", "e"].contains(&part));
         }
         // k is clamped to the list length; non-positive k is empty.
-        assert_eq!(text(&db, "SELECT sample('s', 'a,b', 9)")?.split(',').count(), 2);
+        assert_eq!(
+            text(&db, "SELECT sample('s', 'a,b', 9)")?
+                .split(',')
+                .count(),
+            2
+        );
         assert_eq!(text(&db, "SELECT sample('s', 'a,b', 0)")?, "");
         assert_eq!(text(&db, "SELECT sample('s', 'a,b', -3)")?, "");
         assert_eq!(text(&db, "SELECT sample('s', '', 3)")?, "");

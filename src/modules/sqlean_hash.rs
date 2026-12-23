@@ -18,7 +18,7 @@ use std::hash::Hasher;
 use rusqlite::functions::{Aggregate, Context};
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, Result};
-use twox_hash::{XxHash3_128, XxHash3_64, XxHash32, XxHash64};
+use twox_hash::{XxHash32, XxHash3_128, XxHash3_64, XxHash64};
 
 use crate::util::flags;
 
@@ -270,8 +270,7 @@ macro_rules! streaming_agg {
 streaming_agg!(XxHash32, Xxh32Agg, |h: &XxHash32| h.finish_32());
 streaming_agg!(XxHash64, Xxh64Agg, |h: &XxHash64| h.finish());
 streaming_agg!(XxHash3_64, Xxh3_64Agg, |h: &XxHash3_64| h.finish());
-streaming_agg!(XxHash3_128, Xxh3_128Agg, |h: &XxHash3_128| h
-    .finish_128());
+streaming_agg!(XxHash3_128, Xxh3_128Agg, |h: &XxHash3_128| h.finish_128());
 
 pub fn register(db: &Connection) -> Result<()> {
     // Scalar functions.

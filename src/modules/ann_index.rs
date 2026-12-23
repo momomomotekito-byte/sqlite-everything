@@ -98,10 +98,12 @@ pub fn register(db: &Connection) -> Result<()> {
         })
     })?;
     db.create_scalar_function("ann_query", 3, flags(), |ctx| {
-        Ok(match (blob_arg(ctx, 0), text_arg(ctx, 1), int_arg(ctx, 2)) {
-            (Some(bytes), Some(query), Some(k)) => run_query(bytes, &query, k),
-            _ => None,
-        })
+        Ok(
+            match (blob_arg(ctx, 0), text_arg(ctx, 1), int_arg(ctx, 2)) {
+                (Some(bytes), Some(query), Some(k)) => run_query(bytes, &query, k),
+                _ => None,
+            },
+        )
     })?;
     db.create_scalar_function("ann_query_n", 4, flags(), |ctx| {
         Ok(
@@ -139,13 +141,15 @@ pub fn register(db: &Connection) -> Result<()> {
             .map(|index| stats_text(&index)))
     })?;
     db.create_scalar_function("ann_recall", 3, flags(), |ctx| {
-        Ok(match (blob_arg(ctx, 0), text_arg(ctx, 1), int_arg(ctx, 2)) {
-            (Some(bytes), Some(text), Some(k)) => parse_cached(bytes).and_then(|index| {
-                let queries = parse_entries(&text)?;
-                recall(&index, &queries, clamp_k(k))
-            }),
-            _ => None,
-        })
+        Ok(
+            match (blob_arg(ctx, 0), text_arg(ctx, 1), int_arg(ctx, 2)) {
+                (Some(bytes), Some(text), Some(k)) => parse_cached(bytes).and_then(|index| {
+                    let queries = parse_entries(&text)?;
+                    recall(&index, &queries, clamp_k(k))
+                }),
+                _ => None,
+            },
+        )
     })?;
     db.create_scalar_function("ann_is_valid", 1, flags(), |ctx| {
         Ok(blob_arg(ctx, 0).map(|bytes| i64::from(parse_cached(bytes).is_some())))
@@ -498,9 +502,7 @@ fn parse_index(bytes: &[u8]) -> Option<ParsedIndex> {
             .unwrap_or(&[]);
         let mut max = 0.0f32;
         for entry in start..end {
-            let vector = vectors
-                .get(entry * dim..(entry + 1) * dim)
-                .unwrap_or(&[]);
+            let vector = vectors.get(entry * dim..(entry + 1) * dim).unwrap_or(&[]);
             let d = l2_sq_f32(centroid, vector).sqrt();
             if d > max {
                 max = d;
@@ -605,7 +607,11 @@ fn parse_cached(bytes: &[u8]) -> Option<Arc<ParsedIndex>> {
         return None;
     }
     let hit = INDEX_CACHE
-        .try_with(|cell| cell.try_borrow_mut().ok().and_then(|mut cache| cache.get(bytes)))
+        .try_with(|cell| {
+            cell.try_borrow_mut()
+                .ok()
+                .and_then(|mut cache| cache.get(bytes))
+        })
         .ok()
         .flatten();
     if let Some(index) = hit {
@@ -960,8 +966,7 @@ fn kmeans(points: &[f32], dim: usize, clusters: usize) -> Vec<f32> {
                             }
                             continue;
                         }
-                        let d =
-                            l2_sq_f32(p, &centroids[j * dim..(j + 1) * dim]).sqrt();
+                        let d = l2_sq_f32(p, &centroids[j * dim..(j + 1) * dim]).sqrt();
                         lower[base + j] = d;
                         if d < u {
                             u = d;
@@ -1171,8 +1176,7 @@ impl TopK {
             let left = 2 * i + 1;
             let right = left + 1;
             let mut largest = i;
-            if left < n && key_cmp(index, self.items[largest], self.items[left]) == Ordering::Less
-            {
+            if left < n && key_cmp(index, self.items[largest], self.items[left]) == Ordering::Less {
                 largest = left;
             }
             if right < n && key_cmp(index, self.items[largest], self.items[right]) == Ordering::Less
@@ -1371,7 +1375,10 @@ fn query_entries(index: &ParsedIndex, query: &[f32], k: usize, nprobe: usize) ->
     }
     let mut probes = ProbeHeap::new(nprobe);
     for cluster in 0..clusters {
-        probes.push(l2_sq_f32(query, index.centroid(cluster)).sqrt(), cluster as u32);
+        probes.push(
+            l2_sq_f32(query, index.centroid(cluster)).sqrt(),
+            cluster as u32,
+        );
     }
     // Selected clusters come back sorted by centroid distance, so the current
     // `d` bounds every remaining centroid (selected and unselected alike).
@@ -1688,10 +1695,13 @@ mod tests {
             Some("5,0")
         );
         assert_eq!(
-            query_text(&db, "SELECT ann_centroids(ann_build('a:0,0;b:10,0', 100000))")?
-                .unwrap_or_default()
-                .split('|')
-                .count(),
+            query_text(
+                &db,
+                "SELECT ann_centroids(ann_build('a:0,0;b:10,0', 100000))"
+            )?
+            .unwrap_or_default()
+            .split('|')
+            .count(),
             2
         );
         Ok(())
@@ -1701,8 +1711,8 @@ mod tests {
     fn query_returns_nearest_first_and_clamps_k() -> Result<()> {
         let db = setup()?;
         let build = "ann_build('a:0,0;b:10,0;c:10,10;d:0,10', 2)";
-        let out = query_text(&db, &format!("SELECT ann_query({}, '0,6', 2)", build))?
-            .unwrap_or_default();
+        let out =
+            query_text(&db, &format!("SELECT ann_query({}, '0,6', 2)", build))?.unwrap_or_default();
         let ids: Vec<&str> = out.split('|').filter_map(|p| p.split(':').next()).collect();
         assert_eq!(ids, vec!["d", "a"]);
         let dists: Vec<f64> = out
@@ -1713,8 +1723,8 @@ mod tests {
         assert_eq!(dists.len(), 2);
         assert!(dists.windows(2).all(|w| w[0] <= w[1]));
         // k is clamped to 1..1000.
-        let one = query_text(&db, &format!("SELECT ann_query({}, '0,6', 0)", build))?
-            .unwrap_or_default();
+        let one =
+            query_text(&db, &format!("SELECT ann_query({}, '0,6', 0)", build))?.unwrap_or_default();
         assert_eq!(one.split('|').count(), 1);
         let all = query_text(&db, &format!("SELECT ann_query({}, '0,6', 999999)", build))?
             .unwrap_or_default();
@@ -1726,11 +1736,8 @@ mod tests {
     fn explicit_probe_count_and_stats() -> Result<()> {
         let db = setup()?;
         let build = "ann_build('a:0,0;b:10,0;c:10,10;d:0,10', 2)";
-        let out = query_text(
-            &db,
-            &format!("SELECT ann_query_n({}, '0,6', 2, 1)", build),
-        )?
-        .unwrap_or_default();
+        let out = query_text(&db, &format!("SELECT ann_query_n({}, '0,6', 2, 1)", build))?
+            .unwrap_or_default();
         assert_eq!(out.split('|').count(), 2);
         assert_eq!(
             query_text(&db, &format!("SELECT ann_stats({})", build))?.as_deref(),
@@ -1747,7 +1754,10 @@ mod tests {
             .map(|i| format!("p{}:{}", i, i))
             .collect::<Vec<_>>()
             .join(";");
-        let sql = format!("SELECT ann_recall(ann_build('{}', 10), '{}', 5)", vectors, vectors);
+        let sql = format!(
+            "SELECT ann_recall(ann_build('{}', 10), '{}', 5)",
+            vectors, vectors
+        );
         let r = query_real(&db, &sql)?.unwrap_or(0.0);
         assert!(r >= 0.9, "recall was {}", r);
         assert!(r <= 1.0);
@@ -1787,7 +1797,10 @@ mod tests {
             query_text(&db, "SELECT ann_query(ann_build('a:1,2', 1), '1,2,3', 3)")?,
             None
         );
-        assert_eq!(query_real(&db, "SELECT ann_recall(x'00', 'a:1,2', 3)")?, None);
+        assert_eq!(
+            query_real(&db, "SELECT ann_recall(x'00', 'a:1,2', 3)")?,
+            None
+        );
         Ok(())
     }
 
@@ -1801,7 +1814,10 @@ mod tests {
         assert_eq!(query_text(&db, "SELECT ann_build('', 3)")?, None);
         // A single point is its own cluster and survives k larger than n.
         let one = "ann_build('only:1,2,3', 5)";
-        assert_eq!(query_int(&db, &format!("SELECT ann_size({})", one))?, Some(1));
+        assert_eq!(
+            query_int(&db, &format!("SELECT ann_size({})", one))?,
+            Some(1)
+        );
         assert_eq!(
             query_text(&db, &format!("SELECT ann_query({}, '1,2,3', 1000)", one))?.as_deref(),
             Some("only:0")
@@ -1814,8 +1830,15 @@ mod tests {
             Some(5000)
         );
         assert_eq!(
-            query_text(&db, &format!("SELECT ann_query({}, '{}', 1)", built, vec!["1"; 5000].join(",")))?
-                .as_deref(),
+            query_text(
+                &db,
+                &format!(
+                    "SELECT ann_query({}, '{}', 1)",
+                    built,
+                    vec!["1"; 5000].join(",")
+                )
+            )?
+            .as_deref(),
             Some("big:0")
         );
         Ok(())

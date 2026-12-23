@@ -581,14 +581,35 @@ mod tests {
                 "select datetime(date_trunc('{unit}', cast(strftime('%s','2024-01-04 01:01:01') as integer)), 'unixepoch')"
             )
         };
-        assert_eq!(text_at(&db, &sql("minute"))?, Some("2024-01-04 01:01:00".into()));
-        assert_eq!(text_at(&db, &sql("hour"))?, Some("2024-01-04 01:00:00".into()));
-        assert_eq!(text_at(&db, &sql("day"))?, Some("2024-01-04 00:00:00".into()));
+        assert_eq!(
+            text_at(&db, &sql("minute"))?,
+            Some("2024-01-04 01:01:00".into())
+        );
+        assert_eq!(
+            text_at(&db, &sql("hour"))?,
+            Some("2024-01-04 01:00:00".into())
+        );
+        assert_eq!(
+            text_at(&db, &sql("day"))?,
+            Some("2024-01-04 00:00:00".into())
+        );
         // Weeks start on Monday.
-        assert_eq!(text_at(&db, &sql("week"))?, Some("2024-01-01 00:00:00".into()));
-        assert_eq!(text_at(&db, &sql("month"))?, Some("2024-01-01 00:00:00".into()));
-        assert_eq!(text_at(&db, &sql("quarter"))?, Some("2024-01-01 00:00:00".into()));
-        assert_eq!(text_at(&db, &sql("year"))?, Some("2024-01-01 00:00:00".into()));
+        assert_eq!(
+            text_at(&db, &sql("week"))?,
+            Some("2024-01-01 00:00:00".into())
+        );
+        assert_eq!(
+            text_at(&db, &sql("month"))?,
+            Some("2024-01-01 00:00:00".into())
+        );
+        assert_eq!(
+            text_at(&db, &sql("quarter"))?,
+            Some("2024-01-01 00:00:00".into())
+        );
+        assert_eq!(
+            text_at(&db, &sql("year"))?,
+            Some("2024-01-01 00:00:00".into())
+        );
         // Second quarter.
         assert_eq!(
             text_at(&db, "select datetime(date_trunc('quarter', cast(strftime('%s','2024-05-17 10:00:00') as integer)), 'unixepoch')")?,
@@ -604,7 +625,10 @@ mod tests {
             Some("1969-12-29 00:00:00".into())
         );
         // Out-of-range calendar units and unknown units return the input unchanged.
-        assert_eq!(int_at(&db, "select date_trunc('month', 9223372036854775807)")?, Some(i64::MAX));
+        assert_eq!(
+            int_at(&db, "select date_trunc('month', 9223372036854775807)")?,
+            Some(i64::MAX)
+        );
         assert_eq!(int_at(&db, "select date_trunc('bogus', 123)")?, Some(123));
         Ok(())
     }
@@ -618,12 +642,18 @@ mod tests {
             Some(1)
         );
         assert_eq!(
-            int_at(&db, "select parse_time('2024-01-02T03:04:05Z') = parse_time('2024-01-02 03:04:05')")?,
+            int_at(
+                &db,
+                "select parse_time('2024-01-02T03:04:05Z') = parse_time('2024-01-02 03:04:05')"
+            )?,
             Some(1)
         );
         // A date alone is 00:00 UTC, so it does not match the time above.
         assert_eq!(
-            int_at(&db, "select parse_time('2024-01-02T03:04:05Z') = parse_time('2024-01-02')")?,
+            int_at(
+                &db,
+                "select parse_time('2024-01-02T03:04:05Z') = parse_time('2024-01-02')"
+            )?,
             Some(0)
         );
         assert_eq!(int_at(&db, "select parse_time('nope')")?, None);
@@ -633,7 +663,10 @@ mod tests {
         );
         // A bad pattern gives NULL instead of panicking.
         assert_eq!(text_at(&db, "select format_time(0, '%Q')")?, None);
-        assert_eq!(text_at(&db, "select format_time(9223372036854775807, '%Y')")?, None);
+        assert_eq!(
+            text_at(&db, "select format_time(9223372036854775807, '%Y')")?,
+            None
+        );
         Ok(())
     }
 
@@ -652,9 +685,18 @@ mod tests {
             int_at(&db, "select duration_parse('9999999999999999999999w')")?,
             Some(i64::MAX)
         );
-        assert_eq!(text_at(&db, "select duration_format(5400)")?, Some("1h30m".into()));
-        assert_eq!(text_at(&db, "select duration_format(0)")?, Some("0s".into()));
-        assert_eq!(text_at(&db, "select duration_format(-90)")?, Some("-1m30s".into()));
+        assert_eq!(
+            text_at(&db, "select duration_format(5400)")?,
+            Some("1h30m".into())
+        );
+        assert_eq!(
+            text_at(&db, "select duration_format(0)")?,
+            Some("0s".into())
+        );
+        assert_eq!(
+            text_at(&db, "select duration_format(-90)")?,
+            Some("-1m30s".into())
+        );
         Ok(())
     }
 
@@ -682,20 +724,35 @@ mod tests {
         let db = setup()?;
         // 2026-12-18 is a Friday, 2026-12-20 a Sunday and 2026-12-19 a Saturday.
         assert_eq!(
-            int_at(&db, "select day_of_week(cast(strftime('%s','2026-12-18') as integer))")?,
+            int_at(
+                &db,
+                "select day_of_week(cast(strftime('%s','2026-12-18') as integer))"
+            )?,
             Some(5)
         );
         assert_eq!(
-            int_at(&db, "select day_of_week(cast(strftime('%s','2026-12-20') as integer))")?,
+            int_at(
+                &db,
+                "select day_of_week(cast(strftime('%s','2026-12-20') as integer))"
+            )?,
             Some(7)
         );
-        assert_eq!(int_at(&db, "select day_of_week(9223372036854775807)")?, None);
         assert_eq!(
-            int_at(&db, "select is_weekend(cast(strftime('%s','2026-12-19') as integer))")?,
+            int_at(&db, "select day_of_week(9223372036854775807)")?,
+            None
+        );
+        assert_eq!(
+            int_at(
+                &db,
+                "select is_weekend(cast(strftime('%s','2026-12-19') as integer))"
+            )?,
             Some(1)
         );
         assert_eq!(
-            int_at(&db, "select is_weekend(cast(strftime('%s','2026-12-18') as integer))")?,
+            int_at(
+                &db,
+                "select is_weekend(cast(strftime('%s','2026-12-18') as integer))"
+            )?,
             Some(0)
         );
         Ok(())
@@ -706,12 +763,18 @@ mod tests {
         let db = setup()?;
         let jan31 = "cast(strftime('%s','2024-01-31 12:00:00') as integer)";
         assert_eq!(
-            text_at(&db, &format!("select datetime(add_months({jan31}, 1), 'unixepoch')"))?,
+            text_at(
+                &db,
+                &format!("select datetime(add_months({jan31}, 1), 'unixepoch')")
+            )?,
             Some("2024-02-29 12:00:00".into())
         );
         // 13 months later is 2025-02, so day 31 clamps to 28.
         assert_eq!(
-            text_at(&db, &format!("select datetime(add_months({jan31}, 13), 'unixepoch')"))?,
+            text_at(
+                &db,
+                &format!("select datetime(add_months({jan31}, 13), 'unixepoch')")
+            )?,
             Some("2025-02-28 12:00:00".into())
         );
         assert_eq!(
@@ -723,8 +786,14 @@ mod tests {
         );
         assert_eq!(int_at(&db, "select add_seconds(0, 90)")?, Some(90));
         assert_eq!(int_at(&db, "select add_days(0, -1)")?, Some(-86_400));
-        assert_eq!(int_at(&db, "select add_days(9223372036854775807, 1)")?, None);
-        assert_eq!(int_at(&db, "select add_months(0, 9223372036854775807)")?, None);
+        assert_eq!(
+            int_at(&db, "select add_days(9223372036854775807, 1)")?,
+            None
+        );
+        assert_eq!(
+            int_at(&db, "select add_months(0, 9223372036854775807)")?,
+            None
+        );
         Ok(())
     }
 
@@ -746,18 +815,30 @@ mod tests {
             Some("2024-01-01 00:00:00".into())
         );
         assert_eq!(
-            int_at(&db, "select days_in_month(cast(strftime('%s','2024-02-10') as integer))")?,
+            int_at(
+                &db,
+                "select days_in_month(cast(strftime('%s','2024-02-10') as integer))"
+            )?,
             Some(29)
         );
         assert_eq!(
-            int_at(&db, "select days_in_month(cast(strftime('%s','2023-02-10') as integer))")?,
+            int_at(
+                &db,
+                "select days_in_month(cast(strftime('%s','2023-02-10') as integer))"
+            )?,
             Some(28)
         );
         assert_eq!(
-            int_at(&db, "select days_in_month(cast(strftime('%s','2026-12-01') as integer))")?,
+            int_at(
+                &db,
+                "select days_in_month(cast(strftime('%s','2026-12-01') as integer))"
+            )?,
             Some(31)
         );
-        assert_eq!(int_at(&db, "select start_of_quarter(9223372036854775807)")?, None);
+        assert_eq!(
+            int_at(&db, "select start_of_quarter(9223372036854775807)")?,
+            None
+        );
         Ok(())
     }
 
@@ -789,7 +870,10 @@ mod tests {
         assert_eq!(int_at(&db, "select date_trunc('hour', -1)")?, Some(-3_600));
         assert_eq!(int_at(&db, "select date_trunc('minute', -61)")?, Some(-120));
         assert_eq!(
-            text_at(&db, "select datetime(date_trunc('quarter', -1), 'unixepoch')")?,
+            text_at(
+                &db,
+                "select datetime(date_trunc('quarter', -1), 'unixepoch')"
+            )?,
             Some("1969-10-01 00:00:00".into())
         );
         assert_eq!(
@@ -803,19 +887,40 @@ mod tests {
     fn parse_time_fast_path_matches_lenient_chrono_parsing() -> Result<()> {
         let db = setup()?;
         // Canonical forms take the fast path; malformed ones (single-digit month/day) match via chrono fallback.
-        assert_eq!(int_at(&db, "select parse_time('2024-1-2') = parse_time('2024-01-02')")?, Some(1));
-        assert_eq!(int_at(&db, "select parse_time('2024/1/2') = parse_time('2024-01-02')")?, Some(1));
         assert_eq!(
-            int_at(&db, "select parse_time('2024-01-02T03:04:05') = parse_time('2024-01-02 03:04:05')")?,
+            int_at(
+                &db,
+                "select parse_time('2024-1-2') = parse_time('2024-01-02')"
+            )?,
+            Some(1)
+        );
+        assert_eq!(
+            int_at(
+                &db,
+                "select parse_time('2024/1/2') = parse_time('2024-01-02')"
+            )?,
+            Some(1)
+        );
+        assert_eq!(
+            int_at(
+                &db,
+                "select parse_time('2024-01-02T03:04:05') = parse_time('2024-01-02 03:04:05')"
+            )?,
             Some(1)
         );
         // Leap-second notation (60s) still maps to the preceding second.
         assert_eq!(
-            int_at(&db, "select parse_time('2024-01-02 03:04:60') = parse_time('2024-01-02 03:04:59')")?,
+            int_at(
+                &db,
+                "select parse_time('2024-01-02 03:04:60') = parse_time('2024-01-02 03:04:59')"
+            )?,
             Some(1)
         );
         // Invalid dates, times and the empty string give NULL.
-        assert_eq!(int_at(&db, "select parse_time('2024-01-02 25:00:00')")?, None);
+        assert_eq!(
+            int_at(&db, "select parse_time('2024-01-02 25:00:00')")?,
+            None
+        );
         assert_eq!(int_at(&db, "select parse_time('2024-02-30')")?, None);
         assert_eq!(int_at(&db, "select parse_time('')")?, None);
         assert_eq!(int_at(&db, "select parse_time('   ')")?, None);
@@ -827,11 +932,17 @@ mod tests {
         let db = setup()?;
         let ts = 1_704_164_645; // 2024-01-02 03:04:05 UTC
         assert_eq!(
-            text_at(&db, &format!("select format_time({ts}, '%Y-%m-%d %H:%M:%S')"))?,
+            text_at(
+                &db,
+                &format!("select format_time({ts}, '%Y-%m-%d %H:%M:%S')")
+            )?,
             Some("2024-01-02 03:04:05".into())
         );
         assert_eq!(
-            text_at(&db, &format!("select format_time({ts}, '%Y-%m-%dT%H:%M:%S')"))?,
+            text_at(
+                &db,
+                &format!("select format_time({ts}, '%Y-%m-%dT%H:%M:%S')")
+            )?,
             Some("2024-01-02T03:04:05".into())
         );
         assert_eq!(
@@ -847,7 +958,10 @@ mod tests {
             Some("03:04:05".into())
         );
         // An empty pattern gives an empty string; a dangling '%' or unknown specifier gives NULL.
-        assert_eq!(text_at(&db, "select format_time(0, '')")?, Some(String::new()));
+        assert_eq!(
+            text_at(&db, "select format_time(0, '')")?,
+            Some(String::new())
+        );
         assert_eq!(text_at(&db, "select format_time(0, '%')")?, None);
         assert_eq!(text_at(&db, "select format_time(0, '%Q')")?, None);
         Ok(())
@@ -856,7 +970,10 @@ mod tests {
     #[test]
     fn date_trunc_accepts_text_and_real_timestamps() -> Result<()> {
         let db = setup()?;
-        assert_eq!(int_at(&db, "select date_trunc('hour', '7200')")?, Some(7_200));
+        assert_eq!(
+            int_at(&db, "select date_trunc('hour', '7200')")?,
+            Some(7_200)
+        );
         assert_eq!(
             int_at(&db, "select date_trunc('day', '2024-01-02T03:04:05Z')")?,
             Some(1_704_153_600)
@@ -874,14 +991,32 @@ mod tests {
         let min = "-9223372036854775807 - 1";
         let max = "9223372036854775807";
         // Fixed-length units pass through when the product overflows; calendar units when out of range.
-        assert_eq!(int_at(&db, &format!("select date_trunc('minute', {min})"))?, Some(i64::MIN));
-        assert_eq!(int_at(&db, &format!("select date_trunc('week', {min})"))?, Some(i64::MIN));
-        assert_eq!(int_at(&db, &format!("select date_trunc('month', {min})"))?, Some(i64::MIN));
-        assert_eq!(int_at(&db, &format!("select date_trunc('second', {max})"))?, Some(i64::MAX));
-        assert_eq!(int_at(&db, &format!("select date_trunc('year', {max})"))?, Some(i64::MAX));
+        assert_eq!(
+            int_at(&db, &format!("select date_trunc('minute', {min})"))?,
+            Some(i64::MIN)
+        );
+        assert_eq!(
+            int_at(&db, &format!("select date_trunc('week', {min})"))?,
+            Some(i64::MIN)
+        );
+        assert_eq!(
+            int_at(&db, &format!("select date_trunc('month', {min})"))?,
+            Some(i64::MIN)
+        );
+        assert_eq!(
+            int_at(&db, &format!("select date_trunc('second', {max})"))?,
+            Some(i64::MAX)
+        );
+        assert_eq!(
+            int_at(&db, &format!("select date_trunc('year', {max})"))?,
+            Some(i64::MAX)
+        );
         // Calendar helpers return NULL outside the representable range.
         assert_eq!(int_at(&db, &format!("select days_in_month({max})"))?, None);
-        assert_eq!(int_at(&db, &format!("select start_of_quarter({min})"))?, None);
+        assert_eq!(
+            int_at(&db, &format!("select start_of_quarter({min})"))?,
+            None
+        );
         assert_eq!(int_at(&db, &format!("select day_of_week({min})"))?, None);
         assert_eq!(int_at(&db, &format!("select add_months({max}, 1)"))?, None);
         Ok(())
@@ -890,17 +1025,35 @@ mod tests {
     #[test]
     fn leap_years_and_month_ends() -> Result<()> {
         let db = setup()?;
-        assert_eq!(int_at(&db, "select days_in_month(parse_time('2000-02-10'))")?, Some(29));
-        assert_eq!(int_at(&db, "select days_in_month(parse_time('1900-02-10'))")?, Some(28));
-        assert_eq!(int_at(&db, "select days_in_month(parse_time('2024-02-10'))")?, Some(29));
-        assert_eq!(int_at(&db, "select days_in_month(parse_time('2023-02-10'))")?, Some(28));
+        assert_eq!(
+            int_at(&db, "select days_in_month(parse_time('2000-02-10'))")?,
+            Some(29)
+        );
+        assert_eq!(
+            int_at(&db, "select days_in_month(parse_time('1900-02-10'))")?,
+            Some(28)
+        );
+        assert_eq!(
+            int_at(&db, "select days_in_month(parse_time('2024-02-10'))")?,
+            Some(29)
+        );
+        assert_eq!(
+            int_at(&db, "select days_in_month(parse_time('2023-02-10'))")?,
+            Some(28)
+        );
         // Month-end clamps to the target month's end.
         assert_eq!(
-            text_at(&db, "select datetime(add_months(parse_time('2023-01-31'), 1), 'unixepoch')")?,
+            text_at(
+                &db,
+                "select datetime(add_months(parse_time('2023-01-31'), 1), 'unixepoch')"
+            )?,
             Some("2023-02-28 00:00:00".into())
         );
         assert_eq!(
-            text_at(&db, "select datetime(add_months(parse_time('2024-02-29'), -12), 'unixepoch')")?,
+            text_at(
+                &db,
+                "select datetime(add_months(parse_time('2024-02-29'), -12), 'unixepoch')"
+            )?,
             Some("2023-02-28 00:00:00".into())
         );
         Ok(())
@@ -912,7 +1065,10 @@ mod tests {
         // These are UTC even on US DST switch days, so nonexistent or ambiguous times round-trip unchanged.
         for s in ["2024-03-10 02:30:00", "2024-11-03 01:30:00"] {
             assert_eq!(
-                text_at(&db, &format!("select format_time(parse_time('{s}'), '%Y-%m-%d %H:%M:%S')"))?,
+                text_at(
+                    &db,
+                    &format!("select format_time(parse_time('{s}'), '%Y-%m-%d %H:%M:%S')")
+                )?,
                 Some(s.to_string())
             );
         }
@@ -926,8 +1082,14 @@ mod tests {
         assert_eq!(int_at(&db, "select duration_parse('+1h')")?, Some(3_600));
         assert_eq!(int_at(&db, "select duration_parse('-0')")?, Some(0));
         // Full-width space and NBSP are ignored as whitespace too.
-        assert_eq!(int_at(&db, "select duration_parse('1\u{3000}h')")?, Some(3_600));
-        assert_eq!(int_at(&db, "select duration_parse('1\u{00a0}h')")?, Some(3_600));
+        assert_eq!(
+            int_at(&db, "select duration_parse('1\u{3000}h')")?,
+            Some(3_600)
+        );
+        assert_eq!(
+            int_at(&db, "select duration_parse('1\u{00a0}h')")?,
+            Some(3_600)
+        );
         // An unknown character discards the preceding number.
         assert_eq!(int_at(&db, "select duration_parse('1é2h')")?, Some(7_200));
         assert_eq!(int_at(&db, "select duration_parse('1h-30m')")?, Some(5_400));

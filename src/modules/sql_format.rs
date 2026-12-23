@@ -14,9 +14,7 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("sql_compact", 1, flags(), |ctx| {
         Ok(sql_compact(&s(ctx, 0)?))
     })?;
-    db.create_scalar_function("sql_indent", 1, flags(), |ctx| {
-        Ok(sql_indent(&s(ctx, 0)?))
-    })?;
+    db.create_scalar_function("sql_indent", 1, flags(), |ctx| Ok(sql_indent(&s(ctx, 0)?)))?;
     db.create_scalar_function("sql_strip_comments", 1, flags(), |ctx| {
         Ok(sql_strip_comments(&s(ctx, 0)?))
     })?;
@@ -219,7 +217,13 @@ pub fn sql_indent(sql: &str) -> String {
                         newline(&mut out);
                         if matches!(
                             kw,
-                            "FROM" | "WHERE" | "GROUP BY" | "HAVING" | "ORDER BY" | "LIMIT" | "UNION"
+                            "FROM"
+                                | "WHERE"
+                                | "GROUP BY"
+                                | "HAVING"
+                                | "ORDER BY"
+                                | "LIMIT"
+                                | "UNION"
                         ) && select_depths.last() == Some(&depth)
                         {
                             select_depths.pop();
@@ -577,8 +581,7 @@ pub fn sql_cte_names(sql: &str) -> String {
 /// ignored.
 pub fn sql_has_ddl(sql: &str) -> i64 {
     const DDL: &[&str] = &[
-        "ALTER", "ANALYZE", "ATTACH", "CREATE", "DETACH", "DROP", "REINDEX", "TRUNCATE",
-        "VACUUM",
+        "ALTER", "ANALYZE", "ATTACH", "CREATE", "DETACH", "DROP", "REINDEX", "TRUNCATE", "VACUUM",
     ];
     let toks = tokenize(sql);
     let found = toks.iter().any(|tok| match word_upper(tok) {
@@ -851,12 +854,26 @@ fn separates_tokens(c: char) -> bool {
     is_word_char(c) || matches!(c, '\'' | '"' | '`' | '[' | ']' | '?')
 }
 
-const JOIN_MODIFIERS: &[&str] = &["NATURAL", "LEFT", "RIGHT", "FULL", "INNER", "OUTER", "CROSS"];
+const JOIN_MODIFIERS: &[&str] = &[
+    "NATURAL", "LEFT", "RIGHT", "FULL", "INNER", "OUTER", "CROSS",
+];
 
 /// Words that end a FROM clause's comma-separated table list.
 const FROM_STOP: &[&str] = &[
-    "EXCEPT", "GROUP", "HAVING", "INTERSECT", "LIMIT", "OFFSET", "ORDER", "RETURNING",
-    "SELECT", "SET", "UNION", "VALUES", "WHERE", "WINDOW",
+    "EXCEPT",
+    "GROUP",
+    "HAVING",
+    "INTERSECT",
+    "LIMIT",
+    "OFFSET",
+    "ORDER",
+    "RETURNING",
+    "SELECT",
+    "SET",
+    "UNION",
+    "VALUES",
+    "WHERE",
+    "WINDOW",
 ];
 
 /// SQL keywords recognized for uppercasing and counting.
@@ -864,18 +881,111 @@ const FROM_STOP: &[&str] = &[
 /// Sorted by first byte (ordinal order): [`keyword_lookup`] relies on this to
 /// narrow a lookup to the entries sharing the word's initial letter.
 const KEYWORDS: &[&str] = &[
-    "ALL", "AND", "AS", "ASC", "BETWEEN", "BY", "CASE", "CAST", "CHECK",
-    "COLLATE", "CONFLICT", "CREATE", "CROSS", "DEFAULT", "DELETE", "DESC", "DISTINCT", "DO",
-    "DROP", "ELSE", "END", "ESCAPE", "EXCEPT", "EXISTS", "FALSE", "FILTER", "FIRST",
-    "FOLLOWING", "FOR", "FOREIGN", "FROM", "FULL", "GLOB", "GROUP", "HAVING", "IF",
-    "IGNORE", "IN", "INDEX", "INDEXED", "INNER", "INSERT", "INTERSECT", "INTO", "IS",
-    "ISNULL", "JOIN", "KEY", "LAST", "LEFT", "LIKE", "LIMIT", "MATCH", "NATURAL",
-    "NO", "NOT", "NOTHING", "NOTNULL", "NULL", "OF", "OFFSET", "ON", "OR",
-    "ORDER", "OUTER", "OVER", "PARTITION", "PRECEDING", "PRIMARY", "RAISE", "RANGE", "RECURSIVE",
-    "REFERENCES", "REGEXP", "RELEASE", "RENAME", "REPLACE", "RESTRICT", "RETURNING", "RIGHT",
-    "ROLLBACK", "ROW", "ROWS", "SAVEPOINT", "SELECT", "SET", "TABLE", "TEMP", "TEMPORARY", "THEN",
-    "TO", "TRANSACTION", "TRUE", "UNBOUNDED", "UNION", "UNIQUE", "UPDATE", "USING", "VALUES",
-    "VIEW", "WHEN", "WHERE", "WINDOW", "WITH", "WITHOUT",
+    "ALL",
+    "AND",
+    "AS",
+    "ASC",
+    "BETWEEN",
+    "BY",
+    "CASE",
+    "CAST",
+    "CHECK",
+    "COLLATE",
+    "CONFLICT",
+    "CREATE",
+    "CROSS",
+    "DEFAULT",
+    "DELETE",
+    "DESC",
+    "DISTINCT",
+    "DO",
+    "DROP",
+    "ELSE",
+    "END",
+    "ESCAPE",
+    "EXCEPT",
+    "EXISTS",
+    "FALSE",
+    "FILTER",
+    "FIRST",
+    "FOLLOWING",
+    "FOR",
+    "FOREIGN",
+    "FROM",
+    "FULL",
+    "GLOB",
+    "GROUP",
+    "HAVING",
+    "IF",
+    "IGNORE",
+    "IN",
+    "INDEX",
+    "INDEXED",
+    "INNER",
+    "INSERT",
+    "INTERSECT",
+    "INTO",
+    "IS",
+    "ISNULL",
+    "JOIN",
+    "KEY",
+    "LAST",
+    "LEFT",
+    "LIKE",
+    "LIMIT",
+    "MATCH",
+    "NATURAL",
+    "NO",
+    "NOT",
+    "NOTHING",
+    "NOTNULL",
+    "NULL",
+    "OF",
+    "OFFSET",
+    "ON",
+    "OR",
+    "ORDER",
+    "OUTER",
+    "OVER",
+    "PARTITION",
+    "PRECEDING",
+    "PRIMARY",
+    "RAISE",
+    "RANGE",
+    "RECURSIVE",
+    "REFERENCES",
+    "REGEXP",
+    "RELEASE",
+    "RENAME",
+    "REPLACE",
+    "RESTRICT",
+    "RETURNING",
+    "RIGHT",
+    "ROLLBACK",
+    "ROW",
+    "ROWS",
+    "SAVEPOINT",
+    "SELECT",
+    "SET",
+    "TABLE",
+    "TEMP",
+    "TEMPORARY",
+    "THEN",
+    "TO",
+    "TRANSACTION",
+    "TRUE",
+    "UNBOUNDED",
+    "UNION",
+    "UNIQUE",
+    "UPDATE",
+    "USING",
+    "VALUES",
+    "VIEW",
+    "WHEN",
+    "WHERE",
+    "WINDOW",
+    "WITH",
+    "WITHOUT",
 ];
 
 fn word_upper(tok: &Tok<'_>) -> Option<String> {
@@ -958,15 +1068,7 @@ fn keyword_at(toks: &[Tok<'_>], i: usize) -> Option<(Kw, usize)> {
 fn is_major(kw: &str) -> bool {
     matches!(
         kw,
-        "SELECT"
-            | "FROM"
-            | "WHERE"
-            | "ON"
-            | "GROUP BY"
-            | "ORDER BY"
-            | "HAVING"
-            | "LIMIT"
-            | "UNION"
+        "SELECT" | "FROM" | "WHERE" | "ON" | "GROUP BY" | "ORDER BY" | "HAVING" | "LIMIT" | "UNION"
     ) || kw.ends_with("JOIN")
 }
 
@@ -1210,10 +1312,7 @@ mod tests {
             )?,
             Some(2)
         );
-        assert_eq!(
-            int_value(&db, "SELECT sql_keyword_count('')")?,
-            Some(0)
-        );
+        assert_eq!(int_value(&db, "SELECT sql_keyword_count('')")?, Some(0));
         Ok(())
     }
 
@@ -1262,7 +1361,10 @@ mod tests {
     fn compact_never_drops_significant_whitespace() {
         assert_eq!(sql_compact("1 e5"), "1 e5");
         assert_eq!(sql_compact("1e5"), "1e5");
-        assert_eq!(sql_compact("  select   a  ,  b\tfrom t  "), "select a , b from t");
+        assert_eq!(
+            sql_compact("  select   a  ,  b\tfrom t  "),
+            "select a , b from t"
+        );
         assert_eq!(
             sql_compact("select '日本語  テキスト'   from t"),
             "select '日本語  テキスト' from t"
@@ -1282,7 +1384,10 @@ mod tests {
         // SQLite block comments do not nest: the first */ closes the comment.
         assert_eq!(sql_strip_comments("/* a /* b */ tail"), " tail");
         // A removed comment between word and whitespace keeps the whitespace.
-        assert_eq!(sql_strip_comments("SELECT 1 -- one\nFROM t"), "SELECT 1 \nFROM t");
+        assert_eq!(
+            sql_strip_comments("SELECT 1 -- one\nFROM t"),
+            "SELECT 1 \nFROM t"
+        );
     }
 
     #[test]
@@ -1304,9 +1409,15 @@ mod tests {
             sql_table_names("select * from a, b join \"c d\" on 1 where x in (select y from e, f)"),
             "a|b|c d|e|f"
         );
-        assert_eq!(sql_table_names("update or replace main.t set x = 1"), "main.t");
+        assert_eq!(
+            sql_table_names("update or replace main.t set x = 1"),
+            "main.t"
+        );
         assert_eq!(sql_table_names("select * from (select 1), [x y]"), "x y");
-        assert_eq!(sql_table_names("insert into [log] select * from src"), "log|src");
+        assert_eq!(
+            sql_table_names("insert into [log] select * from src"),
+            "log|src"
+        );
     }
 
     #[test]
@@ -1322,9 +1433,7 @@ mod tests {
     #[test]
     fn placeholder_count_ignores_literals_and_comments() {
         assert_eq!(
-            sql_placeholder_count(
-                "select ?, ?2, :name, @x, $1 from t where s = '? :y' -- ? @z"
-            ),
+            sql_placeholder_count("select ?, ?2, :name, @x, $1 from t where s = '? :y' -- ? @z"),
             5
         );
         assert_eq!(sql_placeholder_count("select a$b from t"), 0);
@@ -1369,7 +1478,10 @@ mod tests {
             Some(1)
         );
         assert_eq!(
-            text_value(&db, "SELECT sql_cte_names('with x as (select 1) select * from x')")?,
+            text_value(
+                &db,
+                "SELECT sql_cte_names('with x as (select 1) select * from x')"
+            )?,
             Some("x".into())
         );
         assert_eq!(
@@ -1386,8 +1498,8 @@ mod tests {
     #[test]
     fn degenerate_inputs_do_not_panic() {
         let inputs = [
-            "", " ", "'", "\"", "`", "[", "/*", "--", ";;", "select ?", "with", "cast(",
-            "from", "from ,", "1e", "a\"\"b", "/* /* */",
+            "", " ", "'", "\"", "`", "[", "/*", "--", ";;", "select ?", "with", "cast(", "from",
+            "from ,", "1e", "a\"\"b", "/* /* */",
         ];
         for sql in inputs {
             let _ = sql_compact(sql);

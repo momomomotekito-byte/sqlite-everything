@@ -44,8 +44,12 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("patch_apply", 2, flags(), |ctx| {
         Ok(apply_patch_impl(&s(ctx, 0)?, &s(ctx, 1)?, false))
     })?;
-    db.create_scalar_function("patch_stats", 1, flags(), |ctx| Ok(patch_stats(&s(ctx, 0)?)))?;
-    db.create_scalar_function("patch_hunks", 1, flags(), |ctx| Ok(count_hunks(&s(ctx, 0)?)))?;
+    db.create_scalar_function("patch_stats", 1, flags(), |ctx| {
+        Ok(patch_stats(&s(ctx, 0)?))
+    })?;
+    db.create_scalar_function("patch_hunks", 1, flags(), |ctx| {
+        Ok(count_hunks(&s(ctx, 0)?))
+    })?;
     db.create_scalar_function("diff_unified", -1, flags(), |ctx| {
         if ctx.len() < 2 {
             return Err(crate::util::err(
@@ -67,7 +71,9 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("diff_apply_reverse", 2, flags(), |ctx| {
         Ok(apply_patch_impl(&s(ctx, 0)?, &s(ctx, 1)?, true))
     })?;
-    db.create_scalar_function("patch_files", 1, flags(), |ctx| Ok(patch_files(&s(ctx, 0)?)))?;
+    db.create_scalar_function("patch_files", 1, flags(), |ctx| {
+        Ok(patch_files(&s(ctx, 0)?))
+    })?;
     db.create_scalar_function("patch_is_valid", 1, flags(), |ctx| {
         Ok(patch_is_valid(&s(ctx, 0)?))
     })?;
@@ -764,7 +770,11 @@ mod tests {
         // Identical inputs produce no diff at all.
         assert_eq!(text(&db, "select diff_unified('same', 'same', 3)", ())?, "");
         // Files without a trailing newline round-trip.
-        let patch = text(&db, "select diff_unified('x', 'x' || char(10) || 'y', 3)", ())?;
+        let patch = text(
+            &db,
+            "select diff_unified('x', 'x' || char(10) || 'y', 3)",
+            (),
+        )?;
         assert_eq!(
             opt_text(&db, "select patch_apply('x', ?1)", (&patch,))?.as_deref(),
             Some("x\ny")

@@ -29,9 +29,7 @@ impl Mode {
         match self {
             Mode::Split => Cow::Borrowed(c"CREATE TABLE x(value, text hidden, sep hidden)"),
             Mode::Regex => Cow::Borrowed(c"CREATE TABLE x(match, pattern hidden, text hidden)"),
-            Mode::Lines | Mode::Chars => {
-                Cow::Borrowed(c"CREATE TABLE x(value, text hidden)")
-            }
+            Mode::Lines | Mode::Chars => Cow::Borrowed(c"CREATE TABLE x(value, text hidden)"),
         }
     }
     fn n_hidden(self) -> c_int {

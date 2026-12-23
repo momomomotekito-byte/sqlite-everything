@@ -95,10 +95,10 @@ use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::cmp::{Ordering, Reverse};
 use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::ffi::{c_int, CStr};
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 use std::sync::{Arc, Mutex};
-use std::ffi::{c_int, CStr};
 
 use crate::util::{int_like, int_like_ref};
 
@@ -235,32 +235,27 @@ pub fn register(db: &Connection) -> Result<()> {
     })?;
     // `hnsw_ef_search(n)` sets the KNN beam for the connection and returns
     // the effective value; NULL only reports the current value.
-    db.create_scalar_function(
-        "hnsw_ef_search",
-        1,
-        FunctionFlags::SQLITE_UTF8,
-        |ctx| {
-            let requested = ctx.get::<Option<i64>>(0)?;
-            // SAFETY: the context borrows the live connection for this call,
-            // and the handle is only read.
-            let db = unsafe {
-                let conn = ctx.get_connection()?;
-                conn.handle()
-            };
-            match requested {
-                Some(n) => {
-                    let beam = match usize::try_from(n) {
-                        Ok(value) => value,
-                        Err(_) => 1,
-                    }
-                    .clamp(1, EF_SEARCH_MAX);
-                    set_ef_search(db, beam);
-                    Ok(Some(beam as i64))
+    db.create_scalar_function("hnsw_ef_search", 1, FunctionFlags::SQLITE_UTF8, |ctx| {
+        let requested = ctx.get::<Option<i64>>(0)?;
+        // SAFETY: the context borrows the live connection for this call,
+        // and the handle is only read.
+        let db = unsafe {
+            let conn = ctx.get_connection()?;
+            conn.handle()
+        };
+        match requested {
+            Some(n) => {
+                let beam = match usize::try_from(n) {
+                    Ok(value) => value,
+                    Err(_) => 1,
                 }
-                None => Ok(Some(ef_search(db) as i64)),
+                .clamp(1, EF_SEARCH_MAX);
+                set_ef_search(db, beam);
+                Ok(Some(beam as i64))
             }
-        },
-    )
+            None => Ok(Some(ef_search(db) as i64)),
+        }
+    })
 }
 
 /// Quote an SQL identifier by doubling embedded double quotes.
@@ -414,7 +409,8 @@ fn l2_sq(a: &[f32], b: &[f32]) -> f32 {
 }
 
 /// Copy a borrowed SQLite value into an owned, bindable [`Value`].
-fn value_ref_to_value(value: ValueRef<'_>) -> Value {    match value {
+fn value_ref_to_value(value: ValueRef<'_>) -> Value {
+    match value {
         ValueRef::Null => Value::Null,
         ValueRef::Integer(i) => Value::Integer(i),
         ValueRef::Real(r) => Value::Real(r),
@@ -1148,8 +1144,7 @@ impl Hnsw {
         if removed.is_empty() {
             return;
         }
-        let gone: HashSet<i64, BuildHasherDefault<IdHasher>> =
-            removed.iter().copied().collect();
+        let gone: HashSet<i64, BuildHasherDefault<IdHasher>> = removed.iter().copied().collect();
         let mut changed: Vec<(i64, usize)> = Vec::new();
         for (&other_id, node) in &self.nodes {
             for (level, links) in node.links.iter().enumerate() {
@@ -1487,10 +1482,8 @@ impl HnswTab {
     fn load_graph(&self, conn: &Connection) -> Result<Hnsw> {
         let mut graph = Hnsw::new();
         {
-            let mut stmt = conn.prepare(&format!(
-                "SELECT key, value FROM {}",
-                self.meta_table()
-            ))?;
+            let mut stmt =
+                conn.prepare(&format!("SELECT key, value FROM {}", self.meta_table()))?;
             let mut rows = stmt.query([])?;
             while let Some(row) = rows.next()? {
                 let key: String = row.get(0)?;
@@ -1643,9 +1636,11 @@ impl HnswTab {
     /// the edges are written from that shared view and the work is kept for
     /// the next flush (rewriting is idempotent because of the stored diff).
     fn flush_pending(&self) -> Result<()> {
-        let has_work = self.graph_cache.borrow().as_ref().is_some_and(|graph| {
-            !graph.dirty.is_empty() || !graph.removed.is_empty()
-        });
+        let has_work = self
+            .graph_cache
+            .borrow()
+            .as_ref()
+            .is_some_and(|graph| !graph.dirty.is_empty() || !graph.removed.is_empty());
         if !has_work {
             return Ok(());
         }
@@ -2001,9 +1996,8 @@ impl UpdateVTab for HnswTab {
         let requested_rowid: Option<i64> = args.get::<Option<Value>>(1)?.and_then(int_like);
         let column_id: Option<i64> = args.get::<Option<Value>>(2)?.and_then(int_like);
         let embedding: Option<Vec<u8>> = args.get(3)?;
-        let bytes = embedding.ok_or_else(|| {
-            Error::ModuleError("hnsw_index: embedding is required".to_owned())
-        })?;
+        let bytes = embedding
+            .ok_or_else(|| Error::ModuleError("hnsw_index: embedding is required".to_owned()))?;
         let vector = parse_embedding(&bytes)?;
         let conn = self.connection()?;
         let vec_id = match column_id.or(requested_rowid) {
@@ -2060,7 +2054,9 @@ impl UpdateVTab for HnswTab {
         let old_id: i64 = args
             .get::<Option<Value>>(0)?
             .and_then(int_like)
-            .ok_or_else(|| Error::ModuleError("hnsw_index: vec_id must be an integer".to_owned()))?;
+            .ok_or_else(|| {
+                Error::ModuleError("hnsw_index: vec_id must be an integer".to_owned())
+            })?;
         let requested_rowid: Option<i64> = args.get::<Option<Value>>(1)?.and_then(int_like);
         let column_id: Option<i64> = args.get::<Option<Value>>(2)?.and_then(int_like);
         let new_id = column_id.or(requested_rowid).unwrap_or(old_id);
@@ -2114,8 +2110,11 @@ impl UpdateVTab for HnswTab {
                     }
                     graph.insert(new_id, vector).map_err(Error::ModuleError)?;
                     // A same-id update must not delete the row it just wrote.
-                    let removed_ids: Vec<i64> =
-                        if removed && new_id != old_id { vec![old_id] } else { Vec::new() };
+                    let removed_ids: Vec<i64> = if removed && new_id != old_id {
+                        vec![old_id]
+                    } else {
+                        Vec::new()
+                    };
                     self.flush(&conn, &graph, Some(new_id), &removed_ids)?;
                 }
                 None => {
@@ -2399,12 +2398,7 @@ impl HnswCursor {
 // SAFETY: `HnswCursor` is `#[repr(C)]` with `sqlite3_vtab_cursor` as its
 // first field, and every required VTabCursor method is implemented.
 unsafe impl VTabCursor for HnswCursor {
-    fn filter(
-        &mut self,
-        idx_num: c_int,
-        idx_str: Option<&CStr>,
-        args: &Filters<'_>,
-    ) -> Result<()> {
+    fn filter(&mut self, idx_num: c_int, idx_str: Option<&CStr>, args: &Filters<'_>) -> Result<()> {
         self.scan = None;
         let rows = match idx_num {
             PLAN_KNN => self.knn_rows(args)?,
@@ -2415,7 +2409,8 @@ unsafe impl VTabCursor for HnswCursor {
                 if idx_num != PLAN_LIMIT {
                     // Plain full scan: one statement, as before. Chunking it
                     // was measured slower (per-chunk prepare dominates).
-                    let mut rows = self.scan_chunk(None, None, None, descending, i64::MAX as usize)?;
+                    let mut rows =
+                        self.scan_chunk(None, None, None, descending, i64::MAX as usize)?;
                     if descending {
                         rows.reverse();
                     }
@@ -2474,9 +2469,17 @@ unsafe impl VTabCursor for HnswCursor {
         }
         // Fetch the following chunk only when needed, so LIMIT stops the scan.
         let (last, lower, upper, descending, chunk) = match self.scan.as_ref() {
-            Some(state) if !state.exhausted && state.remaining > 0 && self.rows.len() == state.chunk => {
+            Some(state)
+                if !state.exhausted && state.remaining > 0 && self.rows.len() == state.chunk =>
+            {
                 let chunk = state.chunk.min(state.remaining);
-                (state.last, state.lower, state.upper, state.descending, chunk)
+                (
+                    state.last,
+                    state.lower,
+                    state.upper,
+                    state.descending,
+                    chunk,
+                )
             }
             _ => return Ok(()),
         };
@@ -2535,7 +2538,10 @@ mod tests {
 
     /// Pack f32 values the same way the table stores them.
     fn blob(values: &[f32]) -> Vec<u8> {
-        values.iter().flat_map(|value| value.to_le_bytes()).collect()
+        values
+            .iter()
+            .flat_map(|value| value.to_le_bytes())
+            .collect()
     }
 
     fn insert(db: &Connection, id: i64, values: &[f32]) -> Result<()> {
@@ -2787,8 +2793,7 @@ mod tests {
         }
         let beam: i64 = db.query_row("SELECT hnsw_ef_search(8)", [], |row| row.get(0))?;
         assert_eq!(beam, 8);
-        let current: i64 =
-            db.query_row("SELECT hnsw_ef_search(NULL)", [], |row| row.get(0))?;
+        let current: i64 = db.query_row("SELECT hnsw_ef_search(NULL)", [], |row| row.get(0))?;
         assert_eq!(current, 8);
         // TEXT query: '[21, 0]' is parsed as a numeric list.
         let nearest: i64 = db.query_row(

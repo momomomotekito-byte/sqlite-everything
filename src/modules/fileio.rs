@@ -13,8 +13,12 @@
 //! shared `flags()` helper; the file system can of course still change
 //! between statements.
 
-use crate::util::{flags, s, int};
-use rusqlite::{functions::Context, types::{Value, ValueRef}, Connection, Result};
+use crate::util::{flags, int, s};
+use rusqlite::{
+    functions::Context,
+    types::{Value, ValueRef},
+    Connection, Result,
+};
 use std::{
     fs::{self, File, OpenOptions},
     io::{Read, Write},

@@ -255,7 +255,9 @@ pub fn cuid2(seed: &str) -> String {
     for i in 0..23usize {
         // The BLAKE3 digest has 32 bytes, always enough for 23 characters.
         let b = usize::from(bytes.get(i + 1).copied().unwrap_or(i as u8));
-        out.push(char::from(BASE36.get(b % BASE36.len()).copied().unwrap_or(b'0')));
+        out.push(char::from(
+            BASE36.get(b % BASE36.len()).copied().unwrap_or(b'0'),
+        ));
     }
     out
 }
@@ -321,11 +323,9 @@ mod tests {
         let id: String = db.query_row("select objectid(1700000000)", [], |r| r.get(0))?;
         assert_eq!(id.len(), 24, "objectid: {id}");
         assert!(id.chars().all(|c| c.is_ascii_hexdigit()), "objectid: {id}");
-        let ts: i64 = db.query_row(
-            "select objectid_timestamp(objectid(1700000000))",
-            [],
-            |r| r.get(0),
-        )?;
+        let ts: i64 = db.query_row("select objectid_timestamp(objectid(1700000000))", [], |r| {
+            r.get(0)
+        })?;
         assert_eq!(ts, 1_700_000_000);
         let bad: i64 = db.query_row("select objectid_timestamp('zzzz')", [], |r| r.get(0))?;
         assert_eq!(bad, 0);
@@ -360,11 +360,15 @@ mod tests {
         assert_eq!(same, 1, "cuid2 must be deterministic");
         assert_ne!(a, other, "different seeds must differ");
         assert!(
-            a.chars().next().map(|c| c.is_ascii_lowercase()).unwrap_or(false),
+            a.chars()
+                .next()
+                .map(|c| c.is_ascii_lowercase())
+                .unwrap_or(false),
             "cuid2 must start with a lowercase letter: {a}"
         );
         assert!(
-            a.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()),
+            a.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()),
             "cuid2 alphabet: {a}"
         );
         Ok(())

@@ -110,15 +110,35 @@ pub fn register(db: &Connection) -> Result<()> {
     db.create_aggregate_function("sha384_agg", 1, flags(), Sha384Agg)?;
     db.create_aggregate_function("sha512_agg", 1, flags(), Sha512Agg)?;
     db.create_aggregate_function("blake3_agg", 1, flags(), Blake3Agg)?;
-    db.create_aggregate_function("md5_agg", 1, flags(), BufferedAgg(|data| md5(data).to_vec()))?;
-    db.create_aggregate_function("sha1_agg", 1, flags(), BufferedAgg(|data| sha1(data).to_vec()))?;
+    db.create_aggregate_function(
+        "md5_agg",
+        1,
+        flags(),
+        BufferedAgg(|data| md5(data).to_vec()),
+    )?;
+    db.create_aggregate_function(
+        "sha1_agg",
+        1,
+        flags(),
+        BufferedAgg(|data| sha1(data).to_vec()),
+    )?;
 
     // sqlean registers the same aggregates under a `crypto_` prefix too.
     db.create_aggregate_function("crypto_sha256_agg", 1, flags(), Sha256Agg)?;
     db.create_aggregate_function("crypto_sha384_agg", 1, flags(), Sha384Agg)?;
     db.create_aggregate_function("crypto_sha512_agg", 1, flags(), Sha512Agg)?;
     db.create_aggregate_function("crypto_blake3_agg", 1, flags(), Blake3Agg)?;
-    db.create_aggregate_function("crypto_md5_agg", 1, flags(), BufferedAgg(|data| md5(data).to_vec()))?;
-    db.create_aggregate_function("crypto_sha1_agg", 1, flags(), BufferedAgg(|data| sha1(data).to_vec()))?;
+    db.create_aggregate_function(
+        "crypto_md5_agg",
+        1,
+        flags(),
+        BufferedAgg(|data| md5(data).to_vec()),
+    )?;
+    db.create_aggregate_function(
+        "crypto_sha1_agg",
+        1,
+        flags(),
+        BufferedAgg(|data| sha1(data).to_vec()),
+    )?;
     Ok(())
 }

@@ -10,7 +10,7 @@
 //! yield NULL (or 0 from `mkdir_p`) instead of aborting the statement, and
 //! nothing here panics.
 
-use crate::util::{flags, s, int};
+use crate::util::{flags, int, s};
 use rusqlite::{functions::Context, Connection, Result};
 use std::{
     fs::{self, File},
@@ -151,12 +151,7 @@ fn join_display(dir: &str, name: &str, sep: char) -> String {
 fn join_capped(items: &[String], sep: char, cap: usize) -> String {
     let mut out = String::new();
     for item in items {
-        let extra = item.len()
-            + if out.is_empty() {
-                0
-            } else {
-                sep.len_utf8()
-            };
+        let extra = item.len() + if out.is_empty() { 0 } else { sep.len_utf8() };
         if out.len().saturating_add(extra) > cap {
             break;
         }
@@ -469,7 +464,9 @@ mod tests {
         // Missing sources are NULL, not errors.
         let missing = dir.join("missing.txt").to_string_lossy().into_owned();
         let copied: Option<i64> =
-            db.query_row("select copy_file(?1, ?2)", params![missing, m], |r| r.get(0))?;
+            db.query_row("select copy_file(?1, ?2)", params![missing, m], |r| {
+                r.get(0)
+            })?;
         assert_eq!(copied, None);
 
         cleanup(&dir);
@@ -539,7 +536,10 @@ mod tests {
         assert_eq!(written, Some(6));
         assert_eq!(io(fs::read_to_string(&path))?, "l1\nl2\n");
 
-        assert_eq!(text_of(&db, "select read_lines(?1)", &p).as_deref(), Some("l1\nl2"));
+        assert_eq!(
+            text_of(&db, "select read_lines(?1)", &p).as_deref(),
+            Some("l1\nl2")
+        );
 
         // CRLF on disk reads back as LF.
         io(fs::write(&path, b"a\r\nb\r\n"))?;
@@ -550,7 +550,9 @@ mod tests {
 
         // INTEGER content is written as its decimal text.
         let written: Option<i64> =
-            db.query_row("select write_lines(?1, 42)", params![p.as_str()], |r| r.get(0))?;
+            db.query_row("select write_lines(?1, 42)", params![p.as_str()], |r| {
+                r.get(0)
+            })?;
         assert_eq!(written, Some(3));
 
         // Missing files are NULL.

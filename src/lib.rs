@@ -19,9 +19,9 @@ mod util;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod wasm_shim;
 
-use rusqlite::{functions::FunctionFlags, Connection};
 #[cfg(feature = "loadable")]
 use rusqlite::ffi;
+use rusqlite::{functions::FunctionFlags, Connection};
 #[cfg(feature = "loadable")]
 use std::os::raw::{c_char, c_int};
 

@@ -809,11 +809,10 @@ mod tests {
             |row| row.get(0),
         )?;
         assert_eq!(out.as_deref(), Some("a"));
-        let none_missing: Option<String> = conn.query_row(
-            "select template_missing('{{a}}', '{\"a\":1}')",
-            [],
-            |row| row.get(0),
-        )?;
+        let none_missing: Option<String> =
+            conn.query_row("select template_missing('{{a}}', '{\"a\":1}')", [], |row| {
+                row.get(0)
+            })?;
         assert_eq!(none_missing.as_deref(), Some(""));
         Ok(())
     }

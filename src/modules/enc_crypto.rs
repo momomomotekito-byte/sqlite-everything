@@ -23,10 +23,10 @@ use rusqlite::{
 use sha2::Sha256;
 use std::fs::{File, OpenOptions};
 use std::io::{ErrorKind, Read, Write};
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 #[cfg(feature = "loadable")]
 use std::os::raw::{c_char, c_int};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use zeroize::Zeroizing;
 
 type Aes256Ctr = ctr::Ctr128BE<aes::Aes256>;
@@ -105,12 +105,14 @@ pub fn register(db: &Connection) -> Result<()> {
         let Ok(data) = hex::decode(data_hex.trim()) else {
             return Ok(None);
         };
-        Ok(decrypt_page(&key, page_no, &data).map(|plaintext| {
-            match String::from_utf8(plaintext) {
-                Ok(text) => Value::Text(text),
-                Err(e) => Value::Blob(e.into_bytes()),
-            }
-        }))
+        Ok(
+            decrypt_page(&key, page_no, &data).map(|plaintext| {
+                match String::from_utf8(plaintext) {
+                    Ok(text) => Value::Text(text),
+                    Err(e) => Value::Blob(e.into_bytes()),
+                }
+            }),
+        )
     })?;
     db.create_scalar_function("enc_seal", 2, flags_nondeterministic(), |ctx| {
         let passphrase = bytes_arg(ctx, 0)?;
@@ -135,19 +137,23 @@ pub fn register(db: &Connection) -> Result<()> {
         let input = text_arg(ctx, 0)?;
         let out = text_arg(ctx, 1)?;
         let passphrase = bytes_arg(ctx, 2)?;
-        Ok(match file_encrypt(Path::new(&input), Path::new(&out), passphrase) {
-            Some(()) => Value::Integer(1),
-            None => Value::Null,
-        })
+        Ok(
+            match file_encrypt(Path::new(&input), Path::new(&out), passphrase) {
+                Some(()) => Value::Integer(1),
+                None => Value::Null,
+            },
+        )
     })?;
     db.create_scalar_function("enc_file_decrypt", 3, flags_nondeterministic(), |ctx| {
         let input = text_arg(ctx, 0)?;
         let out = text_arg(ctx, 1)?;
         let passphrase = bytes_arg(ctx, 2)?;
-        Ok(match file_decrypt(Path::new(&input), Path::new(&out), passphrase) {
-            Some(()) => Value::Integer(1),
-            None => Value::Null,
-        })
+        Ok(
+            match file_decrypt(Path::new(&input), Path::new(&out), passphrase) {
+                Some(()) => Value::Integer(1),
+                None => Value::Null,
+            },
+        )
     })?;
     Ok(())
 }
@@ -548,11 +554,7 @@ fn create_temp(out: &Path) -> Option<(PathBuf, File)> {
 /// AES-CTR IV and `tag` is the first 16 bytes of
 /// HMAC-SHA256(MAC key, page_no || iv || ciphertext). Returns `None` when the
 /// OS CSPRNG is unavailable (no IV, no output).
-pub fn encrypt_page(
-    key: &[u8; MASTER_KEY_LEN],
-    page_no: u32,
-    plaintext: &[u8],
-) -> Option<Vec<u8>> {
+pub fn encrypt_page(key: &[u8; MASTER_KEY_LEN], page_no: u32, plaintext: &[u8]) -> Option<Vec<u8>> {
     let (aes_key, mac_key) = split_key(key);
     let mut iv = [0u8; PAGE_IV_LEN];
     if !fill_random(&mut iv) {
@@ -677,8 +679,7 @@ fn key_arg(ctx: &Context<'_>, i: usize) -> Result<[u8; MASTER_KEY_LEN]> {
     // The hex text and the decoded bytes are key material: wipe them on drop.
     let text = Zeroizing::new(text_arg(ctx, i)?);
     let bytes = Zeroizing::new(
-        hex::decode(text.trim())
-            .map_err(|e| crate::util::err(&format!("invalid key hex: {e}")))?,
+        hex::decode(text.trim()).map_err(|e| crate::util::err(&format!("invalid key hex: {e}")))?,
     );
     if bytes.len() != MASTER_KEY_LEN {
         return Err(crate::util::err(&format!(
@@ -910,7 +911,10 @@ mod tests {
     #[test]
     fn key_is_split_and_derivation_is_stable() {
         let key = derive_key(b"correct horse battery staple", b"page salt");
-        assert_eq!(key, derive_key(b"correct horse battery staple", b"page salt"));
+        assert_eq!(
+            key,
+            derive_key(b"correct horse battery staple", b"page salt")
+        );
         assert_ne!(key, derive_key(b"correct horse battery staple", b"other"));
         let (aes_key, mac_key) = split_key(&key);
         assert_eq!(aes_key, &key[..32]);
@@ -1011,11 +1015,9 @@ mod tests {
             .unwrap();
         assert_eq!(wrong_page, None);
         let malformed: Option<String> = db
-            .query_row(
-                "select enc_decrypt_page(?1, 3, 'zz')",
-                [&key_hex],
-                |r| r.get(0),
-            )
+            .query_row("select enc_decrypt_page(?1, 3, 'zz')", [&key_hex], |r| {
+                r.get(0)
+            })
             .unwrap();
         assert_eq!(malformed, None);
     }

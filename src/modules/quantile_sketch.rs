@@ -75,7 +75,7 @@
 //!   comma-separated `values` at the percentile latched in the sketch
 //!   (50 when none was latched), for validating the estimate.
 
-use crate::util::{flags, s, int, num};
+use crate::util::{flags, int, num, s};
 use rusqlite::{
     functions::{Aggregate, Context},
     types::Type,
@@ -890,7 +890,9 @@ mod tests {
             "SELECT qsketch(x) FROM (SELECT 3 x UNION ALL SELECT 4)",
         )?;
         let merged: Vec<u8> =
-            db.query_row("SELECT qsketch_merge(?1, ?2)", params![&a, &b], |row| row.get(0))?;
+            db.query_row("SELECT qsketch_merge(?1, ?2)", params![&a, &b], |row| {
+                row.get(0)
+            })?;
         let count: Option<i64> =
             db.query_row("SELECT qsketch_count(?1)", [&merged], |row| row.get(0))?;
         assert_eq!(count, Some(4));

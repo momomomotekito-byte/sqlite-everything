@@ -102,9 +102,21 @@ fn rgb_to_hsl(r: u8, g: u8, b: u8) -> (f64, f64, f64) {
 /// Hue wraps around 360 degrees, saturation and lightness are clamped to
 /// 0..100, and non-finite inputs fall back to 0.
 fn hsl_to_rgb(h: f64, s: f64, l: f64) -> (u8, u8, u8) {
-    let h = if h.is_finite() { h.rem_euclid(360.0) } else { 0.0 };
-    let s = if s.is_finite() { (s / 100.0).clamp(0.0, 1.0) } else { 0.0 };
-    let l = if l.is_finite() { (l / 100.0).clamp(0.0, 1.0) } else { 0.0 };
+    let h = if h.is_finite() {
+        h.rem_euclid(360.0)
+    } else {
+        0.0
+    };
+    let s = if s.is_finite() {
+        (s / 100.0).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let l = if l.is_finite() {
+        (l / 100.0).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
     let hp = h / 60.0;
     let x = c * (1.0 - (hp % 2.0 - 1.0).abs());
@@ -172,7 +184,11 @@ fn contrast_ratio(a: &str, b: &str) -> Option<f64> {
 fn mix_color(a: &str, b: &str, t: f64) -> Option<String> {
     let (r1, g1, b1) = parse_hex(a)?;
     let (r2, g2, b2) = parse_hex(b)?;
-    let t = if t.is_finite() { t.clamp(0.0, 1.0) } else { 0.0 };
+    let t = if t.is_finite() {
+        t.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     let blend = |x: u8, y: u8| -> u8 {
         (x as f64 + (y as f64 - x as f64) * t)
             .round()
@@ -186,7 +202,11 @@ fn mix_color(a: &str, b: &str, t: f64) -> Option<String> {
 fn adjust_lightness(hex: &str, amount: f64, sign: f64) -> Option<String> {
     let (r, g, b) = parse_hex(hex)?;
     let (h, sat, l) = rgb_to_hsl(r, g, b);
-    let amount = if amount.is_finite() { amount.clamp(0.0, 1.0) } else { 0.0 };
+    let amount = if amount.is_finite() {
+        amount.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     let l = (l + sign * amount * 100.0).clamp(0.0, 100.0);
     let (r, g, b) = hsl_to_rgb(h, sat, l);
     Some(rgb_to_hex(r, g, b))
@@ -245,7 +265,11 @@ fn cmyk_to_rgb(c: f64, m: f64, y: f64, k: f64) -> (u8, u8, u8) {
 /// `alpha` is 0..1 (clamped); NaN falls back to 0 (fully transparent).
 fn hex_alpha(hex: &str, alpha: f64) -> Option<String> {
     let (r, g, b) = parse_hex(hex)?;
-    let a = if alpha.is_finite() { alpha.clamp(0.0, 1.0) } else { 0.0 };
+    let a = if alpha.is_finite() {
+        alpha.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     let a = (a * 255.0).round() as u8;
     Some(format!("#{:02x}{:02x}{:02x}{:02x}", r, g, b, a))
 }
@@ -257,7 +281,11 @@ fn best_text_color(hex: &str) -> Option<&'static str> {
     let lum = luminance(r, g, b);
     let on_black = (lum + 0.05) / 0.05;
     let on_white = 1.05 / (lum + 0.05);
-    Some(if on_black >= on_white { "#000000" } else { "#ffffff" })
+    Some(if on_black >= on_white {
+        "#000000"
+    } else {
+        "#ffffff"
+    })
 }
 
 /// Euclidean distance between two colors in sRGB space (0..~441.67).
@@ -375,7 +403,8 @@ mod tests {
         let db = test_db()?;
         let rgb: String = db.query_row("SELECT hex_to_rgb('#ff8000')", [], |row| row.get(0))?;
         assert_eq!(rgb, "255,128,0");
-        let rgb_no_hash: String = db.query_row("SELECT hex_to_rgb('00ff00')", [], |row| row.get(0))?;
+        let rgb_no_hash: String =
+            db.query_row("SELECT hex_to_rgb('00ff00')", [], |row| row.get(0))?;
         assert_eq!(rgb_no_hash, "0,255,0");
         // 3-digit shorthand, mixed case and surrounding whitespace
         let short: String = db.query_row("SELECT hex_to_rgb('  #F80  ')", [], |row| row.get(0))?;
@@ -418,14 +447,18 @@ mod tests {
         let black: f64 = db.query_row("SELECT hex_luminance('#000000')", [], |row| row.get(0))?;
         assert!(black.abs() < 1e-9);
         let ratio: f64 =
-            db.query_row("SELECT contrast_ratio('#000000', '#ffffff')", [], |row| row.get(0))?;
+            db.query_row("SELECT contrast_ratio('#000000', '#ffffff')", [], |row| {
+                row.get(0)
+            })?;
         assert!((ratio - 21.0).abs() < 1e-9);
         // pure red against black: (0.2126 + 0.05) / 0.05
-        let red: f64 =
-            db.query_row("SELECT contrast_ratio('#ff0000', '#000000')", [], |row| row.get(0))?;
+        let red: f64 = db.query_row("SELECT contrast_ratio('#ff0000', '#000000')", [], |row| {
+            row.get(0)
+        })?;
         assert!((red - 5.252).abs() < 1e-9);
-        let same: f64 =
-            db.query_row("SELECT contrast_ratio('#123456', '#123456')", [], |row| row.get(0))?;
+        let same: f64 = db.query_row("SELECT contrast_ratio('#123456', '#123456')", [], |row| {
+            row.get(0)
+        })?;
         assert!((same - 1.0).abs() < 1e-12);
         Ok(())
     }
@@ -436,7 +469,8 @@ mod tests {
         let rgb: Option<String> =
             db.query_row("SELECT hex_to_rgb('not-a-color')", [], |row| row.get(0))?;
         assert_eq!(rgb, None);
-        let lum: Option<f64> = db.query_row("SELECT hex_luminance('#zzz')", [], |row| row.get(0))?;
+        let lum: Option<f64> =
+            db.query_row("SELECT hex_luminance('#zzz')", [], |row| row.get(0))?;
         assert_eq!(lum, None);
         // too short / too long
         let short: Option<String> =
@@ -465,7 +499,9 @@ mod tests {
         let flag: Option<bool> = db.query_row("SELECT is_hex_color(NULL)", [], |row| row.get(0))?;
         assert_eq!(flag, None);
         let ratio: Option<f64> =
-            db.query_row("SELECT contrast_ratio('#ffffff', NULL)", [], |row| row.get(0))?;
+            db.query_row("SELECT contrast_ratio('#ffffff', NULL)", [], |row| {
+                row.get(0)
+            })?;
         assert_eq!(ratio, None);
         Ok(())
     }
@@ -474,18 +510,23 @@ mod tests {
     fn mix_lighten_darken() -> rusqlite::Result<()> {
         let db = test_db()?;
         let mix: String =
-            db.query_row("SELECT mix_color('#ff0000', '#0000ff', 0.5)", [], |row| row.get(0))?;
+            db.query_row("SELECT mix_color('#ff0000', '#0000ff', 0.5)", [], |row| {
+                row.get(0)
+            })?;
         assert_eq!(mix, "#800080");
         // t is clamped to 0..1
         let mix_hi: String =
-            db.query_row("SELECT mix_color('#ff0000', '#0000ff', 2.0)", [], |row| row.get(0))?;
+            db.query_row("SELECT mix_color('#ff0000', '#0000ff', 2.0)", [], |row| {
+                row.get(0)
+            })?;
         assert_eq!(mix_hi, "#0000ff");
         let light: String = db.query_row("SELECT lighten('#000000', 1.0)", [], |row| row.get(0))?;
         assert_eq!(light, "#ffffff");
         let dark: String = db.query_row("SELECT darken('#ffffff', 1.0)", [], |row| row.get(0))?;
         assert_eq!(dark, "#000000");
         // amount is clamped to 0..1
-        let capped: String = db.query_row("SELECT lighten('#000000', 5.0)", [], |row| row.get(0))?;
+        let capped: String =
+            db.query_row("SELECT lighten('#000000', 5.0)", [], |row| row.get(0))?;
         assert_eq!(capped, "#ffffff");
         let noop: String = db.query_row("SELECT darken('#ffffff', 0.0)", [], |row| row.get(0))?;
         assert_eq!(noop, "#ffffff");
@@ -501,7 +542,8 @@ mod tests {
             db.query_row("SELECT cmyk_to_rgb(0, 100, 100, 0)", [], |row| row.get(0))?;
         assert_eq!(hex, "#ff0000");
         // k = 100 must not divide by zero
-        let black: String = db.query_row("SELECT cmyk_to_rgb(0, 0, 0, 100)", [], |row| row.get(0))?;
+        let black: String =
+            db.query_row("SELECT cmyk_to_rgb(0, 0, 0, 100)", [], |row| row.get(0))?;
         assert_eq!(black, "#000000");
         let black_cmyk: String =
             db.query_row("SELECT rgb_to_cmyk(0, 0, 0)", [], |row| row.get(0))?;
@@ -524,11 +566,13 @@ mod tests {
         let on_black: String =
             db.query_row("SELECT best_text_color('#000000')", [], |row| row.get(0))?;
         assert_eq!(on_black, "#ffffff");
-        let dist: f64 =
-            db.query_row("SELECT color_distance('#000000', '#ffffff')", [], |row| row.get(0))?;
+        let dist: f64 = db.query_row("SELECT color_distance('#000000', '#ffffff')", [], |row| {
+            row.get(0)
+        })?;
         assert!((dist - (3.0f64).sqrt() * 255.0).abs() < 1e-9);
-        let same: f64 =
-            db.query_row("SELECT color_distance('#abcdef', '#abcdef')", [], |row| row.get(0))?;
+        let same: f64 = db.query_row("SELECT color_distance('#abcdef', '#abcdef')", [], |row| {
+            row.get(0)
+        })?;
         assert!(same.abs() < 1e-12);
         Ok(())
     }

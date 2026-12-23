@@ -11,9 +11,7 @@
 //! numeric-text arguments.
 
 use crate::util::{err, flags, int, s};
-use chrono::{
-    DateTime, Datelike, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, Timelike,
-};
+use chrono::{DateTime, Datelike, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, Timelike};
 use rusqlite::{functions::Context, Result};
 use std::cmp::Ordering;
 
@@ -595,8 +593,21 @@ mod tests {
         }
         // Malformed spellings.
         for text in [
-            "", "+", "-", ":", "+:", "+09:", ":30", "1:234", "+12345", "+09:00:00",
-            "+9 0", "UTC+9", "GMT", "nope", "＋09:00",
+            "",
+            "+",
+            "-",
+            ":",
+            "+:",
+            "+09:",
+            ":30",
+            "1:234",
+            "+12345",
+            "+09:00:00",
+            "+9 0",
+            "UTC+9",
+            "GMT",
+            "nope",
+            "＋09:00",
         ] {
             assert_eq!(offset_parse(text), None, "{text:?}");
         }
@@ -682,11 +693,9 @@ mod tests {
         let hours: f64 = conn.query_row("select offset_hours('+05:30')", [], |row| row.get(0))?;
         assert_eq!(hours, 5.5);
         // Numeric text timestamps are accepted too.
-        let date: String = conn.query_row(
-            "select date_in_offset('1700000000', 0)",
-            [],
-            |row| row.get(0),
-        )?;
+        let date: String = conn.query_row("select date_in_offset('1700000000', 0)", [], |row| {
+            row.get(0)
+        })?;
         assert_eq!(date, "2023-11-14");
         // Invalid offsets are an error, not a silent NULL.
         assert!(conn
@@ -699,11 +708,10 @@ mod tests {
     #[test]
     fn convert_offset_keeps_the_instant() -> rusqlite::Result<()> {
         let conn = db()?;
-        let ts: i64 = conn.query_row(
-            "select convert_offset(1700000000, 540, -330)",
-            [],
-            |row| row.get(0),
-        )?;
+        let ts: i64 =
+            conn.query_row("select convert_offset(1700000000, 540, -330)", [], |row| {
+                row.get(0)
+            })?;
         assert_eq!(ts, 1700000000);
         // The offsets are type-checked even though they cannot change the result.
         assert!(conn
@@ -850,7 +858,10 @@ mod tests {
                 assert_eq!(time_in_offset(ts, offset), expected_time, "{ts} {offset}");
                 assert_eq!(
                     format_rfc3339_offset(ts, offset, 3),
-                    format!("{expected_date}T{expected_time}.000{}", offset_format(offset)),
+                    format!(
+                        "{expected_date}T{expected_time}.000{}",
+                        offset_format(offset)
+                    ),
                     "{ts} {offset}"
                 );
             }

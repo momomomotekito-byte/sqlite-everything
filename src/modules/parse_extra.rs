@@ -82,9 +82,7 @@ fn text_arg(ctx: &Context<'_>) -> Option<String> {
 fn int_arg(ctx: &Context<'_>) -> Option<i64> {
     match ctx.get::<Option<SqlValue>>(0).ok()? {
         Some(SqlValue::Integer(n)) => Some(n),
-        Some(SqlValue::Real(x))
-            if x.is_finite() && x >= i64::MIN as f64 && x < i64::MAX as f64 =>
-        {
+        Some(SqlValue::Real(x)) if x.is_finite() && x >= i64::MIN as f64 && x < i64::MAX as f64 => {
             Some(x as i64)
         }
         Some(SqlValue::Text(text)) => text.trim().parse().ok(),
@@ -570,15 +568,9 @@ fn parse_env(text: &str) -> Option<String> {
 /// Removes one pair of surrounding quotes from an env value and expands
 /// escapes inside double quotes.
 fn unquote_env(value: &str) -> String {
-    if let Some(inner) = value
-        .strip_prefix('\'')
-        .and_then(|v| v.strip_suffix('\''))
-    {
+    if let Some(inner) = value.strip_prefix('\'').and_then(|v| v.strip_suffix('\'')) {
         inner.to_string()
-    } else if let Some(inner) = value
-        .strip_prefix('"')
-        .and_then(|v| v.strip_suffix('"'))
-    {
+    } else if let Some(inner) = value.strip_prefix('"').and_then(|v| v.strip_suffix('"')) {
         unescape_double(inner)
     } else {
         value.to_string()
@@ -781,7 +773,11 @@ mod tests {
             Some(r#"{"a":"1","b":"2"}"#)
         );
         assert_eq!(
-            text(&db, "select parse_cookie('session=\"abc def\"; theme=dark')")?.as_deref(),
+            text(
+                &db,
+                "select parse_cookie('session=\"abc def\"; theme=dark')"
+            )?
+            .as_deref(),
             Some(r#"{"session":"abc def","theme":"dark"}"#)
         );
         assert_eq!(text(&db, "select parse_cookie('')")?, None);
@@ -792,14 +788,21 @@ mod tests {
     fn http_header_lines() -> rusqlite::Result<()> {
         let db = setup()?;
         assert_eq!(
-            text(&db, "select parse_http_header('Content-Type: application/json')")?.as_deref(),
+            text(
+                &db,
+                "select parse_http_header('Content-Type: application/json')"
+            )?
+            .as_deref(),
             Some("Content-Type|application/json")
         );
         assert_eq!(
             text(&db, "select parse_http_header('X-Trace:  a:b:c ')")?.as_deref(),
             Some("X-Trace|a:b:c")
         );
-        assert_eq!(text(&db, "select parse_http_header('no colon here')")?, None);
+        assert_eq!(
+            text(&db, "select parse_http_header('no colon here')")?,
+            None
+        );
         assert_eq!(text(&db, "select parse_http_header(': value')")?, None);
         Ok(())
     }
@@ -828,7 +831,10 @@ mod tests {
     fn byte_sizes() -> rusqlite::Result<()> {
         let db = setup()?;
         assert_eq!(int(&db, "select parse_bytes('10MB')")?, Some(10_000_000));
-        assert_eq!(int(&db, "select parse_bytes('1.5GiB')")?, Some(1_610_612_736));
+        assert_eq!(
+            int(&db, "select parse_bytes('1.5GiB')")?,
+            Some(1_610_612_736)
+        );
         assert_eq!(int(&db, "select parse_bytes('512KB')")?, Some(512_000));
         assert_eq!(int(&db, "select parse_bytes('100')")?, Some(100));
         assert_eq!(int(&db, "select parse_bytes('nope')")?, None);
@@ -1282,7 +1288,10 @@ mod tests {
             Some(r#"["a","","b"]"#)
         );
         assert_eq!(text(&db, "select parse_tsv('')")?.as_deref(), Some("[]"));
-        assert_eq!(text(&db, "select parse_tsv('\r\n')")?.as_deref(), Some("[]"));
+        assert_eq!(
+            text(&db, "select parse_tsv('\r\n')")?.as_deref(),
+            Some("[]")
+        );
         assert_eq!(text(&db, "select parse_jsonl('')")?.as_deref(), Some("[]"));
         assert_eq!(
             text(&db, "select parse_jsonl('{\"a\":1}\n{oops}\n{\"b\":2}')")?,

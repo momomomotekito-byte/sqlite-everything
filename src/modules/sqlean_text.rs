@@ -102,9 +102,13 @@ unsafe fn int_arg(argv: *mut *mut ffi::sqlite3_value, idx: usize) -> Option<i64>
 
 unsafe fn result_text(ctx: *mut ffi::sqlite3_context, text: &str) {
     // SQLITE_TRANSIENT: SQLite copies the text before the Rust buffer drops.
-    let transient =
-        std::mem::transmute::<isize, Option<unsafe extern "C" fn(*mut c_void)>>(-1);
-    ffi::sqlite3_result_text(ctx, text.as_ptr().cast::<c_char>(), text.len() as c_int, transient);
+    let transient = std::mem::transmute::<isize, Option<unsafe extern "C" fn(*mut c_void)>>(-1);
+    ffi::sqlite3_result_text(
+        ctx,
+        text.as_ptr().cast::<c_char>(),
+        text.len() as c_int,
+        transient,
+    );
 }
 
 unsafe fn result_int(ctx: *mut ffi::sqlite3_context, value: i64) {
