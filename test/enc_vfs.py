@@ -582,17 +582,20 @@ def test_journal_encrypted(tmp):
         conn.close()
 
 
-def test_wal_rejected(tmp):
-    path = make_file(tmp, "wal.db")
+def test_wal_supported(tmp):
+    """The encrypted VFS accepts WAL mode (it used to be refused)."""
+    path = make_file(tmp, "wal_mode.db")
     conn = connect(path)
     try:
         conn.execute("create table t(x)")
         conn.commit()
-        try:
-            mode = conn.execute("pragma journal_mode=WAL").fetchone()[0]
-        except sqlite3.DatabaseError:
-            return
-        assert mode.lower() != "wal", mode
+        mode = conn.execute("pragma journal_mode=WAL").fetchone()[0]
+        assert mode.lower() == "wal", mode
+        conn.execute("insert into t values (1)")
+        conn.commit()
+        conn.execute("pragma wal_checkpoint(TRUNCATE)")
+        assert conn.execute("select count(*) from t").fetchone()[0] == 1
+        assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
     finally:
         conn.close()
 
@@ -1138,6 +1141,43 @@ def test_rekey_refuses_journal(tmp):
         conn.close()
 
 
+def test_wal_mode(tmp):
+    """WAL mode: checkpoint, reopen, two connections, no plaintext on disk."""
+    path = make_file(tmp, "wal.db")
+    conn = connect(path, "wal-key")
+    try:
+        assert conn.execute("pragma journal_mode=WAL").fetchone()[0] == "wal"
+        conn.execute("create table t(id integer primary key, v text)")
+        conn.executemany(
+            "insert into t(v) values (?)", [("wal-%d" % i,) for i in range(500)]
+        )
+        conn.commit()
+        reader = connect(path, "wal-key")
+        try:
+            assert reader.execute("select count(*) from t").fetchone()[0] == 500
+            conn.execute("insert into t(v) values ('later')")
+            conn.commit()
+            assert reader.execute("select count(*) from t").fetchone()[0] == 501
+        finally:
+            reader.close()
+        assert conn.execute("pragma wal_checkpoint(TRUNCATE)").fetchone()[0] == 0
+    finally:
+        conn.close()
+    conn = connect(path, "wal-key")
+    try:
+        assert conn.execute("pragma journal_mode").fetchone()[0] == "wal"
+        assert conn.execute("select count(*) from t").fetchone()[0] == 501
+        assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
+    finally:
+        conn.close()
+    for name in ("wal.db", "wal.db-wal", "wal.db-shm"):
+        full = os.path.join(tmp, name)
+        if os.path.exists(full):
+            raw = open(full, "rb").read()
+            assert b"wal-" not in raw, "plaintext in " + name
+    expect_db_error(lambda: open_probe(path, "wrong-key", "select count(*) from t"))
+
+
 def test_backup_roundtrip(tmp):
     """A backup A->B opens only with B, keeps every row, and leaves A usable."""
     src = make_file(tmp, "backup_src.db")
@@ -1260,7 +1300,7 @@ def main():
             ("boundaries", test_boundaries),
             ("no_plaintext_on_disk", test_no_plaintext_on_disk),
             ("journal_encrypted", test_journal_encrypted),
-            ("wal_rejected", test_wal_rejected),
+            ("wal_supported", test_wal_supported),
             ("temp_files", test_temp_files),
             ("hex_key", test_hex_key),
             ("env_key_fallback", test_env_key_fallback),
@@ -1291,6 +1331,7 @@ def main():
             ("backup_replaces_existing_dst", test_backup_replaces_existing_dst),
             ("backup_many_rows_identical", test_backup_many_rows_identical),
             ("env_ignored_when_keyring_nonempty", test_env_ignored_when_keyring_nonempty),
+            ("wal_mode", test_wal_mode),
         ]
         for name, fn in tests:
             check(name, lambda fn=fn: fn(tmp))

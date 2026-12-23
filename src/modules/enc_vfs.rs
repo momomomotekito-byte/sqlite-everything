@@ -8,8 +8,9 @@
 //! * the header lives in the reserve of page 1 and carries the PBKDF2 salt;
 //! * rollback journals, sub-journals and temporary files are encrypted with a
 //!   CTR stream cipher behind a 64-byte plaintext prefix;
-//! * WAL is refused (`xShmMap` returns `SQLITE_READONLY` and opening a `-wal`
-//!   file fails with `SQLITE_CANTOPEN`).
+//! * WAL is supported: the `-wal` file is a stream file encrypted like the
+//!   rollback journal, and the `-shm` shared-memory methods are delegated to
+//!   the wrapped VFS (`xShmMap`/`xShmLock`/`xShmBarrier`/`xShmUnmap`).
 //!
 //! The VFS is registered as `enc` (non-default) and wraps the platform default
 //! VFS. The key is taken from the `key=` URI parameter
@@ -705,9 +706,9 @@ fn read_page(inner: &Inner, state: &mut State, page_no: u64) -> Result<[u8; PAGE
         if page_size != PAGE_SIZE || physical[20] as usize != RESERVE {
             return Err(ffi::SQLITE_NOTADB);
         }
-        // WAL databases (read version 2) are not supported in v1.
-        if physical[19] > 1 || physical[18] > 1 {
-            return Err(ffi::SQLITE_CANTOPEN);
+        // Read/write versions 1 (rollback journal) and 2 (WAL) are both fine.
+        if physical[18] > 2 || physical[19] > 2 {
+            return Err(ffi::SQLITE_NOTADB);
         }
     }
     // The reserve belongs to the codec. Reads used to hand back zeros there, so
@@ -864,10 +865,6 @@ fn seal_and_write(
     page_no: u64,
     page: &[u8; PAGE_SIZE],
 ) -> Result<(), c_int> {
-    if page_no == 1 && (page[18] > 1 || page[19] > 1) {
-        // Refuse to switch the database into WAL mode: v1 does not support it.
-        return Err(ffi::SQLITE_READONLY);
-    }
     ensure_key_for_write(inner, state)?;
     let key = state.key.as_ref().ok_or(ffi::SQLITE_AUTH)?;
     let mut iv = [0u8; 16];
@@ -1419,9 +1416,9 @@ fn file_size_stream(inner: &Inner) -> Result<u64, c_int> {
 // ---------------------------------------------------------------------------
 
 /// Sidecar files that must not exist while a database is rekeyed. Their
-/// contents are encrypted with the old key (or describe a WAL that the `enc`
-/// VFS refuses anyway), so replacing the database under them could corrupt a
-/// later recovery. `-shm` is included for completeness.
+/// contents are encrypted with the old key (or describe a WAL), so replacing
+/// the database under them could corrupt a later recovery. `-shm` is included
+/// for completeness.
 const SIDECARS: [&str; 3] = ["-journal", "-wal", "-shm"];
 
 /// The parts of an on-disk header that a rekey needs.
@@ -2350,31 +2347,82 @@ unsafe extern "C" fn enc_device_characteristics(file: *mut sqlite3_file) -> c_in
     base & (ffi::SQLITE_IOCAP_SEQUENTIAL | ffi::SQLITE_IOCAP_UNDELETABLE_WHEN_OPEN)
 }
 
+/// Inner state of one of our file handles.
+///
+/// # Safety
+/// `file` must be a live handle created by [`enc_open`] (or null).
+unsafe fn inner_of<'a>(file: *mut sqlite3_file) -> Option<&'a Inner> {
+    if file.is_null() {
+        return None;
+    }
+    let enc = file as *mut EncFile;
+    // SAFETY: the caller guarantees a live handle; `inner` is set by
+    // enc_open and freed only by enc_close.
+    let inner = unsafe { (*enc).inner };
+    if inner.is_null() {
+        None
+    } else {
+        // SAFETY: non-null and alive until xClose.
+        Some(unsafe { &*inner })
+    }
+}
+
 unsafe extern "C" fn enc_shm_map(
-    _file: *mut sqlite3_file,
-    _page: c_int,
-    _page_size: c_int,
-    _extend: c_int,
-    _out: *mut *mut c_void,
+    file: *mut sqlite3_file,
+    page: c_int,
+    page_size: c_int,
+    extend: c_int,
+    out: *mut *mut c_void,
 ) -> c_int {
-    // WAL is not supported in v1; this makes SQLite stay on the rollback
-    // journal.
-    ffi::SQLITE_READONLY
+    // SAFETY: `file` is a live handle created by enc_open; `inner` lives until
+    // xClose and `base_file` is a valid handle of the base VFS.
+    let inner = unsafe { inner_of(file) };
+    let Some(inner) = inner else {
+        return ffi::SQLITE_IOERR;
+    };
+    match inner.base_methods().xShmMap {
+        Some(map) => unsafe { map(inner.base_file, page, page_size, extend, out) },
+        None => ffi::SQLITE_READONLY,
+    }
 }
 
 unsafe extern "C" fn enc_shm_lock(
-    _file: *mut sqlite3_file,
-    _offset: c_int,
-    _count: c_int,
-    _flags: c_int,
+    file: *mut sqlite3_file,
+    offset: c_int,
+    count: c_int,
+    flags: c_int,
 ) -> c_int {
-    ffi::SQLITE_READONLY
+    // SAFETY: as in enc_shm_map.
+    let inner = unsafe { inner_of(file) };
+    let Some(inner) = inner else {
+        return ffi::SQLITE_IOERR;
+    };
+    match inner.base_methods().xShmLock {
+        Some(lock) => unsafe { lock(inner.base_file, offset, count, flags) },
+        None => ffi::SQLITE_READONLY,
+    }
 }
 
-unsafe extern "C" fn enc_shm_barrier(_file: *mut sqlite3_file) {}
+unsafe extern "C" fn enc_shm_barrier(file: *mut sqlite3_file) {
+    // SAFETY: as in enc_shm_map.
+    let inner = unsafe { inner_of(file) };
+    if let Some(inner) = inner {
+        if let Some(barrier) = inner.base_methods().xShmBarrier {
+            unsafe { barrier(inner.base_file) };
+        }
+    }
+}
 
-unsafe extern "C" fn enc_shm_unmap(_file: *mut sqlite3_file, _delete: c_int) -> c_int {
-    SQLITE_OK
+unsafe extern "C" fn enc_shm_unmap(file: *mut sqlite3_file, delete: c_int) -> c_int {
+    // SAFETY: as in enc_shm_map.
+    let inner = unsafe { inner_of(file) };
+    let Some(inner) = inner else {
+        return ffi::SQLITE_OK;
+    };
+    match inner.base_methods().xShmUnmap {
+        Some(unmap) => unsafe { unmap(inner.base_file, delete) },
+        None => ffi::SQLITE_OK,
+    }
 }
 
 unsafe extern "C" fn enc_fetch(
@@ -2446,8 +2494,8 @@ unsafe extern "C" fn enc_open(
         Kind::Stream
     };
     if flags & ffi::SQLITE_OPEN_WAL != 0 {
-        // v1 refuses WAL explicitly (design section 4.6).
-        return ffi::SQLITE_CANTOPEN;
+        // The WAL is a stream file: it is encrypted like the rollback journal
+        // and requires the database key (see the key source below).
     }
     let path = if name.is_null() {
         String::new()
@@ -2493,7 +2541,8 @@ unsafe extern "C" fn enc_open(
         let db_journal = flags
             & (ffi::SQLITE_OPEN_MAIN_JOURNAL
                 | ffi::SQLITE_OPEN_SUBJOURNAL
-                | ffi::SQLITE_OPEN_SUPER_JOURNAL)
+                | ffi::SQLITE_OPEN_SUPER_JOURNAL
+                | ffi::SQLITE_OPEN_WAL)
             != 0;
         if source.is_none() && db_journal {
             return ffi::SQLITE_AUTH;
