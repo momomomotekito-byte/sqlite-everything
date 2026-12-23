@@ -16,6 +16,7 @@ import os
 import shutil
 import sqlite3
 import struct
+import subprocess
 import sys
 import tempfile
 import traceback
@@ -1178,6 +1179,59 @@ def test_wal_mode(tmp):
     expect_db_error(lambda: open_probe(path, "wrong-key", "select count(*) from t"))
 
 
+_WRITER = """
+import sqlite3, sys
+dll, db_uri, tag, rows = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+boot = sqlite3.connect(":memory:")
+boot.enable_load_extension(True); boot.load_extension(dll); boot.enable_load_extension(False)
+con = sqlite3.connect(db_uri, uri=True, timeout=60)
+for i in range(rows):
+    con.execute("insert into t(v) values (?)", ("%s-%d" % (tag, i),))
+    con.commit()
+con.close()
+"""
+
+
+def test_wal_concurrent_processes(tmp):
+    """Three processes writing in WAL mode must all commit without loss."""
+    path = make_file(tmp, "wal_conc.db")
+    key = "conc-key"
+    conn = connect(path, key)
+    try:
+        assert conn.execute("pragma journal_mode=WAL").fetchone()[0] == "wal"
+        conn.execute("create table t(id integer primary key, v text)")
+        conn.commit()
+    finally:
+        conn.close()
+    script = os.path.join(tmp, "wal_writer.py")
+    with open(script, "w", encoding="utf-8") as fh:
+        fh.write(_WRITER)
+    db_uri = uri(path, key)
+    rows = 60
+    procs = [
+        subprocess.Popen(
+            [sys.executable, script, DLL, db_uri, "p%d" % n, str(rows)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        for n in range(3)
+    ]
+    for proc in procs:
+        _, err = proc.communicate(timeout=180)
+        assert proc.returncode == 0, err.decode("utf-8", "replace")
+    conn = connect(path, key)
+    try:
+        total = conn.execute("select count(*) from t").fetchone()[0]
+        assert total == 3 * rows, total
+        assert (
+            conn.execute("select count(distinct v) from t").fetchone()[0] == 3 * rows
+        )
+        assert conn.execute("pragma wal_checkpoint(TRUNCATE)").fetchone()[0] == 0
+        assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
+    finally:
+        conn.close()
+
+
 def test_backup_roundtrip(tmp):
     """A backup A->B opens only with B, keeps every row, and leaves A usable."""
     src = make_file(tmp, "backup_src.db")
@@ -1332,6 +1386,7 @@ def main():
             ("backup_many_rows_identical", test_backup_many_rows_identical),
             ("env_ignored_when_keyring_nonempty", test_env_ignored_when_keyring_nonempty),
             ("wal_mode", test_wal_mode),
+            ("wal_concurrent_processes", test_wal_concurrent_processes),
         ]
         for name, fn in tests:
             check(name, lambda fn=fn: fn(tmp))
