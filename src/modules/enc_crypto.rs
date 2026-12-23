@@ -21,8 +21,13 @@ use rusqlite::{
     Connection, Result,
 };
 use sha2::Sha256;
+use std::fs::{File, OpenOptions};
+use std::io::{ErrorKind, Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 #[cfg(feature = "loadable")]
 use std::os::raw::{c_char, c_int};
+use zeroize::Zeroizing;
 
 type Aes256Ctr = ctr::Ctr128BE<aes::Aes256>;
 type HmacSha256 = Hmac<Sha256>;
@@ -35,6 +40,43 @@ pub const MASTER_KEY_LEN: usize = 64;
 const AES_KEY_LEN: usize = 32;
 /// Truncated HMAC tag length prepended to every ciphertext.
 const TAG_LEN: usize = 16;
+
+// ---------------------------------------------------------------------------
+// Generic authenticated encryption (`enc_seal` / `enc_open`)
+// ---------------------------------------------------------------------------
+
+/// Magic prefix of a sealed value: `SQES1`.
+const SEAL_MAGIC: &[u8; 5] = b"SQES1";
+/// Format version of a sealed value.
+const SEAL_VERSION: u8 = 1;
+/// Random salt length (feeds PBKDF2).
+const SALT_LEN: usize = 16;
+/// AES-CTR initial counter length.
+const IV_LEN: usize = 16;
+/// Full HMAC-SHA256 tag stored in a sealed value.
+const SEAL_TAG_LEN: usize = 32;
+/// `magic(5) | version(1) | salt(16) | iv(16) | tag(32)`.
+const SEAL_HEADER_LEN: usize = 5 + 1 + SALT_LEN + IV_LEN + SEAL_TAG_LEN;
+
+// ---------------------------------------------------------------------------
+// Streaming file encryption (`enc_file_encrypt` / `enc_file_decrypt`)
+// ---------------------------------------------------------------------------
+
+/// Magic prefix of an encrypted file: `SQEF1`.
+const FILE_MAGIC: &[u8; 5] = b"SQEF1";
+/// Format version of an encrypted file.
+const FILE_VERSION: u8 = 1;
+/// `magic(5) | version(1) | salt(16) | base_iv(16)`.
+const FILE_HEADER_LEN: usize = 5 + 1 + SALT_LEN + IV_LEN;
+/// Per-chunk HMAC-SHA256 tag length.
+const FILE_TAG_LEN: usize = 32;
+/// Plaintext bytes per chunk.
+const FILE_CHUNK_LEN: usize = 64 * 1024;
+/// AES blocks consumed by one full chunk.
+const FILE_CHUNK_BLOCKS: u128 = (FILE_CHUNK_LEN / 16) as u128;
+
+/// Uniqueness counter for temporary file names.
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 pub fn register(db: &Connection) -> Result<()> {
     db.create_scalar_function("enc_derive_key", 2, flags(), |ctx| {
@@ -61,6 +103,43 @@ pub fn register(db: &Connection) -> Result<()> {
                 Err(e) => Value::Blob(e.into_bytes()),
             }
         }))
+    })?;
+    db.create_scalar_function("enc_seal", 2, flags_nondeterministic(), |ctx| {
+        let passphrase = bytes_arg(ctx, 0)?;
+        let plaintext = bytes_arg(ctx, 1)?;
+        Ok(match seal(passphrase, plaintext) {
+            Some(sealed) => Value::Blob(sealed),
+            None => Value::Null,
+        })
+    })?;
+    db.create_scalar_function("enc_open", 2, flags_nondeterministic(), |ctx| {
+        let passphrase = bytes_arg(ctx, 0)?;
+        let sealed = bytes_arg(ctx, 1)?;
+        Ok(match open(passphrase, sealed) {
+            Some(plaintext) => match String::from_utf8(plaintext) {
+                Ok(text) => Value::Text(text),
+                Err(e) => Value::Blob(e.into_bytes()),
+            },
+            None => Value::Null,
+        })
+    })?;
+    db.create_scalar_function("enc_file_encrypt", 3, flags_nondeterministic(), |ctx| {
+        let input = text_arg(ctx, 0)?;
+        let out = text_arg(ctx, 1)?;
+        let passphrase = bytes_arg(ctx, 2)?;
+        Ok(match file_encrypt(Path::new(&input), Path::new(&out), passphrase) {
+            Some(()) => Value::Integer(1),
+            None => Value::Null,
+        })
+    })?;
+    db.create_scalar_function("enc_file_decrypt", 3, flags_nondeterministic(), |ctx| {
+        let input = text_arg(ctx, 0)?;
+        let out = text_arg(ctx, 1)?;
+        let passphrase = bytes_arg(ctx, 2)?;
+        Ok(match file_decrypt(Path::new(&input), Path::new(&out), passphrase) {
+            Some(()) => Value::Integer(1),
+            None => Value::Null,
+        })
     })?;
     Ok(())
 }
@@ -92,6 +171,354 @@ pub fn derive_key(passphrase: &[u8], salt: &[u8]) -> [u8; MASTER_KEY_LEN] {
     let mut key = [0u8; MASTER_KEY_LEN];
     pbkdf2_hmac_sha256(passphrase, salt, PBKDF2_ITERATIONS, &mut key);
     key
+}
+
+// ---------------------------------------------------------------------------
+// OS CSPRNG
+// ---------------------------------------------------------------------------
+
+/// Fills `out` from the OS CSPRNG. Returns `false` when no randomness source is
+/// available; callers must then refuse to produce output.
+fn fill_random(out: &mut [u8]) -> bool {
+    if out.is_empty() {
+        return true;
+    }
+    platform_random(out)
+}
+
+#[cfg(windows)]
+fn platform_random(out: &mut [u8]) -> bool {
+    #[link(name = "bcrypt")]
+    extern "system" {
+        fn BCryptGenRandom(
+            h_algorithm: *mut core::ffi::c_void,
+            buffer: *mut u8,
+            len: u32,
+            flags: u32,
+        ) -> i32;
+    }
+    // BCRYPT_USE_SYSTEM_PREFERRED_RNG: let BCrypt pick its own RNG algorithm.
+    const BCRYPT_USE_SYSTEM_PREFERRED_RNG: u32 = 0x0000_0002;
+    let mut filled = 0usize;
+    while filled < out.len() {
+        let want = (out.len() - filled).min(u32::MAX as usize);
+        // SAFETY: `out[filled..]` is a valid writable buffer of `want` bytes and
+        // a null algorithm handle is allowed with the system-preferred RNG.
+        let status = unsafe {
+            BCryptGenRandom(
+                core::ptr::null_mut(),
+                out[filled..].as_mut_ptr(),
+                want as u32,
+                BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+            )
+        };
+        if status != 0 {
+            return false;
+        }
+        filled += want;
+    }
+    true
+}
+
+#[cfg(unix)]
+fn platform_random(out: &mut [u8]) -> bool {
+    match File::open("/dev/urandom") {
+        Ok(mut source) => source.read_exact(out).is_ok(),
+        Err(_) => false,
+    }
+}
+
+#[cfg(not(any(windows, unix)))]
+fn platform_random(_out: &mut [u8]) -> bool {
+    false
+}
+
+// ---------------------------------------------------------------------------
+// Sealed values
+// ---------------------------------------------------------------------------
+
+/// Encrypts `plaintext` into a self-describing sealed blob.
+///
+/// Layout: `SQES1 | version | salt(16) | iv(16) | tag(32) | ciphertext`.
+/// The key is [`derive_key`] (64 bytes): AES-256-CTR uses its first half and
+/// HMAC-SHA256 its second half over `magic | version | salt | iv | ciphertext`.
+/// Returns `None` when the CSPRNG is unavailable.
+pub fn seal(passphrase: &[u8], plaintext: &[u8]) -> Option<Vec<u8>> {
+    let mut salt = [0u8; SALT_LEN];
+    let mut iv = [0u8; IV_LEN];
+    if !fill_random(&mut salt) || !fill_random(&mut iv) {
+        return None;
+    }
+    let key = Zeroizing::new(derive_key(passphrase, &salt));
+    let (aes_key, mac_key) = split_key(&key);
+    let ciphertext = ctr_xor(aes_key, &iv, plaintext);
+    let tag = seal_tag(mac_key, &salt, &iv, &ciphertext);
+    let mut out = Vec::with_capacity(SEAL_HEADER_LEN + ciphertext.len());
+    out.extend_from_slice(SEAL_MAGIC);
+    out.push(SEAL_VERSION);
+    out.extend_from_slice(&salt);
+    out.extend_from_slice(&iv);
+    out.extend_from_slice(&tag);
+    out.extend_from_slice(&ciphertext);
+    Some(out)
+}
+
+/// Verifies and decrypts a blob produced by [`seal`].
+///
+/// Returns `None` for a malformed header, a wrong passphrase, or any
+/// modification/truncation of the authenticated bytes.
+pub fn open(passphrase: &[u8], sealed: &[u8]) -> Option<Vec<u8>> {
+    if sealed.len() < SEAL_HEADER_LEN {
+        return None;
+    }
+    if &sealed[..SEAL_MAGIC.len()] != SEAL_MAGIC || sealed[SEAL_MAGIC.len()] != SEAL_VERSION {
+        return None;
+    }
+    let salt = &sealed[6..6 + SALT_LEN];
+    let iv: [u8; IV_LEN] = sealed[6 + SALT_LEN..6 + SALT_LEN + IV_LEN]
+        .try_into()
+        .ok()?;
+    let tag = &sealed[SEAL_HEADER_LEN - SEAL_TAG_LEN..SEAL_HEADER_LEN];
+    let ciphertext = &sealed[SEAL_HEADER_LEN..];
+    let key = Zeroizing::new(derive_key(passphrase, salt));
+    let (aes_key, mac_key) = split_key(&key);
+    let mut mac = HmacSha256::new_from_slice(mac_key).ok()?;
+    mac.update(SEAL_MAGIC);
+    mac.update(&[SEAL_VERSION]);
+    mac.update(salt);
+    mac.update(&iv);
+    mac.update(ciphertext);
+    // Constant-time comparison of the full 32-byte tag.
+    mac.verify_slice(tag).ok()?;
+    Some(ctr_xor(aes_key, &iv, ciphertext))
+}
+
+fn seal_tag(mac_key: &[u8], salt: &[u8], iv: &[u8], ciphertext: &[u8]) -> [u8; SEAL_TAG_LEN] {
+    let mut mac = HmacSha256::new_from_slice(mac_key).expect("HMAC accepts any key length");
+    mac.update(SEAL_MAGIC);
+    mac.update(&[SEAL_VERSION]);
+    mac.update(salt);
+    mac.update(iv);
+    mac.update(ciphertext);
+    mac.finalize().into_bytes().into()
+}
+
+// ---------------------------------------------------------------------------
+// Streaming file encryption
+// ---------------------------------------------------------------------------
+
+/// Encrypts the file at `input` to `out` chunk by chunk.
+///
+/// Header: `SQEF1 | version | salt(16) | base_iv(16)`. Every data chunk is up to
+/// [`FILE_CHUNK_LEN`] plaintext bytes, stored as `tag(32) | ciphertext`, and the
+/// stream ends with an authenticated empty sentinel chunk. The chunk IV is
+/// `base_iv` advanced by the chunk's starting AES block, so chunks never share
+/// keystream. Output is written to a temporary file in `out`'s directory and
+/// renamed into place only after every chunk succeeds; on failure the temporary
+/// file is removed and `out` is left untouched. Returns `None` on any error.
+pub fn file_encrypt(input: &Path, out: &Path, passphrase: &[u8]) -> Option<()> {
+    let mut reader = File::open(input).ok()?;
+    let mut salt = [0u8; SALT_LEN];
+    let mut base_iv = [0u8; IV_LEN];
+    if !fill_random(&mut salt) || !fill_random(&mut base_iv) {
+        return None;
+    }
+    let key = Zeroizing::new(derive_key(passphrase, &salt));
+    let (aes_key, mac_key) = split_key(&key);
+    let (tmp, mut writer) = create_temp(out)?;
+    let result = (|| -> Option<()> {
+        writer.write_all(FILE_MAGIC).ok()?;
+        writer.write_all(&[FILE_VERSION]).ok()?;
+        writer.write_all(&salt).ok()?;
+        writer.write_all(&base_iv).ok()?;
+        let mut buf = vec![0u8; FILE_CHUNK_LEN];
+        let mut index = 0u64;
+        loop {
+            let n = read_chunk(&mut reader, &mut buf).ok()?;
+            if n == 0 {
+                break;
+            }
+            let iv = chunk_iv(&base_iv, index);
+            let ciphertext = ctr_xor(aes_key, &iv, &buf[..n]);
+            let tag = chunk_tag(mac_key, &base_iv, index, &ciphertext);
+            writer.write_all(&tag).ok()?;
+            writer.write_all(&ciphertext).ok()?;
+            index = index.checked_add(1)?;
+        }
+        // Sentinel: an authenticated empty chunk that fixes the stream length,
+        // so removing whole trailing chunks is detected as well.
+        let tag = chunk_tag(mac_key, &base_iv, index, &[]);
+        writer.write_all(&tag).ok()?;
+        writer.flush().ok()?;
+        Some(())
+    })();
+    if result.is_none() {
+        drop(writer);
+        let _ = std::fs::remove_file(&tmp);
+        return None;
+    }
+    drop(writer);
+    if std::fs::rename(&tmp, out).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return None;
+    }
+    Some(())
+}
+
+/// Verifies and decrypts a file produced by [`file_encrypt`] into `out`.
+///
+/// Every chunk tag is verified before its plaintext is written to the temporary
+/// file; `out` is only replaced after the whole stream validates. Returns
+/// `None` for a bad header, wrong passphrase, tampering, or truncation.
+pub fn file_decrypt(input: &Path, out: &Path, passphrase: &[u8]) -> Option<()> {
+    let mut reader = File::open(input).ok()?;
+    let total = reader.metadata().ok()?.len();
+    if total < FILE_HEADER_LEN as u64 {
+        return None;
+    }
+    let mut header = [0u8; FILE_HEADER_LEN];
+    reader.read_exact(&mut header).ok()?;
+    if &header[..FILE_MAGIC.len()] != FILE_MAGIC || header[FILE_MAGIC.len()] != FILE_VERSION {
+        return None;
+    }
+    let salt = &header[6..6 + SALT_LEN];
+    let base_iv: [u8; IV_LEN] = header[6 + SALT_LEN..FILE_HEADER_LEN].try_into().ok()?;
+    let key = Zeroizing::new(derive_key(passphrase, salt));
+    let (aes_key, mac_key) = split_key(&key);
+    let (tmp, mut writer) = create_temp(out)?;
+    let result = (|| -> Option<()> {
+        let mut remaining = total - FILE_HEADER_LEN as u64;
+        let mut index = 0u64;
+        let mut saw_sentinel = false;
+        while remaining > 0 {
+            if remaining == FILE_TAG_LEN as u64 {
+                // Sentinel chunk: empty ciphertext at the current index.
+                let mut tag = [0u8; FILE_TAG_LEN];
+                reader.read_exact(&mut tag).ok()?;
+                if !verify_chunk_tag(mac_key, &base_iv, index, &tag, &[]) {
+                    return None;
+                }
+                saw_sentinel = true;
+                break;
+            }
+            if remaining <= (2 * FILE_TAG_LEN) as u64 {
+                return None;
+            }
+            let ciphertext_len = if remaining > (FILE_CHUNK_LEN + 2 * FILE_TAG_LEN) as u64 {
+                FILE_CHUNK_LEN
+            } else {
+                // The final data chunk is followed by the sentinel.
+                (remaining - (2 * FILE_TAG_LEN) as u64) as usize
+            };
+            if ciphertext_len == 0 || ciphertext_len > FILE_CHUNK_LEN {
+                return None;
+            }
+            let mut tag = [0u8; FILE_TAG_LEN];
+            reader.read_exact(&mut tag).ok()?;
+            let mut ciphertext = vec![0u8; ciphertext_len];
+            reader.read_exact(&mut ciphertext).ok()?;
+            if !verify_chunk_tag(mac_key, &base_iv, index, &tag, &ciphertext) {
+                return None;
+            }
+            let iv = chunk_iv(&base_iv, index);
+            let plaintext = ctr_xor(aes_key, &iv, &ciphertext);
+            writer.write_all(&plaintext).ok()?;
+            index = index.checked_add(1)?;
+            remaining -= (FILE_TAG_LEN + ciphertext_len) as u64;
+        }
+        if !saw_sentinel {
+            return None;
+        }
+        writer.flush().ok()?;
+        Some(())
+    })();
+    if result.is_none() {
+        drop(writer);
+        let _ = std::fs::remove_file(&tmp);
+        return None;
+    }
+    drop(writer);
+    if std::fs::rename(&tmp, out).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return None;
+    }
+    Some(())
+}
+
+/// Per-chunk IV: `base_iv` advanced by the chunk's starting AES block. This is
+/// what "advance by chunk number" has to mean to avoid keystream reuse, since a
+/// full chunk consumes [`FILE_CHUNK_BLOCKS`] counter blocks.
+fn chunk_iv(base_iv: &[u8; IV_LEN], index: u64) -> [u8; IV_LEN] {
+    let base = u128::from_be_bytes(*base_iv);
+    let advance = FILE_CHUNK_BLOCKS.wrapping_mul(index as u128);
+    base.wrapping_add(advance).to_be_bytes()
+}
+
+fn chunk_tag(
+    mac_key: &[u8],
+    base_iv: &[u8; IV_LEN],
+    index: u64,
+    ciphertext: &[u8],
+) -> [u8; FILE_TAG_LEN] {
+    let mut mac = HmacSha256::new_from_slice(mac_key).expect("HMAC accepts any key length");
+    mac.update(base_iv);
+    mac.update(&index.to_be_bytes());
+    mac.update(ciphertext);
+    mac.finalize().into_bytes().into()
+}
+
+fn verify_chunk_tag(
+    mac_key: &[u8],
+    base_iv: &[u8; IV_LEN],
+    index: u64,
+    tag: &[u8],
+    ciphertext: &[u8],
+) -> bool {
+    let mut mac = match HmacSha256::new_from_slice(mac_key) {
+        Ok(mac) => mac,
+        Err(_) => return false,
+    };
+    mac.update(base_iv);
+    mac.update(&index.to_be_bytes());
+    mac.update(ciphertext);
+    mac.verify_slice(tag).is_ok()
+}
+
+/// Reads until `buf` is full or EOF, returning the number of bytes read.
+fn read_chunk(reader: &mut impl Read, buf: &mut [u8]) -> std::io::Result<usize> {
+    let mut filled = 0usize;
+    while filled < buf.len() {
+        match reader.read(&mut buf[filled..]) {
+            Ok(0) => break,
+            Ok(n) => filled += n,
+            Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(filled)
+}
+
+/// Creates a unique temporary file next to `out` so the final rename stays on
+/// one filesystem (and is atomic on POSIX).
+fn create_temp(out: &Path) -> Option<(PathBuf, File)> {
+    let parent = match out.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+        _ => PathBuf::from("."),
+    };
+    let name = out
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "out".to_string());
+    for _ in 0..100 {
+        let counter = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let path = parent.join(format!(".{name}.tmp-{}-{counter}", std::process::id()));
+        match OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(file) => return Some((path, file)),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+            Err(_) => return None,
+        }
+    }
+    None
 }
 
 /// Encrypt one page and authenticate the ciphertext.
@@ -192,6 +619,12 @@ fn pbkdf2_hmac_sha256(passphrase: &[u8], salt: &[u8], iterations: u32, out: &mut
 
 fn flags() -> FunctionFlags {
     FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC
+}
+
+/// Flags for functions that read the CSPRNG or the filesystem, so SQLite must
+/// not treat them as deterministic.
+fn flags_nondeterministic() -> FunctionFlags {
+    FunctionFlags::SQLITE_UTF8
 }
 
 fn bytes_arg<'a>(ctx: &'a Context<'_>, i: usize) -> Result<&'a [u8]> {

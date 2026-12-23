@@ -1327,6 +1327,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "ureq",
+ "zeroize",
  "zip",
 ]
 

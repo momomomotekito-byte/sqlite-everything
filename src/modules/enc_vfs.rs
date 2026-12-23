@@ -17,7 +17,10 @@
 
 use std::collections::HashMap;
 use std::ffi::CStr;
+use std::fs;
+use std::io::{Read, Write};
 use std::os::raw::{c_char, c_int, c_void};
+use std::path::{Path, PathBuf};
 use std::ptr;
 use std::sync::{Mutex, OnceLock};
 
@@ -26,8 +29,10 @@ use hmac::{Hmac, KeyInit, Mac};
 use rusqlite::ffi::{
     self, sqlite3_file, sqlite3_int64, sqlite3_io_methods, sqlite3_vfs, SQLITE_OK,
 };
+use rusqlite::functions::FunctionFlags;
 use rusqlite::Connection;
 use sha2::Sha256;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::modules::enc_crypto;
 
@@ -92,11 +97,11 @@ enum KeySource {
 
 impl Drop for KeySource {
     fn drop(&mut self) {
-        // Best-effort zeroization (the compiler may elide it; `zeroize` is an
-        // open design question, see docs/design/encryption.md appendix B).
+        // Wipe the key material. `zeroize` uses volatile writes so the
+        // compiler cannot elide the wipe as a dead store.
         match self {
-            KeySource::Passphrase(bytes) => bytes.fill(0),
-            KeySource::Raw(key) => key.fill(0),
+            KeySource::Passphrase(bytes) => bytes.zeroize(),
+            KeySource::Raw(key) => key.zeroize(),
         }
     }
 }
@@ -290,15 +295,15 @@ struct State {
 
 impl Drop for State {
     fn drop(&mut self) {
-        // Best-effort zeroization on close.
+        // Wipe the key material on close.
         if let Some(key) = self.key.as_mut() {
-            key.fill(0);
+            key.zeroize();
         }
         if let Some(salt) = self.salt.as_mut() {
-            salt.fill(0);
+            salt.zeroize();
         }
         if let Some(stream) = self.stream.as_mut() {
-            stream.nonce.fill(0);
+            stream.nonce.zeroize();
         }
     }
 }
@@ -425,10 +430,15 @@ fn read_exact_at(inner: &Inner, buf: &mut [u8], offset: u64) -> Result<(), c_int
 /// Fills `out` from the wrapped VFS's OS randomness source. Returns false when
 /// no randomness is available (callers must then refuse to write).
 fn random_bytes(inner: &Inner, out: &mut [u8]) -> bool {
+    random_from_vfs(inner.base_vfs, out)
+}
+
+/// Fills `out` from a VFS's OS randomness source. Returns false when no
+/// randomness is available (callers must then refuse to write).
+fn random_from_vfs(base: *mut sqlite3_vfs, out: &mut [u8]) -> bool {
     if out.is_empty() {
         return true;
     }
-    let base = inner.base_vfs;
     // xRandomness may return fewer bytes than requested, so keep asking until
     // the buffer is full. A non-positive return means no more randomness.
     let mut filled = 0usize;
@@ -513,13 +523,17 @@ fn crc32(data: &[u8]) -> u32 {
 }
 
 fn build_header(salt: &[u8; 16]) -> [u8; HEADER_LEN] {
+    build_header_with(salt, DEFAULT_ITERATIONS)
+}
+
+fn build_header_with(salt: &[u8; 16], iterations: u32) -> [u8; HEADER_LEN] {
     let mut header = [0u8; HEADER_LEN];
     header[..8].copy_from_slice(MAGIC);
     header[8..10].copy_from_slice(&FORMAT_VERSION.to_le_bytes());
     header[10..12].copy_from_slice(&0u16.to_le_bytes()); // no 16-byte tags
     header[12] = KDF_ID_PBKDF2_SHA256;
     header[13] = CIPHER_ID_AES256_CTR;
-    header[16..20].copy_from_slice(&DEFAULT_ITERATIONS.to_le_bytes());
+    header[16..20].copy_from_slice(&iterations.to_le_bytes());
     header[20..36].copy_from_slice(salt);
     let crc = crc32(&header[..44]);
     header[44..48].copy_from_slice(&crc.to_le_bytes());
@@ -1255,6 +1269,296 @@ fn truncate_stream(inner: &Inner, state: &mut State, size: u64) -> c_int {
 fn file_size_stream(inner: &Inner) -> Result<u64, c_int> {
     let size = base_file_size(inner)?;
     Ok(size.saturating_sub(STREAM_PREFIX as u64))
+}
+
+// ---------------------------------------------------------------------------
+// Rekey: change the key of a main database file
+// ---------------------------------------------------------------------------
+
+/// Sidecar files that must not exist while a database is rekeyed. Their
+/// contents are encrypted with the old key (or describe a WAL that the `enc`
+/// VFS refuses anyway), so replacing the database under them could corrupt a
+/// later recovery. `-shm` is included for completeness.
+const SIDECARS: [&str; 3] = ["-journal", "-wal", "-shm"];
+
+/// The parts of an on-disk header that a rekey needs.
+struct ParsedHeader {
+    header: [u8; HEADER_LEN],
+    salt: [u8; 16],
+    iterations: u32,
+}
+
+/// Validates and extracts the 48-byte header from physical page 1.
+fn parse_header(page1: &[u8; PAGE_SIZE]) -> Option<ParsedHeader> {
+    let header: [u8; HEADER_LEN] = page1[HEADER_OFF..HEADER_OFF + HEADER_LEN]
+        .try_into()
+        .ok()?;
+    if &header[..8] != MAGIC {
+        return None;
+    }
+    if u16::from_le_bytes([header[8], header[9]]) != FORMAT_VERSION {
+        return None;
+    }
+    if u16::from_le_bytes([header[10], header[11]]) & !1 != 0 {
+        return None;
+    }
+    if header[12] != KDF_ID_PBKDF2_SHA256 || header[13] != CIPHER_ID_AES256_CTR {
+        return None;
+    }
+    let stored_crc = u32::from_le_bytes([header[44], header[45], header[46], header[47]]);
+    if crc32(&header[..44]) != stored_crc {
+        return None;
+    }
+    // Clamp exactly like `load_header`, so the derived key matches what the VFS
+    // would derive for this file.
+    let iterations = u32::from_le_bytes([header[16], header[17], header[18], header[19]])
+        .clamp(MIN_ITERATIONS, MAX_ITERATIONS);
+    let mut salt = [0u8; 16];
+    salt.copy_from_slice(&header[20..36]);
+    Some(ParsedHeader {
+        header,
+        salt,
+        iterations,
+    })
+}
+
+/// Verifies the MAC of one physical page and decrypts its payload.
+fn unseal_page(
+    physical: &[u8; PAGE_SIZE],
+    key: &[u8; enc_crypto::MASTER_KEY_LEN],
+    page_no: u64,
+    header: Option<&[u8]>,
+) -> Option<[u8; PAGE_SIZE]> {
+    let iv: [u8; 16] = physical[IV_OFF..IV_OFF + 16].try_into().ok()?;
+    let tag = &physical[TAG_OFF..TAG_OFF + 32];
+    let ciphertext = &physical[..PAYLOAD];
+    let expected = page_mac(&key[32..], page_no, &iv, ciphertext, header);
+    if !constant_time_eq(&expected, tag) {
+        return None;
+    }
+    let mut page = [0u8; PAGE_SIZE];
+    page[..PAYLOAD].copy_from_slice(ciphertext);
+    let aes_key: &[u8; 32] = key[..32].try_into().ok()?;
+    ctr_xor(aes_key, &iv, &mut page[..PAYLOAD]);
+    Some(page)
+}
+
+/// Encrypts and authenticates one page under `key`, writing the reserve
+/// (header on page 1, fresh IV, tag).
+fn seal_page(
+    page: &[u8; PAGE_SIZE],
+    key: &[u8; enc_crypto::MASTER_KEY_LEN],
+    page_no: u64,
+    header: Option<&[u8]>,
+    iv: &[u8; 16],
+) -> [u8; PAGE_SIZE] {
+    let mut physical = [0u8; PAGE_SIZE];
+    physical[..PAYLOAD].copy_from_slice(&page[..PAYLOAD]);
+    let aes_key: &[u8; 32] = key[..32].try_into().expect("32-byte AES key");
+    ctr_xor(aes_key, iv, &mut physical[..PAYLOAD]);
+    if let Some(header) = header {
+        physical[HEADER_OFF..HEADER_OFF + HEADER_LEN].copy_from_slice(header);
+    }
+    physical[IV_OFF..IV_OFF + 16].copy_from_slice(iv);
+    let tag = page_mac(&key[32..], page_no, iv, &physical[..PAYLOAD], header);
+    physical[TAG_OFF..TAG_OFF + 32].copy_from_slice(&tag);
+    physical
+}
+
+/// The decrypted page 1 must be a real SQLite header for this codec.
+fn valid_sqlite_page1(page: &[u8; PAGE_SIZE]) -> bool {
+    if &page[..16] != b"SQLite format 3\0" {
+        return false;
+    }
+    let page_size = u16::from_be_bytes([page[16], page[17]]) as usize;
+    page_size == PAGE_SIZE
+        && page[20] as usize == RESERVE
+        && page[18] <= 1
+        && page[19] <= 1
+}
+
+/// Parses a `key=` string the same way the VFS does, rejecting empty input.
+fn parse_key_entry(text: &str) -> Option<KeySource> {
+    if text.trim().is_empty() {
+        return None;
+    }
+    Some(parse_key(text))
+}
+
+/// Whether any SQLite sidecar (journal, WAL, shared memory, statement journal)
+/// exists next to `path`.
+fn sidecars_exist(path: &Path) -> bool {
+    for suffix in SIDECARS {
+        let mut name = path.as_os_str().to_owned();
+        name.push(suffix);
+        if Path::new(&name).exists() {
+            return true;
+        }
+    }
+    // Statement journals / super-journals are named `db-mj<random>`.
+    if let (Some(dir), Some(base)) = (path.parent(), path.file_name()) {
+        let dir = if dir.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            dir
+        };
+        let prefix = format!("{}-mj", base.to_string_lossy());
+        if let Ok(entries) = fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                if entry.file_name().to_string_lossy().starts_with(&prefix) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+/// A temporary path next to `path` (same directory, so the final rename stays
+/// on one volume and is atomic).
+fn temp_path(path: &Path, vfs: *mut sqlite3_vfs) -> Result<PathBuf, ()> {
+    let mut random = [0u8; 8];
+    if !random_from_vfs(vfs, &mut random) {
+        return Err(());
+    }
+    let mut name = path.as_os_str().to_owned();
+    name.push(format!(".rekey-{}-{}", std::process::id(), hex::encode(random)));
+    Ok(PathBuf::from(name))
+}
+
+/// Deletes the temporary file on every failure path.
+struct TempGuard {
+    path: PathBuf,
+    armed: bool,
+}
+
+impl TempGuard {
+    fn new(path: PathBuf) -> Self {
+        Self { path, armed: true }
+    }
+
+    fn disarm(mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for TempGuard {
+    fn drop(&mut self) {
+        if self.armed {
+            let _ = fs::remove_file(&self.path);
+        }
+    }
+}
+
+/// Writes one sealed page with a fresh IV.
+fn write_sealed(
+    out: &mut fs::File,
+    vfs: *mut sqlite3_vfs,
+    page_no: u64,
+    page: &[u8; PAGE_SIZE],
+    key: &[u8; enc_crypto::MASTER_KEY_LEN],
+    header: Option<&[u8]>,
+) -> Result<(), ()> {
+    let mut iv = [0u8; 16];
+    if !random_from_vfs(vfs, &mut iv) {
+        return Err(());
+    }
+    let physical = seal_page(page, key, page_no, header, &iv);
+    out.write_all(&physical).map_err(|_| ())
+}
+
+/// Re-encrypts every page of the database at `path` from `old_text` to
+/// `new_text`, replacing the file only after every page was verified and
+/// rewritten. Returns `Err(())` (surfaced as SQL NULL) on any problem, leaving
+/// the original file untouched.
+fn rekey_inner(path_text: &str, old_text: &str, new_text: &str) -> Result<(), ()> {
+    if path_text.is_empty() {
+        return Err(());
+    }
+    let path = Path::new(path_text);
+    if sidecars_exist(path) {
+        return Err(());
+    }
+    let size = fs::metadata(path).map_err(|_| ())?.len();
+    if size == 0 || size % PAGE_SIZE as u64 != 0 {
+        return Err(());
+    }
+    let pages = size / PAGE_SIZE as u64;
+
+    // SAFETY: SQLite core is initialized when a SQL function runs; a null name
+    // asks for the default VFS, which lives for the process lifetime.
+    let vfs = unsafe { ffi::sqlite3_vfs_find(ptr::null()) };
+    if vfs.is_null() {
+        return Err(());
+    }
+
+    let mut src = fs::File::open(path).map_err(|_| ())?;
+
+    // Verify page 1 with the old key before creating anything.
+    let mut page1_physical = [0u8; PAGE_SIZE];
+    src.read_exact(&mut page1_physical).map_err(|_| ())?;
+    let parsed = parse_header(&page1_physical).ok_or(())?;
+    let old_source = parse_key_entry(old_text).ok_or(())?;
+    let new_source = parse_key_entry(new_text).ok_or(())?;
+    // `Zeroizing` wipes both derived keys when they go out of scope.
+    let old_key = Zeroizing::new(old_source.derive(&parsed.salt, parsed.iterations));
+    let page1 = unseal_page(&page1_physical, &old_key, 1, Some(&parsed.header)).ok_or(())?;
+    if !valid_sqlite_page1(&page1) {
+        return Err(());
+    }
+
+    // Fresh salt for the new header; keep the (clamped) KDF cost so a rekey
+    // never weakens the file.
+    let mut new_salt = [0u8; 16];
+    if !random_from_vfs(vfs, &mut new_salt) {
+        return Err(());
+    }
+    let new_header = build_header_with(&new_salt, parsed.iterations);
+    let new_key = Zeroizing::new(new_source.derive(&new_salt, parsed.iterations));
+
+    let tmp = temp_path(path, vfs)?;
+    let guard = TempGuard::new(tmp.clone());
+    let mut out = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)
+        .map_err(|_| ())?;
+
+    write_sealed(&mut out, vfs, 1, &page1, &new_key, Some(&new_header))?;
+    for page_no in 2..=pages {
+        let mut physical = [0u8; PAGE_SIZE];
+        src.read_exact(&mut physical).map_err(|_| ())?;
+        let page = unseal_page(&physical, &old_key, page_no, None).ok_or(())?;
+        write_sealed(&mut out, vfs, page_no, &page, &new_key, None)?;
+    }
+    drop(src);
+    out.sync_all().map_err(|_| ())?;
+    drop(out);
+    // Atomic replace: a crash before this point leaves the original intact.
+    fs::rename(&tmp, path).map_err(|_| ())?;
+    guard.disarm();
+    Ok(())
+}
+
+/// Registers `enc_rekey(path, old_key, new_key)`: returns 1 on success and
+/// NULL on any failure (wrong old key, tampering, truncation, plaintext
+/// database, or a lingering journal/WAL). The database must not be open.
+fn register_rekey(db: &Connection) -> rusqlite::Result<()> {
+    db.create_scalar_function(
+        "enc_rekey",
+        3,
+        // Not deterministic: it touches the filesystem and uses randomness.
+        FunctionFlags::SQLITE_UTF8,
+        |ctx| {
+            let path = ctx.get::<Option<String>>(0)?;
+            let old_key = ctx.get::<Option<String>>(1)?;
+            let new_key = ctx.get::<Option<String>>(2)?;
+            let (Some(path), Some(old_key), Some(new_key)) = (path, old_key, new_key) else {
+                return Ok(None::<i64>);
+            };
+            Ok(rekey_inner(&path, &old_key, &new_key).ok().map(|()| 1))
+        },
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -2265,7 +2569,8 @@ fn make_vfs(base: *mut sqlite3_vfs) -> sqlite3_vfs {
     vfs
 }
 
-pub fn register(_db: &Connection) -> rusqlite::Result<()> {
+pub fn register(db: &Connection) -> rusqlite::Result<()> {
+    register_rekey(db)?;
     static REGISTER_LOCK: Mutex<()> = Mutex::new(());
     let _guard = match REGISTER_LOCK.lock() {
         Ok(guard) => guard,

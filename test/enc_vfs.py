@@ -257,6 +257,28 @@ def create_rows(path, rows=2000, key="secret"):
         conn.close()
 
 
+def sha256_file(path):
+    with open(path, "rb") as handle:
+        return hashlib.sha256(handle.read()).hexdigest()
+
+
+def rekey(path, old_key, new_key):
+    """Calls `enc_rekey(path, old, new)`; returns 1 or None (SQL NULL)."""
+    boot()
+    return BOOT.execute(
+        "select enc_rekey(?, ?, ?)",
+        (os.path.abspath(path), old_key, new_key),
+    ).fetchone()[0]
+
+
+def open_probe(path, key, sql="select count(*) from sqlite_master"):
+    conn = connect(path, key=key)
+    try:
+        return conn.execute(sql).fetchone()
+    finally:
+        conn.close()
+
+
 def test_roundtrip(tmp):
     path = make_file(tmp, "roundtrip.db")
     create_rows(path, 5000)
@@ -726,6 +748,185 @@ def test_header_iterations(tmp):
             conn.close()
 
 
+def test_rekey_roundtrip(tmp):
+    """A multi-page DB rekeyed A->B opens only with B and keeps every row."""
+    path = make_file(tmp, "rekey.db")
+    create_rows(path, 4000, key="key-A")
+    size_before = os.path.getsize(path)
+    assert size_before > 4 * PAGE, size_before
+    assert rekey(path, "key-A", "key-B") == 1
+    assert os.path.getsize(path) == size_before, "rekey changed the page count"
+    expect_db_error(lambda: open_probe(path, "key-A", "select count(*) from t"))
+    conn = connect(path, key="key-B")
+    try:
+        assert conn.execute("select count(*) from t").fetchone()[0] == 4000
+        assert conn.execute("select name from t where id=1234").fetchone() == ("name-01233",)
+        assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
+    finally:
+        conn.close()
+
+
+def test_rekey_wrong_old_key_unchanged(tmp):
+    """A wrong old key returns NULL and leaves the file byte-identical."""
+    path = make_file(tmp, "rekey_wrong.db")
+    create_rows(path, 200, key="right")
+    digest = sha256_file(path)
+    assert rekey(path, "wrong", "new") is None
+    assert sha256_file(path) == digest, "file changed after a failed rekey"
+    conn = connect(path, key="right")
+    try:
+        assert conn.execute("select count(*) from t").fetchone()[0] == 200
+    finally:
+        conn.close()
+
+
+def test_rekey_tampered_unchanged(tmp):
+    """A tampered page fails MAC verification: NULL and no file change."""
+    path = make_file(tmp, "rekey_tamper.db")
+    create_rows(path, 200, key="k")
+    with open(path, "r+b") as handle:
+        handle.seek(200)  # inside page 1 ciphertext
+        byte = handle.read(1)[0]
+        handle.seek(200)
+        handle.write(bytes([byte ^ 0x01]))
+    digest = sha256_file(path)
+    assert rekey(path, "k", "k2") is None
+    assert sha256_file(path) == digest, "file changed after a failed rekey"
+
+
+def test_rekey_plaintext_rejected(tmp):
+    """A plaintext SQLite DB is not a valid encrypted DB: NULL, unchanged."""
+    path = make_file(tmp, "rekey_plain.db")
+    conn = sqlite3.connect(path)
+    try:
+        conn.execute("create table p(x)")
+        conn.execute("insert into p values(1)")
+        conn.commit()
+    finally:
+        conn.close()
+    digest = sha256_file(path)
+    assert rekey(path, "anything", "new") is None
+    assert sha256_file(path) == digest, "plaintext file changed"
+
+
+def test_rekey_page_counts(tmp):
+    """Empty (one page), one page with data, and many pages all rekey."""
+    # Empty database: exactly one page.
+    path = make_file(tmp, "rekey_empty.db")
+    conn = connect(path)
+    conn.close()
+    assert os.path.getsize(path) == PAGE
+    assert rekey(path, "secret", "empty-new") == 1
+    conn = connect(path, key="empty-new")
+    try:
+        assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
+    finally:
+        conn.close()
+
+    # A small database holding data (a table normally spans two pages; the
+    # exactly-one-page case is the empty database above).
+    path = make_file(tmp, "rekey_one.db")
+    conn = connect(path)
+    try:
+        conn.execute("create table t(x)")
+        conn.execute("insert into t values(1)")
+        conn.commit()
+    finally:
+        conn.close()
+    assert os.path.getsize(path) % PAGE == 0
+    assert rekey(path, "secret", "one-new") == 1
+    conn = connect(path, key="one-new")
+    try:
+        assert conn.execute("select x from t").fetchone()[0] == 1
+    finally:
+        conn.close()
+
+    # Many pages.
+    path = make_file(tmp, "rekey_many.db")
+    create_rows(path, 3000)
+    assert os.path.getsize(path) > 4 * PAGE
+    assert rekey(path, "secret", "many-new") == 1
+    conn = connect(path, key="many-new")
+    try:
+        assert conn.execute("select count(*) from t").fetchone()[0] == 3000
+    finally:
+        conn.close()
+
+
+def test_rekey_same_key(tmp):
+    """Rekeying to the same key succeeds and the DB stays readable."""
+    path = make_file(tmp, "rekey_same.db")
+    create_rows(path, 300, key="same")
+    assert rekey(path, "same", "same") == 1
+    conn = connect(path, key="same")
+    try:
+        assert conn.execute("select count(*) from t").fetchone()[0] == 300
+        assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
+    finally:
+        conn.close()
+
+
+def test_rekey_then_write(tmp):
+    """After a rekey, writes continue under fresh nonces and persist."""
+    path = make_file(tmp, "rekey_write.db")
+    create_rows(path, 100, key="A")
+    assert rekey(path, "A", "B") == 1
+    conn = connect(path, key="B")
+    try:
+        conn.execute("insert into t(name, blob) values('after', x'00')")
+        conn.commit()
+        assert conn.execute("select count(*) from t").fetchone()[0] == 101
+    finally:
+        conn.close()
+    conn = connect(path, key="B")
+    try:
+        assert conn.execute("select count(*) from t").fetchone()[0] == 101
+        assert conn.execute("select name from t where id=101").fetchone() == ("after",)
+        assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
+    finally:
+        conn.close()
+    expect_db_error(lambda: open_probe(path, "A", "select count(*) from t"))
+
+
+def test_rekey_hex_keys(tmp):
+    """Passphrase -> hex key and hex key -> passphrase both work."""
+    path = make_file(tmp, "rekey_hex.db")
+    create_rows(path, 100, key="start")
+    hex_key = "hex:" + "cd" * 64
+    assert rekey(path, "start", hex_key) == 1
+    conn = connect(path, key=hex_key)
+    try:
+        assert conn.execute("select count(*) from t").fetchone()[0] == 100
+    finally:
+        conn.close()
+    assert rekey(path, hex_key, "final") == 1
+    conn = connect(path, key="final")
+    try:
+        assert conn.execute("select count(*) from t").fetchone()[0] == 100
+    finally:
+        conn.close()
+
+
+def test_rekey_refuses_journal(tmp):
+    """A lingering journal makes rekey fail safely; removing it unblocks."""
+    path = make_file(tmp, "rekey_journal.db")
+    create_rows(path, 50, key="j")
+    digest = sha256_file(path)
+    with open(path + "-journal", "wb") as handle:
+        handle.write(b"leftover")
+    try:
+        assert rekey(path, "j", "k") is None
+        assert sha256_file(path) == digest, "file changed while a journal existed"
+    finally:
+        os.remove(path + "-journal")
+    assert rekey(path, "j", "k") == 1
+    conn = connect(path, key="k")
+    try:
+        assert conn.execute("select count(*) from t").fetchone()[0] == 50
+    finally:
+        conn.close()
+
+
 def main():
     global DLL
     if len(sys.argv) != 2:
@@ -761,6 +962,15 @@ def main():
             ("empty_db_page1_hole", test_empty_db_page1_hole),
             ("shrink_then_rewrite_rotates_nonce", test_shrink_then_rewrite_rotates_nonce),
             ("header_iterations", test_header_iterations),
+            ("rekey_roundtrip", test_rekey_roundtrip),
+            ("rekey_wrong_old_key_unchanged", test_rekey_wrong_old_key_unchanged),
+            ("rekey_tampered_unchanged", test_rekey_tampered_unchanged),
+            ("rekey_plaintext_rejected", test_rekey_plaintext_rejected),
+            ("rekey_page_counts", test_rekey_page_counts),
+            ("rekey_same_key", test_rekey_same_key),
+            ("rekey_then_write", test_rekey_then_write),
+            ("rekey_hex_keys", test_rekey_hex_keys),
+            ("rekey_refuses_journal", test_rekey_refuses_journal),
         ]
         for name, fn in tests:
             check(name, lambda fn=fn: fn(tmp))

@@ -13,8 +13,10 @@ SQL 経由の往復・改ざん・誤ページ検証も実行し、無い場合�
 
 import ctypes
 import hashlib
+import os
 import sqlite3
 import sys
+import tempfile
 from ctypes import POINTER, c_char_p, c_size_t, c_ubyte, c_uint32
 
 DEFAULT_DLL = (
@@ -120,6 +122,46 @@ def load_sql(dll):
     except sqlite3.OperationalError:
         pass  # エントリポイントが無いビルドでは SQL テストを SKIP
     return con
+
+
+# enc_seal のヘッダ: magic(5) | version(1) | salt(16) | iv(16) | tag(32)
+SEAL_HEADER_LEN = 5 + 1 + 16 + 16 + 32
+# enc_file_encrypt のヘッダ: magic(5) | version(1) | salt(16) | base_iv(16)
+FILE_HEADER_LEN = 5 + 1 + 16 + 16
+CHUNK = 64 * 1024
+
+
+def pattern(n):
+    """非 UTF-8 になり得る決定的なバイト列。"""
+    return bytes((i * 131 + 17) & 0xFF for i in range(n))
+
+
+def sql_seal(con, passphrase, data):
+    return con.execute("select enc_seal(?, ?)", (passphrase, data)).fetchone()[0]
+
+
+def sql_open(con, passphrase, sealed):
+    value = con.execute("select enc_open(?, ?)", (passphrase, sealed)).fetchone()[0]
+    if value is None:
+        return None
+    return value.encode("utf-8") if isinstance(value, str) else bytes(value)
+
+
+def sql_file_encrypt(con, src, dst, passphrase):
+    return con.execute(
+        "select enc_file_encrypt(?, ?, ?)", (str(src), str(dst), passphrase)
+    ).fetchone()[0]
+
+
+def sql_file_decrypt(con, src, dst, passphrase):
+    return con.execute(
+        "select enc_file_decrypt(?, ?, ?)", (str(src), str(dst), passphrase)
+    ).fetchone()[0]
+
+
+def temp_leftovers(directory, out_name):
+    prefix = f".{out_name}.tmp-"
+    return [n for n in os.listdir(directory) if n.startswith(prefix)]
 
 
 def make_tests(enc, con):
@@ -236,6 +278,159 @@ def make_tests(enc, con):
         key = enc.derive_key(b"pass", b"salt")
         for length in range(TAG_LEN):
             assert enc.decrypt_page(key, 0, b"\x00" * length) is None
+
+    @test
+    def seal_open_roundtrip():
+        """enc_seal/enc_open の往復（空・非 16 倍数・1 MiB・テキスト）"""
+        for length in (0, 1, 15, 16, 17, 31, 1000, 1024 * 1024):
+            data = pattern(length)
+            sealed = sql_seal(con, b"pass phrase", data)
+            assert isinstance(sealed, bytes)
+            assert len(sealed) == SEAL_HEADER_LEN + length
+            assert sql_open(con, b"pass phrase", sealed) == data, f"length={length}"
+        text = "日本語テキスト".encode("utf-8")
+        opened = con.execute(
+            "select enc_open(?, ?)", (b"pw", sql_seal(con, b"pw", text))
+        ).fetchone()[0]
+        assert opened == "日本語テキスト", f"got {opened!r}"
+
+    @test
+    def seal_uses_fresh_salt_and_iv():
+        """同じ平文でも毎回 salt/IV が異なる"""
+        data = b"same plaintext"
+        a = sql_seal(con, b"pw", data)
+        b = sql_seal(con, b"pw", data)
+        assert a != b
+        assert a[6:6 + 16] != b[6:6 + 16], "salt reused"
+        assert a[22:38] != b[22:38], "iv reused"
+        assert a[SEAL_HEADER_LEN:] != b[SEAL_HEADER_LEN:], "ciphertext reused"
+
+    @test
+    def seal_wrong_key_is_rejected():
+        """誤ったパスフレーズでは enc_open が NULL"""
+        sealed = sql_seal(con, b"right", b"secret payload")
+        assert sql_open(con, b"wrong", sealed) is None
+
+    @test
+    def seal_tamper_is_detected():
+        """ヘッダ・タグ・暗号文の 1 バイト改ざんで NULL"""
+        sealed = sql_seal(con, b"pw", b"payload that must stay intact")
+        for offset, label in [
+            (0, "magic"),
+            (5, "version"),
+            (6, "salt"),
+            (22, "iv"),
+            (38, "tag"),
+            (SEAL_HEADER_LEN, "ciphertext"),
+        ]:
+            bad = bytearray(sealed)
+            bad[offset] ^= 0x01
+            assert sql_open(con, b"pw", bytes(bad)) is None, f"{label} @ {offset}"
+
+    @test
+    def seal_truncation_is_rejected():
+        """切り詰めた封緘データは NULL"""
+        sealed = sql_seal(con, b"pw", b"1234567890")
+        for cut in (1, 10, 32, SEAL_HEADER_LEN - 1, SEAL_HEADER_LEN):
+            truncated = sealed[:cut]
+            assert sql_open(con, b"pw", truncated) is None, f"cut={cut}"
+
+    @test
+    def file_roundtrip_various_sizes():
+        """ファイル暗号化の往復（0・1・64 KiB・64 KiB+1・数 MiB）"""
+        sizes = (0, 1, CHUNK, CHUNK + 1, 3 * 1024 * 1024 + 123)
+        with tempfile.TemporaryDirectory() as d:
+            for size in sizes:
+                src = os.path.join(d, f"in-{size}")
+                enc = os.path.join(d, f"enc-{size}")
+                out = os.path.join(d, f"out-{size}")
+                data = pattern(size)
+                with open(src, "wb") as f:
+                    f.write(data)
+                assert sql_file_encrypt(con, src, enc, b"file pass") == 1
+                assert sql_file_decrypt(con, enc, out, b"file pass") == 1
+                with open(out, "rb") as f:
+                    assert f.read() == data, f"size={size}"
+
+    @test
+    def file_wrong_key_leaves_no_output():
+        """誤鍵では失敗し out_path を作らず、既存ファイルも変更しない"""
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "in")
+            enc = os.path.join(d, "enc")
+            out = os.path.join(d, "out")
+            with open(src, "wb") as f:
+                f.write(b"data" * 1000)
+            assert sql_file_encrypt(con, src, enc, b"right") == 1
+            assert sql_file_decrypt(con, enc, out, b"wrong") is None
+            assert not os.path.exists(out), "out_path must not be created"
+            assert temp_leftovers(d, "out") == [], "temporary file left behind"
+            with open(out, "wb") as f:
+                f.write(b"sentinel")
+            assert sql_file_decrypt(con, enc, out, b"wrong") is None
+            with open(out, "rb") as f:
+                assert f.read() == b"sentinel", "existing out_path was modified"
+
+    @test
+    def file_tamper_is_detected():
+        """暗号化ファイルの 1 バイト改ざんで失敗し out を作らない"""
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "in")
+            enc = os.path.join(d, "enc")
+            out = os.path.join(d, "out")
+            with open(src, "wb") as f:
+                f.write(pattern(CHUNK + 100))
+            assert sql_file_encrypt(con, src, enc, b"pw") == 1
+            with open(enc, "rb") as f:
+                blob = bytearray(f.read())
+            for offset in (0, 5, 6, 22, FILE_HEADER_LEN, FILE_HEADER_LEN + 32,
+                           len(blob) // 2, len(blob) - 1):
+                bad = bytearray(blob)
+                bad[offset] ^= 0x80
+                bad_path = os.path.join(d, f"bad-{offset}")
+                with open(bad_path, "wb") as f:
+                    f.write(bad)
+                assert sql_file_decrypt(con, bad_path, out, b"pw") is None, (
+                    f"offset={offset}"
+                )
+                assert not os.path.exists(out)
+                assert temp_leftovers(d, "out") == []
+
+    @test
+    def file_truncation_is_detected():
+        """ヘッダ切り詰め・末尾切り詰め・最終チャンク丸ごと削除で失敗"""
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "in")
+            enc = os.path.join(d, "enc")
+            out = os.path.join(d, "out")
+            with open(src, "wb") as f:
+                f.write(pattern(2 * CHUNK + 7))
+            assert sql_file_encrypt(con, src, enc, b"pw") == 1
+            with open(enc, "rb") as f:
+                blob = f.read()
+            cases = {
+                "header-short": blob[:FILE_HEADER_LEN - 1],
+                "header-only": blob[:FILE_HEADER_LEN],
+                "one-byte-short": blob[:-1],
+                "sentinel-removed": blob[:-32],
+            }
+            for label, data in cases.items():
+                path = os.path.join(d, label)
+                with open(path, "wb") as f:
+                    f.write(data)
+                assert sql_file_decrypt(con, path, out, b"pw") is None, label
+                assert not os.path.exists(out), label
+                assert temp_leftovers(d, "out") == [], label
+
+    @test
+    def file_empty_input_is_rejected():
+        """完全に空の入力（ヘッダ未満）は NULL"""
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "empty")
+            out = os.path.join(d, "out")
+            open(src, "wb").close()
+            assert sql_file_decrypt(con, src, out, b"pw") is None
+            assert not os.path.exists(out)
 
     @test
     def sql_scalars_if_registered():
