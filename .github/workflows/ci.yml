@@ -53,6 +53,12 @@ jobs:
         run: |
           $PYTHON test/test_all.py ${{ matrix.lib }}
           $PYTHON test/test_modules.py ${{ matrix.lib }}
+      - name: Native backtrace (Linux)
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q gdb
+          gdb -batch -ex run -ex 'thread apply all bt' --args $PYTHON -u test/vector_scan.py ${{ matrix.lib }}
       - name: Virtual-table and vector suites
         run: |
           $PYTHON test/hnsw_storage.py ${{ matrix.lib }}
