@@ -99,6 +99,11 @@ def ctr_raw(key, iv, data):
 
 _MULTIPAGE = None
 _STREAM_REKEY = None
+_STREAM_SHRINK_EXTEND = None
+_OPEN_JOURNAL = None
+
+SQLITE_AUTH = 23
+SQLITE_IOERR_TRUNCATE = 10 | (6 << 8)  # 1546
 
 
 def multipage_write(path, offset, data, truncate_to=-1, verify_page1=False):
@@ -140,6 +145,30 @@ def stream_rekey_nonces(path):
     after = (c_ubyte * STREAM_NONCE_LEN)()
     rc = _STREAM_REKEY(os.path.abspath(path).encode(), before, after)
     return rc, bytes(before), bytes(after)
+
+
+def stream_shrink_extend(path):
+    """Shrinks a stream file then asks to extend it; returns the extension rc."""
+    global _STREAM_SHRINK_EXTEND
+    if _STREAM_SHRINK_EXTEND is None:
+        lib = ctypes.CDLL(DLL)
+        fn = lib.sqlite_everything_enc_test_stream_shrink_extend
+        fn.argtypes = [c_char_p]
+        fn.restype = ctypes.c_int
+        _STREAM_SHRINK_EXTEND = fn
+    return _STREAM_SHRINK_EXTEND(os.path.abspath(path).encode())
+
+
+def open_journal_probe(path):
+    """Opens `path` as a main journal through the enc VFS; returns the rc."""
+    global _OPEN_JOURNAL
+    if _OPEN_JOURNAL is None:
+        lib = ctypes.CDLL(DLL)
+        fn = lib.sqlite_everything_enc_test_open_journal
+        fn.argtypes = [c_char_p]
+        fn.restype = ctypes.c_int
+        _OPEN_JOURNAL = fn
+    return _OPEN_JOURNAL(os.path.abspath(path).encode())
 
 
 def stream_key(passphrase):
@@ -722,6 +751,56 @@ def test_shrink_then_rewrite_rotates_nonce(tmp):
     assert before != after, "CTR nonce was reused after a shrinking truncate"
 
 
+def test_shrink_then_extend_rejected(tmp):
+    """An extending truncate after a shrinking one must be refused."""
+    boot()
+    path = make_file(tmp, "stream_extend.db")
+    rc = stream_shrink_extend(path)
+    assert rc == SQLITE_IOERR_TRUNCATE, "extension after shrink returned %d" % rc
+
+
+def test_rekey_locked_fails(tmp):
+    """Rekey must fail while another handle keeps the database open."""
+    path = make_file(tmp, "rekey_locked.db")
+    create_rows(path, 100, key="lock-A")
+    digest = sha256_file(path)
+    holder = open(path, "rb")
+    try:
+        assert rekey(path, "lock-A", "lock-B") is None, "rekey ran on an open DB"
+    finally:
+        holder.close()
+    assert sha256_file(path) == digest, "file changed after a blocked rekey"
+    assert rekey(path, "lock-A", "lock-B") == 1, "rekey failed after release"
+    conn = connect(path, key="lock-B")
+    try:
+        assert conn.execute("select count(*) from t").fetchone()[0] == 100
+    finally:
+        conn.close()
+
+
+def test_env_ignored_when_keyring_nonempty(tmp):
+    """With keys in the keyring, SQLITE_ENC_KEY must not be used for streams."""
+    # Two entries make the keyring non-empty and stop the single-key fallback,
+    # so an unrelated stream path resolves to nothing.
+    for name, key in (("kr_a.db", "ka"), ("kr_b.db", "kb")):
+        path = make_file(tmp, name)
+        conn = connect(path, key=key)
+        try:
+            conn.execute("create table t(x)")
+            conn.commit()
+        finally:
+            conn.close()
+    stray = make_file(tmp, "unrelated-journal")
+    with open(stray, "wb") as handle:
+        handle.write(b"x")
+    os.environ["SQLITE_ENC_KEY"] = "env-only"
+    try:
+        rc = open_journal_probe(stray)
+    finally:
+        del os.environ["SQLITE_ENC_KEY"]
+    assert rc == SQLITE_AUTH, "env key was used for a journal (rc=%d)" % rc
+
+
 def test_header_iterations(tmp):
     """The KDF iteration count stored in the header is honored and clamped."""
     path = make_file(tmp, "iter_default.db")
@@ -961,6 +1040,7 @@ def main():
             ("multipage_extend_write", test_multipage_extend_write),
             ("empty_db_page1_hole", test_empty_db_page1_hole),
             ("shrink_then_rewrite_rotates_nonce", test_shrink_then_rewrite_rotates_nonce),
+            ("shrink_then_extend_rejected", test_shrink_then_extend_rejected),
             ("header_iterations", test_header_iterations),
             ("rekey_roundtrip", test_rekey_roundtrip),
             ("rekey_wrong_old_key_unchanged", test_rekey_wrong_old_key_unchanged),
@@ -971,6 +1051,8 @@ def main():
             ("rekey_then_write", test_rekey_then_write),
             ("rekey_hex_keys", test_rekey_hex_keys),
             ("rekey_refuses_journal", test_rekey_refuses_journal),
+            ("rekey_locked_fails", test_rekey_locked_fails),
+            ("env_ignored_when_keyring_nonempty", test_env_ignored_when_keyring_nonempty),
         ]
         for name, fn in tests:
             check(name, lambda fn=fn: fn(tmp))

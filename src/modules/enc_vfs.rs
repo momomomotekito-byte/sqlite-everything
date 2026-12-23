@@ -174,6 +174,23 @@ fn keyring_insert(path: &str, source: KeySource) {
     ring.last = Some(source);
 }
 
+/// Key source for a stream file (journal/temp/sub-journal).
+///
+/// The environment variable is only consulted when the keyring is completely
+/// empty. Once any database has registered a key, the keyring is authoritative:
+/// silently using `SQLITE_ENC_KEY` for a file that belongs to a different
+/// database would encrypt it with the wrong key (and make recovery garbage).
+fn stream_key_source(path: &str) -> Option<KeySource> {
+    let ring = match keyring().lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    if ring.entries.is_empty() {
+        return env_key().map(|text| parse_key(&text));
+    }
+    lookup_in_ring(&ring, path)
+}
+
 /// Finds the key for a file. Journal/sub-journal names are the main database
 /// path plus a suffix, so a longest-prefix match is used, but only when the
 /// remainder is a real path boundary (a separator or a known SQLite suffix).
@@ -184,11 +201,7 @@ fn keyring_insert(path: &str, source: KeySource) {
 /// single database is known: with several databases open there is no way to
 /// tell which one a random temp name belongs to, and guessing would silently
 /// encrypt a file with the wrong key.
-fn keyring_lookup(path: &str) -> Option<KeySource> {
-    let ring = match keyring().lock() {
-        Ok(g) => g,
-        Err(p) => p.into_inner(),
-    };
+fn lookup_in_ring(ring: &KeyRing, path: &str) -> Option<KeySource> {
     let needle = normalize_path(path);
     if let Some(source) = ring.entries.get(&needle) {
         return Some(source.clone());
@@ -227,7 +240,18 @@ fn is_key_suffix(rest: &str) -> bool {
 }
 
 fn normalize_path(path: &str) -> String {
-    path.replace('/', "\\").to_ascii_lowercase()
+    // Windows paths are case-insensitive and accept both separators, so fold
+    // them to one canonical form. Unix paths are case-sensitive and use `/`
+    // only: lowercasing them would make `DB` and `db` share a key (and a
+    // keyring entry), which is wrong there.
+    #[cfg(windows)]
+    {
+        path.replace('/', "\\").to_ascii_lowercase()
+    }
+    #[cfg(not(windows))]
+    {
+        path.to_string()
+    }
 }
 
 fn env_key() -> Option<String> {
@@ -1247,6 +1271,13 @@ fn truncate_stream(inner: &Inner, state: &mut State, size: u64) -> c_int {
     let nonce = stream_state(state).nonce;
     let written = stream_state(state).written_end;
     if size > written {
+        // Extending after a shrinking truncate would write encrypted zeros at
+        // offsets whose keystream the old nonce already spent, reusing it. The
+        // stream has to be fully re-keyed first (which happens on the next
+        // write); refuse the extension rather than corrupt the file.
+        if stream_state(state).rekey_pending {
+            return ffi::SQLITE_IOERR_TRUNCATE;
+        }
         // Extending: materialize the new range as encrypted zeros so it stays
         // consistent with the keystream watermark.
         if let Err(rc) = write_encrypted_zeros(inner, &key, &nonce, written, size) {
@@ -1450,6 +1481,78 @@ impl Drop for TempGuard {
     }
 }
 
+/// Exclusive access to a database while it is being rekeyed.
+///
+/// * Windows: the database file itself is opened with `share_mode(0)`, so no
+///   other process (SQLite included) can open it while the pages are read and
+///   verified. The handle has to be released immediately before the final
+///   rename: Windows refuses to replace a file that is still open, even with
+///   `FILE_SHARE_DELETE` (verified on this platform).
+/// * Unix: only an advisory lock file `<db>.rekey-lock` is created with
+///   `create_new` (an existing one makes the rekey fail). It serializes rekeys
+///   that honour it, but a normal SQLite connection does not check it, so it
+///   does **not** exclude concurrent writers. That is a known limitation; a
+///   real fix needs `flock`/`fcntl` on the database file and coordination with
+///   SQLite's own locking protocol.
+struct RekeyLock {
+    #[cfg(windows)]
+    file: fs::File,
+    #[cfg(not(windows))]
+    path: PathBuf,
+}
+
+impl RekeyLock {
+    fn acquire(path: &Path) -> Result<Self, ()> {
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let file = fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(path)
+                .map_err(|_| ())?;
+            Ok(Self { file })
+        }
+        #[cfg(not(windows))]
+        {
+            let mut name = path.as_os_str().to_owned();
+            name.push(".rekey-lock");
+            let lock_path = PathBuf::from(name);
+            fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&lock_path)
+                .map_err(|_| ())?;
+            Ok(Self { path: lock_path })
+        }
+    }
+
+    /// A handle for reading the database. On Windows it duplicates the
+    /// exclusive handle (sharing stays attached to the underlying file), on
+    /// Unix it is an ordinary open.
+    fn reader(&self) -> Result<fs::File, ()> {
+        #[cfg(windows)]
+        {
+            self.file.try_clone().map_err(|_| ())
+        }
+        #[cfg(not(windows))]
+        {
+            fs::File::open(&self.path).map_err(|_| ())
+        }
+    }
+}
+
+impl Drop for RekeyLock {
+    fn drop(&mut self) {
+        // On Windows the exclusive handle is just closed; on Unix the advisory
+        // lock file must be removed so a later rekey can start.
+        #[cfg(not(windows))]
+        {
+            let _ = fs::remove_file(&self.path);
+        }
+    }
+}
+
 /// Writes one sealed page with a fresh IV.
 fn write_sealed(
     out: &mut fs::File,
@@ -1479,6 +1582,13 @@ fn rekey_inner(path_text: &str, old_text: &str, new_text: &str) -> Result<(), ()
     if sidecars_exist(path) {
         return Err(());
     }
+    // Serialize against other rekeys (and, on Windows, against every other
+    // opener of the database). Re-check the sidecars after taking the lock: a
+    // journal may have appeared in the window between the first check and now.
+    let lock = RekeyLock::acquire(path)?;
+    if sidecars_exist(path) {
+        return Err(());
+    }
     let size = fs::metadata(path).map_err(|_| ())?.len();
     if size == 0 || size % PAGE_SIZE as u64 != 0 {
         return Err(());
@@ -1492,7 +1602,7 @@ fn rekey_inner(path_text: &str, old_text: &str, new_text: &str) -> Result<(), ()
         return Err(());
     }
 
-    let mut src = fs::File::open(path).map_err(|_| ())?;
+    let mut src = lock.reader()?;
 
     // Verify page 1 with the old key before creating anything.
     let mut page1_physical = [0u8; PAGE_SIZE];
@@ -1535,7 +1645,14 @@ fn rekey_inner(path_text: &str, old_text: &str, new_text: &str) -> Result<(), ()
     out.sync_all().map_err(|_| ())?;
     drop(out);
     // Atomic replace: a crash before this point leaves the original intact.
+    //
+    // Windows cannot replace a file that is still open, so the exclusive
+    // handle has to go first; the remaining window only contains the rename.
+    #[cfg(windows)]
+    drop(lock);
     fs::rename(&tmp, path).map_err(|_| ())?;
+    #[cfg(not(windows))]
+    drop(lock);
     guard.disarm();
     Ok(())
 }
@@ -1992,7 +2109,7 @@ unsafe extern "C" fn enc_open(
         keyring_insert(&path, source.clone());
         Some(source)
     } else {
-        let source = keyring_lookup(&path).or_else(|| env_key().map(|text| parse_key(&text)));
+        let source = stream_key_source(&path);
         // A rollback/sub/super journal belongs to a real database: without its
         // key we must fail instead of inventing a random one (which would make
         // recovery restore garbage). Temp files may use an anonymous key.
@@ -2536,10 +2653,134 @@ pub unsafe extern "C" fn sqlite_everything_enc_test_stream_rekey(
     SQLITE_OK
 }
 
+/// Test-only: writes a two-page stream file, shrinks it to one page and then
+/// asks to extend it back. Returns the result of the extension, which must be
+/// `SQLITE_IOERR_TRUNCATE` (the old keystream was already spent).
+///
+/// # Safety
+/// `path` must be a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn sqlite_everything_enc_test_stream_shrink_extend(
+    path: *const c_char,
+) -> c_int {
+    if path.is_null() {
+        return ffi::SQLITE_MISUSE;
+    }
+    // SAFETY: SQLite core is initialized and `path` is NUL-terminated.
+    let vfs = unsafe { ffi::sqlite3_vfs_find(VFS_NAME.as_ptr() as *const c_char) };
+    if vfs.is_null() {
+        return ffi::SQLITE_NOTFOUND;
+    }
+    // SAFETY: `path` is NUL-terminated per the contract above.
+    let path_str = match unsafe { CStr::from_ptr(path) }.to_str() {
+        Ok(text) => text,
+        Err(_) => return ffi::SQLITE_MISUSE,
+    };
+    let Ok(name) = std::ffi::CString::new(path_str) else {
+        return ffi::SQLITE_MISUSE;
+    };
+    // SAFETY: `vfs` is the live VFS instance registered by this module.
+    let vfs_ref = unsafe { &*vfs };
+    let flags =
+        ffi::SQLITE_OPEN_READWRITE | ffi::SQLITE_OPEN_CREATE | ffi::SQLITE_OPEN_TEMP_JOURNAL;
+    let words = (vfs_ref.szOsFile as usize + 7) / 8;
+    let storage = vec![0u64; words.max(1)];
+    let file = storage.as_ptr() as *mut sqlite3_file;
+    let mut out_flags: c_int = 0;
+    let rc = match vfs_ref.xOpen {
+        // SAFETY: `file` points at `szOsFile` bytes of aligned storage.
+        Some(open) => unsafe { open(vfs, name.as_ptr(), file, flags, &mut out_flags) },
+        None => ffi::SQLITE_NOTFOUND,
+    };
+    if rc != SQLITE_OK {
+        return rc;
+    }
+    // SAFETY: xOpen succeeded, so the methods table is installed.
+    let io = unsafe { &*(*file).pMethods };
+    let initial = vec![0x5Au8; 2 * PAGE_SIZE];
+    let mut result = match io.xWrite {
+        // SAFETY: the buffer is valid and the handle is open.
+        Some(write) => unsafe {
+            write(
+                file,
+                initial.as_ptr() as *const c_void,
+                initial.len() as c_int,
+                0,
+            )
+        },
+        None => ffi::SQLITE_IOERR_WRITE,
+    };
+    if result == SQLITE_OK {
+        result = match io.xTruncate {
+            // SAFETY: valid open file handle.
+            Some(truncate) => unsafe { truncate(file, PAGE_SIZE as sqlite3_int64) },
+            None => ffi::SQLITE_IOERR_TRUNCATE,
+        };
+    }
+    if result == SQLITE_OK {
+        // Extending now would rewrite zeros with the already-spent nonce.
+        result = match io.xTruncate {
+            // SAFETY: valid open file handle.
+            Some(truncate) => unsafe { truncate(file, (2 * PAGE_SIZE) as sqlite3_int64) },
+            None => ffi::SQLITE_IOERR_TRUNCATE,
+        };
+    }
+    if let Some(close) = io.xClose {
+        // SAFETY: the handle is open and is closed exactly once here.
+        unsafe { close(file) };
+    }
+    result
+}
+
+/// Test-only: opens `path` as a main journal through the `enc` VFS and closes
+/// it again, returning the open result. Used to prove that `SQLITE_ENC_KEY` is
+/// ignored while the keyring already holds keys.
+///
+/// # Safety
+/// `path` must be a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn sqlite_everything_enc_test_open_journal(path: *const c_char) -> c_int {
+    if path.is_null() {
+        return ffi::SQLITE_MISUSE;
+    }
+    // SAFETY: SQLite core is initialized and `path` is NUL-terminated.
+    let vfs = unsafe { ffi::sqlite3_vfs_find(VFS_NAME.as_ptr() as *const c_char) };
+    if vfs.is_null() {
+        return ffi::SQLITE_NOTFOUND;
+    }
+    // SAFETY: `path` is NUL-terminated per the contract above.
+    let path_str = match unsafe { CStr::from_ptr(path) }.to_str() {
+        Ok(text) => text,
+        Err(_) => return ffi::SQLITE_MISUSE,
+    };
+    let Ok(name) = std::ffi::CString::new(path_str) else {
+        return ffi::SQLITE_MISUSE;
+    };
+    // SAFETY: `vfs` is the live VFS instance registered by this module.
+    let vfs_ref = unsafe { &*vfs };
+    let flags = ffi::SQLITE_OPEN_READWRITE | ffi::SQLITE_OPEN_MAIN_JOURNAL;
+    let words = (vfs_ref.szOsFile as usize + 7) / 8;
+    let storage = vec![0u64; words.max(1)];
+    let file = storage.as_ptr() as *mut sqlite3_file;
+    let mut out_flags: c_int = 0;
+    let rc = match vfs_ref.xOpen {
+        // SAFETY: `file` points at `szOsFile` bytes of aligned storage.
+        Some(open) => unsafe { open(vfs, name.as_ptr(), file, flags, &mut out_flags) },
+        None => ffi::SQLITE_NOTFOUND,
+    };
+    if rc == SQLITE_OK {
+        // SAFETY: xOpen succeeded, so the methods table is installed.
+        if let Some(close) = unsafe { &*(*file).pMethods }.xClose {
+            // SAFETY: the handle is open and is closed exactly once here.
+            unsafe { close(file) };
+        }
+    }
+    rc
+}
+
 // ---------------------------------------------------------------------------
 // Registration
 // ---------------------------------------------------------------------------
-
 fn make_vfs(base: *mut sqlite3_vfs) -> sqlite3_vfs {
     // SAFETY: zeroed is a valid starting point (all-optional fields), then we
     // fill every field we rely on.

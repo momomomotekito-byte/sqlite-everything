@@ -25,6 +25,8 @@ DEFAULT_DLL = (
 )
 
 TAG_LEN = 16
+PAGE_IV_LEN = 16
+PAGE_OVERHEAD = PAGE_IV_LEN + TAG_LEN
 KEY_LEN = 64
 
 
@@ -65,7 +67,7 @@ class EncCrypto:
         return bytes(out)
 
     def encrypt_page(self, key, page_no, data):
-        cap = TAG_LEN + len(data)
+        cap = PAGE_OVERHEAD + len(data)
         out = (c_ubyte * max(cap, 1))()
         n = self.lib.sqlite_everything_enc_encrypt_page(
             key, page_no, data, len(data), out, cap
@@ -230,21 +232,34 @@ def make_tests(enc, con):
             for length in (0, 1, 15, 16, 17, 31, 1000, 4096):
                 plaintext = bytes((i * 31 + 7) & 0xFF for i in range(length))
                 sealed = enc.encrypt_page(key, page, plaintext)
-                assert len(sealed) == TAG_LEN + length
+                assert len(sealed) == PAGE_OVERHEAD + length
                 assert enc.decrypt_page(key, page, sealed) == plaintext, (
                     f"page={page} length={length}"
                 )
 
     @test
-    def encryption_is_deterministic_and_page_bound():
-        """同一入力は同一出力、ページが違えば暗号文も違う"""
+    def encryption_uses_fresh_iv():
+        """同一ページを再暗号化すると IV も暗号文も変わる（keystream 再利用なし）"""
         key = enc.derive_key(b"pass", b"salt")
         data = b"same page content"
         a = enc.encrypt_page(key, 10, data)
         b = enc.encrypt_page(key, 10, data)
+        assert a[:PAGE_IV_LEN] != b[:PAGE_IV_LEN], "IV reused"
+        assert a[PAGE_OVERHEAD:] != b[PAGE_OVERHEAD:], "keystream reused"
+        assert enc.decrypt_page(key, 10, a) == data
+        assert enc.decrypt_page(key, 10, b) == data
         c = enc.encrypt_page(key, 11, data)
-        assert a == b
-        assert a[16:] != c[16:]
+        assert enc.decrypt_page(key, 11, c) == data
+
+    @test
+    def iv_is_authenticated():
+        """IV を差し替えると MAC で拒否される"""
+        key = enc.derive_key(b"pass", b"salt")
+        data = b"page with an authenticated iv"
+        a = enc.encrypt_page(key, 3, data)
+        b = enc.encrypt_page(key, 3, data)
+        swapped = b[:PAGE_IV_LEN] + a[PAGE_IV_LEN:]
+        assert enc.decrypt_page(key, 3, swapped) is None
 
     @test
     def tampering_is_detected():
@@ -274,9 +289,9 @@ def make_tests(enc, con):
 
     @test
     def short_input_is_rejected():
-        """タグ長未満の入力は None"""
+        """IV+タグ長未満の入力は None"""
         key = enc.derive_key(b"pass", b"salt")
-        for length in range(TAG_LEN):
+        for length in range(PAGE_OVERHEAD):
             assert enc.decrypt_page(key, 0, b"\x00" * length) is None
 
     @test
@@ -431,6 +446,22 @@ def make_tests(enc, con):
             open(src, "wb").close()
             assert sql_file_decrypt(con, src, out, b"pw") is None
             assert not os.path.exists(out)
+
+    @test
+    def file_output_is_owner_only():
+        """復号後の出力（一時ファイル由来）は所有者のみ RW（POSIX のみ）"""
+        if os.name != "posix":
+            raise Skip("POSIX のパーミッション検査はこの OS では対象外")
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "in")
+            enc_path = os.path.join(d, "enc")
+            out = os.path.join(d, "out")
+            with open(src, "wb") as f:
+                f.write(pattern(4096))
+            assert sql_file_encrypt(con, src, enc_path, b"pw") == 1
+            assert sql_file_decrypt(con, enc_path, out, b"pw") == 1
+            mode = os.stat(out).st_mode & 0o777
+            assert mode & 0o077 == 0, f"mode {mode:o}"
 
     @test
     def sql_scalars_if_registered():

@@ -2561,6 +2561,7 @@ mod tests {
             table: "hnsw_index".to_owned(),
             graph_cache: RefCell::new(None),
             cache_version: Cell::new(None),
+            legacy: false,
         };
         tab.load_graph(db)
     }

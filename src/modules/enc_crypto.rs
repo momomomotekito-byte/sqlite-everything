@@ -5,13 +5,13 @@
 //! (100_000 iterations): the first 32 bytes are the AES-256 key, the last 32
 //! bytes are the HMAC-SHA256 key.
 //!
-//! A page is encrypted with AES-256-CTR. The initial counter block is derived
-//! from the page number alone: the big-endian `u32` page number occupies the
-//! most significant 32 bits of the 128-bit counter, so every page owns
-//! 2^96 counter blocks and pages can never share keystream. The HMAC tag
-//! (truncated to 16 bytes, covering the page number and the ciphertext) is
-//! prepended to the ciphertext, giving `tag || ciphertext`; decryption
-//! verifies the tag in constant time before touching the ciphertext.
+//! A page is encrypted with AES-256-CTR under a fresh 16-byte random IV. The
+//! stored form is `iv(16) || tag(16) || ciphertext`, where the HMAC-SHA256 tag
+//! (truncated to 16 bytes) covers the page number, the IV and the ciphertext.
+//! Because the IV is random per call, re-encrypting the same page never reuses
+//! the CTR keystream, and the authenticated IV prevents an attacker from
+//! swapping it. Decryption reads the IV from the input and verifies the tag in
+//! constant time before touching the ciphertext.
 
 use aes::cipher::{KeyIvInit, StreamCipher};
 use hmac::{Hmac, KeyInit, Mac};
@@ -38,8 +38,12 @@ pub const PBKDF2_ITERATIONS: u32 = 100_000;
 pub const MASTER_KEY_LEN: usize = 64;
 /// AES-256 key length.
 const AES_KEY_LEN: usize = 32;
-/// Truncated HMAC tag length prepended to every ciphertext.
+/// Truncated HMAC tag length prepended to every page ciphertext.
 const TAG_LEN: usize = 16;
+/// Random per-page AES-CTR IV length (same size as a counter block).
+const PAGE_IV_LEN: usize = IV_LEN;
+/// Fixed overhead of an encrypted page: `iv || tag`.
+const PAGE_OVERHEAD: usize = PAGE_IV_LEN + TAG_LEN;
 
 // ---------------------------------------------------------------------------
 // Generic authenticated encryption (`enc_seal` / `enc_open`)
@@ -82,16 +86,20 @@ pub fn register(db: &Connection) -> Result<()> {
     db.create_scalar_function("enc_derive_key", 2, flags(), |ctx| {
         let passphrase = bytes_arg(ctx, 0)?;
         let salt = bytes_arg(ctx, 1)?;
-        Ok(hex::encode(derive_key(passphrase, salt)))
+        let key = Zeroizing::new(derive_key(passphrase, salt));
+        Ok(hex::encode(&key[..]))
     })?;
-    db.create_scalar_function("enc_encrypt_page", 3, flags(), |ctx| {
-        let key = key_arg(ctx, 0)?;
+    db.create_scalar_function("enc_encrypt_page", 3, flags_nondeterministic(), |ctx| {
+        let key = Zeroizing::new(key_arg(ctx, 0)?);
         let page_no = page_arg(ctx, 1)?;
         let plaintext = bytes_arg(ctx, 2)?;
-        Ok(hex::encode(encrypt_page(&key, page_no, plaintext)))
+        Ok(match encrypt_page(&key, page_no, plaintext) {
+            Some(sealed) => Value::Text(hex::encode(sealed)),
+            None => Value::Null,
+        })
     })?;
     db.create_scalar_function("enc_decrypt_page", 3, flags(), |ctx| {
-        let key = key_arg(ctx, 0)?;
+        let key = Zeroizing::new(key_arg(ctx, 0)?);
         let page_no = page_arg(ctx, 1)?;
         let data_hex = text_arg(ctx, 2)?;
         let Ok(data) = hex::decode(data_hex.trim()) else {
@@ -168,9 +176,9 @@ pub unsafe extern "C" fn sqlite_everything_enc_crypto_init(
 /// PBKDF2-HMAC-SHA256 with [`PBKDF2_ITERATIONS`] iterations, producing the
 /// 64-byte master key (AES key in `[..32]`, MAC key in `[32..]`).
 pub fn derive_key(passphrase: &[u8], salt: &[u8]) -> [u8; MASTER_KEY_LEN] {
-    let mut key = [0u8; MASTER_KEY_LEN];
-    pbkdf2_hmac_sha256(passphrase, salt, PBKDF2_ITERATIONS, &mut key);
-    key
+    let mut key = Zeroizing::new([0u8; MASTER_KEY_LEN]);
+    pbkdf2_hmac_sha256(passphrase, salt, PBKDF2_ITERATIONS, &mut key[..]);
+    *key
 }
 
 // ---------------------------------------------------------------------------
@@ -500,6 +508,10 @@ fn read_chunk(reader: &mut impl Read, buf: &mut [u8]) -> std::io::Result<usize> 
 
 /// Creates a unique temporary file next to `out` so the final rename stays on
 /// one filesystem (and is atomic on POSIX).
+///
+/// On Unix the file is created with mode `0o600` (owner read/write only): the
+/// temporary file of [`file_decrypt`] holds plaintext, so it must not be
+/// readable by other users even before the final rename.
 fn create_temp(out: &Path) -> Option<(PathBuf, File)> {
     let parent = match out.parent() {
         Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
@@ -512,7 +524,16 @@ fn create_temp(out: &Path) -> Option<(PathBuf, File)> {
     for _ in 0..100 {
         let counter = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
         let path = parent.join(format!(".{name}.tmp-{}-{counter}", std::process::id()));
-        match OpenOptions::new().write(true).create_new(true).open(&path) {
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            // The mode is subject to the process umask, which can only clear
+            // bits, so the result is never more permissive than 0o600.
+            options.mode(0o600);
+        }
+        match options.open(&path) {
             Ok(file) => return Some((path, file)),
             Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
             Err(_) => return None,
@@ -521,53 +542,60 @@ fn create_temp(out: &Path) -> Option<(PathBuf, File)> {
     None
 }
 
-/// Encrypt one page and authenticate the ciphertext.
+/// Encrypt one page and authenticate the IV and ciphertext.
 ///
-/// Returns `tag || ciphertext`, where `tag` is the first 16 bytes of
-/// HMAC-SHA256(MAC key, page_no || ciphertext).
-pub fn encrypt_page(key: &[u8; MASTER_KEY_LEN], page_no: u32, plaintext: &[u8]) -> Vec<u8> {
+/// Returns `iv(16) || tag(16) || ciphertext`, where `iv` is a fresh random
+/// AES-CTR IV and `tag` is the first 16 bytes of
+/// HMAC-SHA256(MAC key, page_no || iv || ciphertext). Returns `None` when the
+/// OS CSPRNG is unavailable (no IV, no output).
+pub fn encrypt_page(
+    key: &[u8; MASTER_KEY_LEN],
+    page_no: u32,
+    plaintext: &[u8],
+) -> Option<Vec<u8>> {
     let (aes_key, mac_key) = split_key(key);
-    let ciphertext = ctr_xor(aes_key, &page_iv(page_no), plaintext);
-    let tag = page_tag(mac_key, page_no, &ciphertext);
-    let mut out = Vec::with_capacity(TAG_LEN + ciphertext.len());
+    let mut iv = [0u8; PAGE_IV_LEN];
+    if !fill_random(&mut iv) {
+        return None;
+    }
+    let ciphertext = ctr_xor(aes_key, &iv, plaintext);
+    let tag = page_tag(mac_key, page_no, &iv, &ciphertext);
+    let mut out = Vec::with_capacity(PAGE_OVERHEAD + ciphertext.len());
+    out.extend_from_slice(&iv);
     out.extend_from_slice(&tag[..TAG_LEN]);
     out.extend_from_slice(&ciphertext);
-    out
+    Some(out)
 }
 
 /// Verify and decrypt a page produced by [`encrypt_page`].
 ///
-/// Returns `None` when the input is shorter than the tag, the tag does not
-/// match (constant-time comparison), or the page number/key is wrong.
+/// The IV is read from the input; returns `None` when the input is shorter than
+/// the fixed overhead, the tag does not match (constant-time comparison), or
+/// the page number/key is wrong.
 pub fn decrypt_page(key: &[u8; MASTER_KEY_LEN], page_no: u32, data: &[u8]) -> Option<Vec<u8>> {
-    if data.len() < TAG_LEN {
+    if data.len() < PAGE_OVERHEAD {
         return None;
     }
-    let (tag, ciphertext) = data.split_at(TAG_LEN);
+    let (iv, rest) = data.split_at(PAGE_IV_LEN);
+    let iv: [u8; PAGE_IV_LEN] = iv.try_into().ok()?;
+    let (tag, ciphertext) = rest.split_at(TAG_LEN);
     let (aes_key, mac_key) = split_key(key);
     let mut mac = HmacSha256::new_from_slice(mac_key).ok()?;
     mac.update(&page_no.to_be_bytes());
+    mac.update(&iv);
     mac.update(ciphertext);
     // `verify_slice` requires the full 32-byte output; the stored tag is the
     // left 16 bytes, compared in constant time by `verify_truncated_left`.
     if mac.verify_truncated_left(tag).is_err() {
         return None;
     }
-    Some(ctr_xor(aes_key, &page_iv(page_no), ciphertext))
+    Some(ctr_xor(aes_key, &iv, ciphertext))
 }
 
 fn split_key(key: &[u8; MASTER_KEY_LEN]) -> (&[u8; AES_KEY_LEN], &[u8]) {
     // The array length is a compile-time constant, so both conversions hold.
     let aes_key = key[..AES_KEY_LEN].try_into().expect("32-byte AES key");
     (aes_key, &key[AES_KEY_LEN..])
-}
-
-/// Initial 128-bit counter block for a page: the page number in big-endian
-/// byte order at the most significant end, zero elsewhere.
-fn page_iv(page_no: u32) -> [u8; 16] {
-    let mut iv = [0u8; 16];
-    iv[..4].copy_from_slice(&page_no.to_be_bytes());
-    iv
 }
 
 fn ctr_xor(key: &[u8; AES_KEY_LEN], iv: &[u8; 16], data: &[u8]) -> Vec<u8> {
@@ -577,11 +605,13 @@ fn ctr_xor(key: &[u8; AES_KEY_LEN], iv: &[u8; 16], data: &[u8]) -> Vec<u8> {
     out
 }
 
-fn page_tag(mac_key: &[u8], page_no: u32, ciphertext: &[u8]) -> [u8; 32] {
+fn page_tag(mac_key: &[u8], page_no: u32, iv: &[u8; PAGE_IV_LEN], ciphertext: &[u8]) -> [u8; 32] {
     let mut mac = HmacSha256::new_from_slice(mac_key).expect("HMAC accepts any key length");
-    // The page number is authenticated as associated data, so a page cannot
-    // be replayed as another page even though CTR itself ignores it.
+    // The page number and IV are authenticated as associated data, so a page
+    // cannot be replayed as another page and the IV cannot be swapped even
+    // though CTR itself ignores both.
     mac.update(&page_no.to_be_bytes());
+    mac.update(iv);
     mac.update(ciphertext);
     mac.finalize().into_bytes().into()
 }
@@ -594,6 +624,9 @@ fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
 }
 
 /// PBKDF2-HMAC-SHA256 (RFC 8018) writing exactly `out.len()` bytes.
+///
+/// The per-block intermediates `u` and `t` hold key material, so they are
+/// wrapped in [`Zeroizing`] and wiped when the block finishes.
 fn pbkdf2_hmac_sha256(passphrase: &[u8], salt: &[u8], iterations: u32, out: &mut [u8]) {
     debug_assert!(iterations >= 1);
     for (block, chunk) in out.chunks_mut(32).enumerate() {
@@ -601,13 +634,13 @@ fn pbkdf2_hmac_sha256(passphrase: &[u8], salt: &[u8], iterations: u32, out: &mut
         let mut mac = HmacSha256::new_from_slice(passphrase).expect("HMAC accepts any key length");
         mac.update(salt);
         mac.update(&index.to_be_bytes());
-        let mut u: [u8; 32] = mac.finalize().into_bytes().into();
-        let mut t = u;
+        let mut u: Zeroizing<[u8; 32]> = Zeroizing::new(mac.finalize().into_bytes().into());
+        let mut t: Zeroizing<[u8; 32]> = Zeroizing::new(*u);
         for _ in 1..iterations {
             let mut mac =
                 HmacSha256::new_from_slice(passphrase).expect("HMAC accepts any key length");
-            mac.update(&u);
-            u = mac.finalize().into_bytes().into();
+            mac.update(&u[..]);
+            *u = mac.finalize().into_bytes().into();
             for (acc, byte) in t.iter_mut().zip(u.iter()) {
                 *acc ^= *byte;
             }
@@ -641,15 +674,21 @@ fn text_arg(ctx: &Context<'_>, i: usize) -> Result<String> {
 }
 
 fn key_arg(ctx: &Context<'_>, i: usize) -> Result<[u8; MASTER_KEY_LEN]> {
-    let text = text_arg(ctx, i)?;
-    let bytes = hex::decode(text.trim())
-        .map_err(|e| crate::util::err(&format!("invalid key hex: {e}")))?;
-    bytes.try_into().map_err(|v: Vec<u8>| {
-        crate::util::err(&format!(
+    // The hex text and the decoded bytes are key material: wipe them on drop.
+    let text = Zeroizing::new(text_arg(ctx, i)?);
+    let bytes = Zeroizing::new(
+        hex::decode(text.trim())
+            .map_err(|e| crate::util::err(&format!("invalid key hex: {e}")))?,
+    );
+    if bytes.len() != MASTER_KEY_LEN {
+        return Err(crate::util::err(&format!(
             "key must be {MASTER_KEY_LEN} bytes, got {}",
-            v.len()
-        ))
-    })
+            bytes.len()
+        )));
+    }
+    let mut key = [0u8; MASTER_KEY_LEN];
+    key.copy_from_slice(&bytes);
+    Ok(key)
 }
 
 fn page_arg(ctx: &Context<'_>, i: usize) -> Result<u32> {
@@ -690,7 +729,7 @@ pub unsafe extern "C" fn sqlite_everything_enc_derive_key(
     let Some(salt) = (unsafe { borrowed(salt, salt_len) }) else {
         return -1;
     };
-    let key = derive_key(passphrase, salt);
+    let key = Zeroizing::new(derive_key(passphrase, salt));
     unsafe { std::ptr::copy_nonoverlapping(key.as_ptr(), out, key.len()) };
     0
 }
@@ -716,11 +755,14 @@ pub unsafe extern "C" fn sqlite_everything_enc_encrypt_page(
     let Ok(key) = <[u8; MASTER_KEY_LEN]>::try_from(key) else {
         return -1;
     };
+    let key = Zeroizing::new(key);
     let Some(data) = (unsafe { borrowed(data, data_len) }) else {
         return -1;
     };
-    let result = encrypt_page(&key, page_no, data);
-    unsafe { copy_out(&result, out, out_cap) }
+    match encrypt_page(&key, page_no, data) {
+        Some(result) => unsafe { copy_out(&result, out, out_cap) },
+        None => -1,
+    }
 }
 
 /// Verifies and decrypts a page into `out`. Returns the plaintext length, or
@@ -743,6 +785,7 @@ pub unsafe extern "C" fn sqlite_everything_enc_decrypt_page(
     let Ok(key) = <[u8; MASTER_KEY_LEN]>::try_from(key) else {
         return -1;
     };
+    let key = Zeroizing::new(key);
     let Some(data) = (unsafe { borrowed(data, data_len) }) else {
         return -1;
     };
@@ -880,18 +923,32 @@ mod tests {
         for page in [0u32, 1, 7, u32::MAX] {
             for len in [0usize, 1, 15, 16, 17, 31, 4096, 65536] {
                 let plaintext: Vec<u8> = (0..len).map(|i| (i * 31 + 7) as u8).collect();
-                let sealed = encrypt_page(&key, page, &plaintext);
-                assert_eq!(sealed.len(), TAG_LEN + len);
+                let sealed = encrypt_page(&key, page, &plaintext).unwrap();
+                assert_eq!(sealed.len(), PAGE_OVERHEAD + len);
                 assert_eq!(decrypt_page(&key, page, &sealed), Some(plaintext));
             }
         }
     }
 
     #[test]
+    fn fresh_iv_makes_encryption_nondeterministic() {
+        let key = derive_key(b"pass", b"salt");
+        let plaintext = b"same page, encrypted twice";
+        let a = encrypt_page(&key, 10, plaintext).unwrap();
+        let b = encrypt_page(&key, 10, plaintext).unwrap();
+        // A deterministic IV would reuse the CTR keystream; the IVs and the
+        // ciphertexts must both differ.
+        assert_ne!(&a[..PAGE_IV_LEN], &b[..PAGE_IV_LEN], "IV reused");
+        assert_ne!(&a[PAGE_OVERHEAD..], &b[PAGE_OVERHEAD..], "keystream reused");
+        assert_eq!(decrypt_page(&key, 10, &a), Some(plaintext.to_vec()));
+        assert_eq!(decrypt_page(&key, 10, &b), Some(plaintext.to_vec()));
+    }
+
+    #[test]
     fn tampering_wrong_page_and_wrong_key_fail() {
         let key = derive_key(b"pass", b"salt");
         let plaintext = b"page data that must stay intact";
-        let sealed = encrypt_page(&key, 42, plaintext);
+        let sealed = encrypt_page(&key, 42, plaintext).unwrap();
         for bit in 0..(sealed.len() * 8) {
             let mut bad = sealed.clone();
             bad[bit / 8] ^= 1 << (bit % 8);
@@ -900,7 +957,26 @@ mod tests {
         assert_eq!(decrypt_page(&key, 43, &sealed), None);
         let other = derive_key(b"other", b"salt");
         assert_eq!(decrypt_page(&other, 42, &sealed), None);
-        assert_eq!(decrypt_page(&key, 42, &sealed[..TAG_LEN - 1]), None);
+        assert_eq!(decrypt_page(&key, 42, &sealed[..PAGE_OVERHEAD - 1]), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn temp_files_are_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!(
+            "enc-crypto-perm-{}-{}",
+            std::process::id(),
+            TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (path, file) = create_temp(&dir.join("out")).unwrap();
+        drop(file);
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        // No group/other access, whatever the umask cleared.
+        assert_eq!(mode & 0o077, 0, "mode {mode:o}");
+        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_dir(&dir).unwrap();
     }
 
     #[test]
