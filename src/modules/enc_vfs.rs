@@ -269,6 +269,10 @@ struct StreamState {
     /// Highest logical offset whose bytes are covered by the current nonce's
     /// keystream. Everything below this watermark is valid ciphertext.
     written_end: u64,
+    /// Set when a shrinking truncate invalidated ciphertext that used to live
+    /// past the new end. The keystream below the old end was already spent, so
+    /// the next write must re-key before touching those offsets again.
+    rekey_pending: bool,
 }
 
 struct State {
@@ -278,6 +282,10 @@ struct State {
     header: [u8; HEADER_LEN],
     header_ready: bool,
     stream: Option<StreamState>,
+    /// Set when a stream re-key could not publish its new prefix. The on-disk
+    /// nonce and the one in memory may then disagree, so every later stream
+    /// operation fails instead of silently returning garbage.
+    stream_poisoned: bool,
 }
 
 impl Drop for State {
@@ -671,7 +679,14 @@ fn write_main(inner: &Inner, state: &mut State, data: &[u8], offset: u64) -> c_i
         // MAC and could never be read back.
         while (size / PAGE_SIZE as u64) < page_index {
             let missing = (size / PAGE_SIZE as u64) + 1;
-            if let Err(rc) = seal_and_write(inner, state, missing, &[0u8; PAGE_SIZE]) {
+            // A hole at page 1 must be a real, empty SQLite page: sealing an
+            // all-zero page would hide the database header and salt forever.
+            let filler = if missing == 1 {
+                empty_db_page()
+            } else {
+                [0u8; PAGE_SIZE]
+            };
+            if let Err(rc) = seal_and_write(inner, state, missing, &filler) {
                 return rc;
             }
             size += PAGE_SIZE as u64;
@@ -693,6 +708,10 @@ fn write_main(inner: &Inner, state: &mut State, data: &[u8], offset: u64) -> c_i
         if let Err(rc) = seal_and_write(inner, state, page_no, &page) {
             return rc;
         }
+        // The seal may have extended the file. Keep the local view in sync so
+        // the next page of this same xWrite does not see a stale EOF and seal
+        // the page we just wrote with zeros.
+        size = size.max((page_index + 1) * PAGE_SIZE as u64);
         done += n;
     }
     SQLITE_OK
@@ -796,6 +815,14 @@ fn truncate_main(inner: &Inner, state: &mut State, size: u64) -> c_int {
     if size % PAGE_SIZE as u64 != 0 {
         return ffi::SQLITE_IOERR_TRUNCATE;
     }
+    // Growing would append bytes that carry no page MAC, which could never be
+    // read back. SQLite only needs truncate to shrink a database, so refuse an
+    // extension instead of silently creating an unauthenticated tail.
+    match base_file_size(inner) {
+        Ok(current) if size > current => return ffi::SQLITE_IOERR_TRUNCATE,
+        Ok(_) => {}
+        Err(rc) => return rc,
+    }
     let rc = base_truncate(inner, size);
     if rc == SQLITE_OK && size == 0 {
         // The file (and therefore the salt) is gone; the next write starts a
@@ -817,6 +844,7 @@ fn stream_state(state: &mut State) -> &mut StreamState {
         nonce: [0u8; STREAM_NONCE_LEN],
         prefix_ready: false,
         written_end: 0,
+        rekey_pending: false,
     })
 }
 
@@ -893,6 +921,9 @@ fn parse_stream_prefix(inner: &Inner, state: &mut State) -> Result<(), c_int> {
 }
 
 fn read_stream(inner: &Inner, state: &mut State, buf: &mut [u8], offset: u64) -> c_int {
+    if state.stream_poisoned {
+        return ffi::SQLITE_IOERR_READ;
+    }
     if buf.is_empty() {
         return SQLITE_OK;
     }
@@ -1028,19 +1059,37 @@ fn rekey_and_write(
         pos += n as u64;
     }
     if end > logical {
-        // The bytes past the old end are all new data: `offset < logical` and
-        // `write_end == end` in this branch.
+        // The bytes past the old end are new. `offset` can be below the old end
+        // (a rewrite), equal to it (a plain append) or, after a shrinking
+        // truncate, above it (a gap that must stay decryptable zeros).
         let start = logical;
-        let src = (start - offset) as usize;
-        let mut buf = data[src..].to_vec();
-        ctr_xor_at(aes_key, &new_nonce, start, &mut buf);
-        let rc = base_write(inner, &buf, start + STREAM_PREFIX as u64);
-        if rc != SQLITE_OK {
-            return rc;
+        if offset > start {
+            if let Err(rc) = write_encrypted_zeros(inner, key, &new_nonce, start, offset) {
+                return rc;
+            }
+            let mut buf = data.to_vec();
+            ctr_xor_at(aes_key, &new_nonce, offset, &mut buf);
+            let rc = base_write(inner, &buf, offset + STREAM_PREFIX as u64);
+            if rc != SQLITE_OK {
+                return rc;
+            }
+        } else {
+            let src = (start - offset) as usize;
+            let mut buf = data[src..].to_vec();
+            ctr_xor_at(aes_key, &new_nonce, start, &mut buf);
+            let rc = base_write(inner, &buf, start + STREAM_PREFIX as u64);
+            if rc != SQLITE_OK {
+                return rc;
+            }
         }
     }
     // Publish the new nonce only after the data it belongs to was written.
     if let Err(rc) = write_stream_prefix(inner, &new_nonce) {
+        // The body now mixes ciphertext from both nonces and the prefix still
+        // names the old one. Nothing can be trusted any more: poison the stream
+        // so later reads/writes fail loudly instead of returning garbage.
+        state.stream = None;
+        state.stream_poisoned = true;
         return rc;
     }
     let stream = stream_state(state);
@@ -1050,6 +1099,9 @@ fn rekey_and_write(
 }
 
 fn write_stream(inner: &Inner, state: &mut State, data: &[u8], offset: u64) -> c_int {
+    if state.stream_poisoned {
+        return ffi::SQLITE_IOERR_WRITE;
+    }
     if data.is_empty() {
         return SQLITE_OK;
     }
@@ -1084,10 +1136,40 @@ fn write_stream(inner: &Inner, state: &mut State, data: &[u8], offset: u64) -> c
         return rc;
     }
     let key = *state.key.as_ref().expect("key set above");
+    if stream_state(state).rekey_pending {
+        // A shrinking truncate retired ciphertext whose keystream is already
+        // spent. Re-key the surviving range before writing anywhere in it, and
+        // keep the flag set until the re-key fully succeeds.
+        let rc = rekey_and_write(inner, state, &key, data, offset);
+        if rc == SQLITE_OK {
+            if let Some(stream) = state.stream.as_mut() {
+                stream.rekey_pending = false;
+            }
+        }
+        return rc;
+    }
     let nonce = stream_state(state).nonce;
     let watermark = stream_state(state).written_end;
     if offset < watermark {
-        // Same-offset rewrite: never reuse the keystream.
+        // Same-offset rewrite: never reuse the keystream. If the plaintext is
+        // already identical there is nothing to protect and nothing to write,
+        // so skip the (expensive) full re-encryption.
+        let overlap = watermark.min(offset + data.len() as u64);
+        if overlap > offset {
+            let mut existing = vec![0u8; (overlap - offset) as usize];
+            if let Err(rc) = read_exact_at(inner, &mut existing, offset + STREAM_PREFIX as u64) {
+                return rc;
+            }
+            ctr_xor_at(
+                key[..32].try_into().expect("32-byte AES key"),
+                &nonce,
+                offset,
+                &mut existing,
+            );
+            if offset + data.len() as u64 <= watermark && existing == data {
+                return SQLITE_OK;
+            }
+        }
         return rekey_and_write(inner, state, &key, data, offset);
     }
     if offset > watermark {
@@ -1110,10 +1192,14 @@ fn write_stream(inner: &Inner, state: &mut State, data: &[u8], offset: u64) -> c
 }
 
 fn truncate_stream(inner: &Inner, state: &mut State, size: u64) -> c_int {
+    if state.stream_poisoned {
+        return ffi::SQLITE_IOERR_TRUNCATE;
+    }
     if size == 0 {
         let rc = base_truncate(inner, 0);
         if rc == SQLITE_OK {
             state.stream = None;
+            state.stream_poisoned = false;
         }
         return rc;
     }
@@ -1155,7 +1241,13 @@ fn truncate_stream(inner: &Inner, state: &mut State, size: u64) -> c_int {
     }
     let rc = base_truncate(inner, size + STREAM_PREFIX as u64);
     if rc == SQLITE_OK {
-        stream_state(state).written_end = size;
+        let stream = stream_state(state);
+        if size < written {
+            // Bytes past `size` are gone, but their keystream was already
+            // used. A later write at those offsets must not reuse it.
+            stream.rekey_pending = true;
+        }
+        stream.written_end = size;
     }
     rc
 }
@@ -1208,6 +1300,11 @@ unsafe extern "C" fn enc_read(
         return ffi::SQLITE_IOERR_READ;
     }
     let enc = file as *mut EncFile;
+    // SAFETY: `enc` is a handle SQLite owns; a half-initialized handle has a
+    // null `inner`, so check before dereferencing it.
+    if unsafe { (*enc).inner.is_null() } {
+        return ffi::SQLITE_IOERR_READ;
+    }
     // SAFETY: `inner` is valid until xClose.
     let inner = unsafe { &*(*enc).inner };
     let out = unsafe { std::slice::from_raw_parts_mut(buf as *mut u8, amt as usize) };
@@ -1231,6 +1328,11 @@ unsafe extern "C" fn enc_write(
         return ffi::SQLITE_IOERR_WRITE;
     }
     let enc = file as *mut EncFile;
+    // SAFETY: `enc` is a handle SQLite owns; a half-initialized handle has a
+    // null `inner`, so check before dereferencing it.
+    if unsafe { (*enc).inner.is_null() } {
+        return ffi::SQLITE_IOERR_WRITE;
+    }
     // SAFETY: `inner` is valid until xClose.
     let inner = unsafe { &*(*enc).inner };
     let data = unsafe { std::slice::from_raw_parts(buf as *const u8, amt as usize) };
@@ -1249,6 +1351,11 @@ unsafe extern "C" fn enc_truncate(file: *mut sqlite3_file, size: sqlite3_int64) 
         return ffi::SQLITE_IOERR_TRUNCATE;
     }
     let enc = file as *mut EncFile;
+    // SAFETY: `enc` is a handle SQLite owns; a half-initialized handle has a
+    // null `inner`, so check before dereferencing it.
+    if unsafe { (*enc).inner.is_null() } {
+        return ffi::SQLITE_IOERR_TRUNCATE;
+    }
     // SAFETY: `inner` is valid until xClose.
     let inner = unsafe { &*(*enc).inner };
     let mut state = match inner.state.lock() {
@@ -1266,6 +1373,11 @@ unsafe extern "C" fn enc_sync(file: *mut sqlite3_file, flags: c_int) -> c_int {
         return ffi::SQLITE_IOERR_FSYNC;
     }
     let enc = file as *mut EncFile;
+    // SAFETY: `enc` is a handle SQLite owns; a half-initialized handle has a
+    // null `inner`, so check before dereferencing it.
+    if unsafe { (*enc).inner.is_null() } {
+        return ffi::SQLITE_IOERR_FSYNC;
+    }
     // SAFETY: `inner` is valid until xClose.
     let inner = unsafe { &*(*enc).inner };
     base_sync(inner, flags)
@@ -1276,6 +1388,11 @@ unsafe extern "C" fn enc_file_size(file: *mut sqlite3_file, size: *mut sqlite3_i
         return ffi::SQLITE_IOERR_FSTAT;
     }
     let enc = file as *mut EncFile;
+    // SAFETY: `enc` is a handle SQLite owns; a half-initialized handle has a
+    // null `inner`, so check before dereferencing it.
+    if unsafe { (*enc).inner.is_null() } {
+        return ffi::SQLITE_IOERR_FSTAT;
+    }
     // SAFETY: `inner` is valid until xClose.
     let inner = unsafe { &*(*enc).inner };
     let result = match inner.kind {
@@ -1297,6 +1414,11 @@ unsafe extern "C" fn enc_lock(file: *mut sqlite3_file, lock: c_int) -> c_int {
         return ffi::SQLITE_IOERR_LOCK;
     }
     let enc = file as *mut EncFile;
+    // SAFETY: `enc` is a handle SQLite owns; a half-initialized handle has a
+    // null `inner`, so check before dereferencing it.
+    if unsafe { (*enc).inner.is_null() } {
+        return ffi::SQLITE_IOERR_LOCK;
+    }
     // SAFETY: `inner` is valid until xClose.
     let inner = unsafe { &*(*enc).inner };
     match inner.base_methods().xLock {
@@ -1311,6 +1433,11 @@ unsafe extern "C" fn enc_unlock(file: *mut sqlite3_file, lock: c_int) -> c_int {
         return ffi::SQLITE_IOERR_UNLOCK;
     }
     let enc = file as *mut EncFile;
+    // SAFETY: `enc` is a handle SQLite owns; a half-initialized handle has a
+    // null `inner`, so check before dereferencing it.
+    if unsafe { (*enc).inner.is_null() } {
+        return ffi::SQLITE_IOERR_UNLOCK;
+    }
     // SAFETY: `inner` is valid until xClose.
     let inner = unsafe { &*(*enc).inner };
     match inner.base_methods().xUnlock {
@@ -1328,6 +1455,11 @@ unsafe extern "C" fn enc_check_reserved_lock(
         return ffi::SQLITE_IOERR_CHECKRESERVEDLOCK;
     }
     let enc = file as *mut EncFile;
+    // SAFETY: `enc` is a handle SQLite owns; a half-initialized handle has a
+    // null `inner`, so check before dereferencing it.
+    if unsafe { (*enc).inner.is_null() } {
+        return ffi::SQLITE_IOERR_CHECKRESERVEDLOCK;
+    }
     // SAFETY: `inner` is valid until xClose.
     let inner = unsafe { &*(*enc).inner };
     match inner.base_methods().xCheckReservedLock {
@@ -1384,6 +1516,12 @@ unsafe extern "C" fn enc_sector_size(file: *mut sqlite3_file) -> c_int {
         return 0;
     }
     let enc = file as *mut EncFile;
+    // SAFETY: `enc` is a handle SQLite owns; a half-initialized handle has a
+    // null `inner`, so check before dereferencing it. 0 (not SQLITE_IOERR) is
+    // returned on purpose: callers interpret the result as a sector size.
+    if unsafe { (*enc).inner.is_null() } {
+        return 0;
+    }
     // SAFETY: `inner` is valid until xClose.
     let inner = unsafe { &*(*enc).inner };
     match inner.base_methods().xSectorSize {
@@ -1398,6 +1536,12 @@ unsafe extern "C" fn enc_device_characteristics(file: *mut sqlite3_file) -> c_in
         return 0;
     }
     let enc = file as *mut EncFile;
+    // SAFETY: `enc` is a handle SQLite owns; a half-initialized handle has a
+    // null `inner`, so check before dereferencing it. 0 (not SQLITE_IOERR) is
+    // returned on purpose: callers interpret the result as a capability mask.
+    if unsafe { (*enc).inner.is_null() } {
+        return 0;
+    }
     // SAFETY: `inner` is valid until xClose.
     let inner = unsafe { &*(*enc).inner };
     let base = match inner.base_methods().xDeviceCharacteristics {
@@ -1577,6 +1721,7 @@ unsafe extern "C" fn enc_open(
             header: [0u8; HEADER_LEN],
             header_ready: false,
             stream: None,
+            stream_poisoned: false,
         }),
     });
     let inner = Box::into_raw(inner);
@@ -1818,6 +1963,273 @@ unsafe extern "C" fn enc_next_system_call(
         Some(next) => unsafe { next(base, name) },
         None => ptr::null(),
     }
+}
+
+// ---------------------------------------------------------------------------
+// Test-only hooks
+// ---------------------------------------------------------------------------
+
+/// Reads the plaintext prefix of a stream file and returns its nonce.
+fn stream_nonce_on_disk(path: &str) -> Option<[u8; STREAM_NONCE_LEN]> {
+    let bytes = std::fs::read(path).ok()?;
+    if bytes.len() < STREAM_PREFIX || &bytes[..8] != STREAM_MAGIC {
+        return None;
+    }
+    bytes[STREAM_NONCE_OFF..STREAM_NONCE_OFF + STREAM_NONCE_LEN]
+        .try_into()
+        .ok()
+}
+
+/// Test-only: drives one `xWrite` that may span several pages of a main
+/// database through the registered `enc` VFS, then reads the range back and
+/// compares it with the input.
+///
+/// `truncate_to` < 0 skips the truncate. `verify_page1` != 0 additionally reads
+/// page 1 and checks that it still carries a valid SQLite header. Returns 0 on
+/// success or a SQLite result code.
+///
+/// # Safety
+/// `path` must be a NUL-terminated string; `data` must be readable for
+/// `data_len` bytes (or null when `data_len` is 0).
+#[no_mangle]
+pub unsafe extern "C" fn sqlite_everything_enc_test_multipage_write(
+    path: *const c_char,
+    truncate_to: sqlite3_int64,
+    offset: sqlite3_int64,
+    data: *const u8,
+    data_len: c_int,
+    verify_page1: c_int,
+) -> c_int {
+    if path.is_null() || offset < 0 || data_len < 0 || (data_len > 0 && data.is_null()) {
+        return ffi::SQLITE_MISUSE;
+    }
+    // SAFETY: SQLite core is initialized; the VFS we registered may still be
+    // absent if the extension was not loaded through a connection.
+    let vfs = unsafe { ffi::sqlite3_vfs_find(VFS_NAME.as_ptr() as *const c_char) };
+    if vfs.is_null() {
+        return ffi::SQLITE_NOTFOUND;
+    }
+    // SAFETY: `path` is a NUL-terminated string per the contract above.
+    let path_str = match unsafe { CStr::from_ptr(path) }.to_str() {
+        Ok(text) => text,
+        Err(_) => return ffi::SQLITE_MISUSE,
+    };
+    let Ok(name) = std::ffi::CString::new(path_str) else {
+        return ffi::SQLITE_MISUSE;
+    };
+    let input: &[u8] = if data_len == 0 {
+        &[]
+    } else {
+        // SAFETY: the caller guarantees `data` is readable for `data_len`.
+        unsafe { std::slice::from_raw_parts(data, data_len as usize) }
+    };
+
+    // SAFETY: `vfs` is the live VFS instance registered by this module.
+    let vfs_ref = unsafe { &*vfs };
+    let words = (vfs_ref.szOsFile as usize + 7) / 8;
+    let storage = vec![0u64; words.max(1)];
+    let file = storage.as_ptr() as *mut sqlite3_file;
+    let mut out_flags: c_int = 0;
+    let flags = ffi::SQLITE_OPEN_READWRITE | ffi::SQLITE_OPEN_CREATE | ffi::SQLITE_OPEN_MAIN_DB;
+    let rc = match vfs_ref.xOpen {
+        // SAFETY: `file` points at `szOsFile` bytes of aligned storage.
+        Some(open) => unsafe { open(vfs, name.as_ptr(), file, flags, &mut out_flags) },
+        None => ffi::SQLITE_NOTFOUND,
+    };
+    if rc != SQLITE_OK {
+        return rc;
+    }
+    // SAFETY: xOpen succeeded, so the methods table is installed.
+    let io = unsafe { &*(*file).pMethods };
+
+    let mut result = SQLITE_OK;
+    if truncate_to >= 0 {
+        result = match io.xTruncate {
+            // SAFETY: valid open file handle.
+            Some(truncate) => unsafe { truncate(file, truncate_to) },
+            None => ffi::SQLITE_IOERR_TRUNCATE,
+        };
+    }
+    if result == SQLITE_OK && !input.is_empty() {
+        result = match io.xWrite {
+            // SAFETY: the buffer is valid for its length and the handle is open.
+            Some(write) => unsafe {
+                write(
+                    file,
+                    input.as_ptr() as *const c_void,
+                    input.len() as c_int,
+                    offset,
+                )
+            },
+            None => ffi::SQLITE_IOERR_WRITE,
+        };
+    }
+    let mut readback = vec![0u8; input.len()];
+    if result == SQLITE_OK && !input.is_empty() {
+        result = match io.xRead {
+            // SAFETY: the buffer is valid for its length and the handle is open.
+            Some(read) => unsafe {
+                read(
+                    file,
+                    readback.as_mut_ptr() as *mut c_void,
+                    readback.len() as c_int,
+                    offset,
+                )
+            },
+            None => ffi::SQLITE_IOERR_READ,
+        };
+    }
+    if result == SQLITE_OK && readback != input {
+        result = ffi::SQLITE_CORRUPT;
+    }
+    if result == SQLITE_OK && verify_page1 != 0 {
+        let mut page1 = [0u8; PAGE_SIZE];
+        result = match io.xRead {
+            // SAFETY: `page1` is exactly one page and the handle is open.
+            Some(read) => unsafe {
+                read(
+                    file,
+                    page1.as_mut_ptr() as *mut c_void,
+                    PAGE_SIZE as c_int,
+                    0,
+                )
+            },
+            None => ffi::SQLITE_IOERR_READ,
+        };
+        if result == SQLITE_OK
+            && (&page1[..16] != b"SQLite format 3\0" || page1[20] as usize != RESERVE)
+        {
+            result = ffi::SQLITE_CORRUPT;
+        }
+    }
+    if let Some(close) = io.xClose {
+        // SAFETY: the handle is open and is closed exactly once here.
+        unsafe { close(file) };
+    }
+    result
+}
+
+/// Test-only: writes a stream file, shrinks it, then writes again at the old
+/// end. The nonce before and after the shrink are copied to `out_before` and
+/// `out_after` (16 bytes each) so the caller can assert it was rotated.
+///
+/// # Safety
+/// `path` must be a NUL-terminated string; both out pointers must be valid for
+/// 16 writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sqlite_everything_enc_test_stream_rekey(
+    path: *const c_char,
+    out_before: *mut u8,
+    out_after: *mut u8,
+) -> c_int {
+    if path.is_null() || out_before.is_null() || out_after.is_null() {
+        return ffi::SQLITE_MISUSE;
+    }
+    // SAFETY: SQLite core is initialized and `path` is NUL-terminated.
+    let vfs = unsafe { ffi::sqlite3_vfs_find(VFS_NAME.as_ptr() as *const c_char) };
+    if vfs.is_null() {
+        return ffi::SQLITE_NOTFOUND;
+    }
+    // SAFETY: `path` is NUL-terminated per the contract above.
+    let path_str = match unsafe { CStr::from_ptr(path) }.to_str() {
+        Ok(text) => text,
+        Err(_) => return ffi::SQLITE_MISUSE,
+    };
+    let Ok(name) = std::ffi::CString::new(path_str) else {
+        return ffi::SQLITE_MISUSE;
+    };
+    // SAFETY: `vfs` is the live VFS instance registered by this module.
+    let vfs_ref = unsafe { &*vfs };
+    let flags =
+        ffi::SQLITE_OPEN_READWRITE | ffi::SQLITE_OPEN_CREATE | ffi::SQLITE_OPEN_TEMP_JOURNAL;
+
+    let words = (vfs_ref.szOsFile as usize + 7) / 8;
+    let storage = vec![0u64; words.max(1)];
+    let file = storage.as_ptr() as *mut sqlite3_file;
+    let mut out_flags: c_int = 0;
+    let rc = match vfs_ref.xOpen {
+        // SAFETY: `file` points at `szOsFile` bytes of aligned storage.
+        Some(open) => unsafe { open(vfs, name.as_ptr(), file, flags, &mut out_flags) },
+        None => ffi::SQLITE_NOTFOUND,
+    };
+    if rc != SQLITE_OK {
+        return rc;
+    }
+    // SAFETY: xOpen succeeded, so the methods table is installed.
+    let io = unsafe { &*(*file).pMethods };
+    let initial = vec![0x5Au8; 2 * PAGE_SIZE];
+    let mut result = match io.xWrite {
+        // SAFETY: the buffer is valid and the handle is open.
+        Some(write) => unsafe {
+            write(
+                file,
+                initial.as_ptr() as *const c_void,
+                initial.len() as c_int,
+                0,
+            )
+        },
+        None => ffi::SQLITE_IOERR_WRITE,
+    };
+    if let Some(close) = io.xClose {
+        // SAFETY: the handle is open and is closed exactly once here.
+        unsafe { close(file) };
+    }
+    if result != SQLITE_OK {
+        return result;
+    }
+    let Some(before) = stream_nonce_on_disk(path_str) else {
+        return ffi::SQLITE_CORRUPT;
+    };
+
+    // Second session: shrink to one page, then write again at offset 4096.
+    let storage = vec![0u64; words.max(1)];
+    let file = storage.as_ptr() as *mut sqlite3_file;
+    let rc = match vfs_ref.xOpen {
+        // SAFETY: `file` points at `szOsFile` bytes of aligned storage.
+        Some(open) => unsafe { open(vfs, name.as_ptr(), file, flags, &mut out_flags) },
+        None => ffi::SQLITE_NOTFOUND,
+    };
+    if rc != SQLITE_OK {
+        return rc;
+    }
+    // SAFETY: xOpen succeeded, so the methods table is installed.
+    let io = unsafe { &*(*file).pMethods };
+    result = match io.xTruncate {
+        // SAFETY: valid open file handle.
+        Some(truncate) => unsafe { truncate(file, PAGE_SIZE as sqlite3_int64) },
+        None => ffi::SQLITE_IOERR_TRUNCATE,
+    };
+    if result == SQLITE_OK {
+        let tail = vec![0xA5u8; PAGE_SIZE];
+        result = match io.xWrite {
+            // SAFETY: the buffer is valid and the handle is open.
+            Some(write) => unsafe {
+                write(
+                    file,
+                    tail.as_ptr() as *const c_void,
+                    tail.len() as c_int,
+                    PAGE_SIZE as sqlite3_int64,
+                )
+            },
+            None => ffi::SQLITE_IOERR_WRITE,
+        };
+    }
+    if let Some(close) = io.xClose {
+        // SAFETY: the handle is open and is closed exactly once here.
+        unsafe { close(file) };
+    }
+    if result != SQLITE_OK {
+        return result;
+    }
+    let Some(after) = stream_nonce_on_disk(path_str) else {
+        return ffi::SQLITE_CORRUPT;
+    };
+    // SAFETY: the caller guarantees both out pointers are valid for 16 bytes.
+    unsafe {
+        ptr::copy_nonoverlapping(before.as_ptr(), out_before, STREAM_NONCE_LEN);
+        ptr::copy_nonoverlapping(after.as_ptr(), out_after, STREAM_NONCE_LEN);
+    }
+    SQLITE_OK
 }
 
 // ---------------------------------------------------------------------------

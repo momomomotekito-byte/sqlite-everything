@@ -97,6 +97,51 @@ def ctr_raw(key, iv, data):
     return bytes(out[:n])
 
 
+_MULTIPAGE = None
+_STREAM_REKEY = None
+
+
+def multipage_write(path, offset, data, truncate_to=-1, verify_page1=False):
+    """Drives one multi-page xWrite through the enc VFS (test-only ABI)."""
+    global _MULTIPAGE
+    if _MULTIPAGE is None:
+        lib = ctypes.CDLL(DLL)
+        fn = lib.sqlite_everything_enc_test_multipage_write
+        fn.argtypes = [
+            c_char_p,
+            ctypes.c_longlong,
+            ctypes.c_longlong,
+            c_char_p,
+            ctypes.c_int,
+            ctypes.c_int,
+        ]
+        fn.restype = ctypes.c_int
+        _MULTIPAGE = fn
+    return _MULTIPAGE(
+        os.path.abspath(path).encode(),
+        truncate_to,
+        offset,
+        data,
+        len(data),
+        1 if verify_page1 else 0,
+    )
+
+
+def stream_rekey_nonces(path):
+    """Shrinks a stream file and rewrites at the old end; returns the nonces."""
+    global _STREAM_REKEY
+    if _STREAM_REKEY is None:
+        lib = ctypes.CDLL(DLL)
+        fn = lib.sqlite_everything_enc_test_stream_rekey
+        fn.argtypes = [c_char_p, POINTER(c_ubyte), POINTER(c_ubyte)]
+        fn.restype = ctypes.c_int
+        _STREAM_REKEY = fn
+    before = (c_ubyte * STREAM_NONCE_LEN)()
+    after = (c_ubyte * STREAM_NONCE_LEN)()
+    rc = _STREAM_REKEY(os.path.abspath(path).encode(), before, after)
+    return rc, bytes(before), bytes(after)
+
+
 def stream_key(passphrase):
     """The key the VFS derives for journal/temp files from a passphrase."""
     if isinstance(passphrase, str):
@@ -618,6 +663,43 @@ def test_keyring_similar_names(tmp):
         conn.close()
 
 
+def test_multipage_extend_write(tmp):
+    """One xWrite spanning two pages past EOF must keep both pages."""
+    boot()
+    path = make_file(tmp, "multipage.db")
+    page2 = (b"A" * PAYLOAD) + b"\x00" * RESERVE
+    page3 = (b"B" * PAYLOAD) + b"\x00" * RESERVE
+    os.environ["SQLITE_ENC_KEY"] = "secret"
+    try:
+        rc = multipage_write(path, PAGE, page2 + page3)
+    finally:
+        del os.environ["SQLITE_ENC_KEY"]
+    assert rc == 0, "multi-page extend write was not preserved (rc=%d)" % rc
+    assert os.path.getsize(path) == 3 * PAGE, os.path.getsize(path)
+
+
+def test_empty_db_page1_hole(tmp):
+    """Writing page 2 of an empty DB must seal a real page 1, not zeros."""
+    boot()
+    path = make_file(tmp, "hole.db")
+    payload = (b"C" * PAYLOAD) + b"\x00" * RESERVE
+    os.environ["SQLITE_ENC_KEY"] = "secret"
+    try:
+        rc = multipage_write(path, PAGE, payload, truncate_to=0, verify_page1=True)
+    finally:
+        del os.environ["SQLITE_ENC_KEY"]
+    assert rc == 0, "page 1 hole was not a valid SQLite page (rc=%d)" % rc
+
+
+def test_shrink_then_rewrite_rotates_nonce(tmp):
+    """A shrinking truncate must force a re-key before offsets are reused."""
+    boot()
+    path = make_file(tmp, "stream_shrink.db")
+    rc, before, after = stream_rekey_nonces(path)
+    assert rc == 0, "stream rekey probe failed (rc=%d)" % rc
+    assert before != after, "CTR nonce was reused after a shrinking truncate"
+
+
 def test_header_iterations(tmp):
     """The KDF iteration count stored in the header is honored and clamped."""
     path = make_file(tmp, "iter_default.db")
@@ -675,6 +757,9 @@ def main():
             ("stream_same_offset_rewrite", test_stream_same_offset_rewrite),
             ("persist_journal_reuse", test_persist_journal_reuse),
             ("keyring_similar_names", test_keyring_similar_names),
+            ("multipage_extend_write", test_multipage_extend_write),
+            ("empty_db_page1_hole", test_empty_db_page1_hole),
+            ("shrink_then_rewrite_rotates_nonce", test_shrink_then_rewrite_rotates_nonce),
             ("header_iterations", test_header_iterations),
         ]
         for name, fn in tests:
