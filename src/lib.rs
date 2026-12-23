@@ -255,6 +255,8 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     modules::text_segment::register(&db)?;
     #[cfg(feature = "catalog")]
     modules::catalog::register(&db)?;
+    #[cfg(feature = "json_schema")]
+    modules::json_schema::register(&db)?;
     #[cfg(feature = "validate_more")]
     modules::validate_more::register(&db)?;
     #[cfg(feature = "stat_rank")]

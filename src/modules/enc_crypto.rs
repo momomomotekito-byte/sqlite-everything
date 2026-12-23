@@ -14,6 +14,7 @@
 //! constant time before touching the ciphertext.
 
 use aes::cipher::{KeyIvInit, StreamCipher};
+use argon2::{Algorithm, Argon2, Params, Version};
 use hmac::{Hmac, KeyInit, Mac};
 use rusqlite::{
     functions::{Context, FunctionFlags},
@@ -184,6 +185,43 @@ pub unsafe extern "C" fn sqlite_everything_enc_crypto_init(
 pub fn derive_key(passphrase: &[u8], salt: &[u8]) -> [u8; MASTER_KEY_LEN] {
     let mut key = Zeroizing::new([0u8; MASTER_KEY_LEN]);
     pbkdf2_hmac_sha256(passphrase, salt, PBKDF2_ITERATIONS, &mut key[..]);
+    *key
+}
+
+/// Derives the same 64-byte master key with Argon2id (parallelism 1).
+///
+/// `memory_kib` is the Argon2 memory cost in KiB and `iterations` the number of
+/// passes. Both are clamped to what Argon2 accepts, so a malformed call cannot
+/// fail on the cost parameters. AES uses `[..32]` and the MAC `[32..]`, exactly
+/// like [`derive_key`].
+///
+/// The salt must be at least Argon2's 8-byte minimum (the VFS always passes a
+/// 16-byte salt). If the salt is too short the derivation fails and an
+/// all-zero key is returned; callers must treat that as an error rather than
+/// using it.
+pub fn derive_key_argon2(
+    passphrase: &[u8],
+    salt: &[u8],
+    memory_kib: u32,
+    iterations: u32,
+) -> [u8; MASTER_KEY_LEN] {
+    let mut key = Zeroizing::new([0u8; MASTER_KEY_LEN]);
+    // Parallelism is fixed at 1; memory needs at least 8 KiB per lane and the
+    // pass count at least 1.
+    let memory = memory_kib.max(Params::MIN_M_COST);
+    let passes = iterations.max(Params::MIN_T_COST);
+    let params = match Params::new(memory, passes, 1, Some(MASTER_KEY_LEN)) {
+        Ok(params) => params,
+        // Unreachable: the values above are the only constraints and they hold.
+        Err(_) => return [0u8; MASTER_KEY_LEN],
+    };
+    let argon2 = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
+    if argon2
+        .hash_password_into(passphrase, salt, &mut key[..])
+        .is_err()
+    {
+        return [0u8; MASTER_KEY_LEN];
+    }
     *key
 }
 
@@ -731,6 +769,37 @@ pub unsafe extern "C" fn sqlite_everything_enc_derive_key(
         return -1;
     };
     let key = Zeroizing::new(derive_key(passphrase, salt));
+    unsafe { std::ptr::copy_nonoverlapping(key.as_ptr(), out, key.len()) };
+    0
+}
+
+/// Argon2id variant of [`sqlite_everything_enc_derive_key`]: writes the 64-byte
+/// derived key to `out`. Returns 0 on success, -1 on bad arguments (including a
+/// salt shorter than Argon2's 8-byte minimum).
+///
+/// # Safety
+/// `out` must point to at least 64 writable bytes; the input pointers must be
+/// valid for their lengths (or null when the length is 0).
+#[no_mangle]
+pub unsafe extern "C" fn sqlite_everything_enc_derive_key_argon2(
+    passphrase: *const u8,
+    passphrase_len: usize,
+    salt: *const u8,
+    salt_len: usize,
+    memory_kib: u32,
+    iterations: u32,
+    out: *mut u8,
+) -> i32 {
+    if out.is_null() || salt_len < argon2::MIN_SALT_LEN {
+        return -1;
+    }
+    let Some(passphrase) = (unsafe { borrowed(passphrase, passphrase_len) }) else {
+        return -1;
+    };
+    let Some(salt) = (unsafe { borrowed(salt, salt_len) }) else {
+        return -1;
+    };
+    let key = Zeroizing::new(derive_key_argon2(passphrase, salt, memory_kib, iterations));
     unsafe { std::ptr::copy_nonoverlapping(key.as_ptr(), out, key.len()) };
     0
 }

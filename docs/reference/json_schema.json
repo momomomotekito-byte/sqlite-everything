@@ -1,0 +1,4 @@
+{
+  "json_schema_valid": {"desc": "Returns 1 when the JSON document satisfies the JSON Schema (draft-07 subset: type, enum, const, numeric/string/array/object keywords, anyOf/allOf/oneOf/not, if/then/else and local $ref); 0 when it does not; NULL for invalid JSON.", "example": "select json_schema_valid('{\"a\":1}', '{\"type\":\"object\"}') -- 1"},
+  "json_schema_errors": {"desc": "Array of validation errors as `{\"path\",\"keyword\",\"message\"}` objects (empty array when valid, at most 1000 entries); NULL for invalid JSON.", "example": "select json_schema_errors('{\"a\":\"x\"}', '{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}}}') -- [{\"path\":\"/a\",\"keyword\":\"type\",\"message\":\"expected integer, got string\"}]"}
+}

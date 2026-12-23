@@ -16,6 +16,7 @@ exclude = [
 
 [dependencies]
 aes = "0.8.4"
+argon2 = "0.5.3"
 base64 = "0.23.1"
 ctr = "0.9.2"
 blake3 = "1.8.9"
@@ -78,7 +79,7 @@ full = [
   "html_pro",
   "sha_ni",
   "batch_api",
-  "hnsw_index", "ann_registry", "bitmap_index", "quantile_sketch", "hash_agg", "define_macros", "sqlean_compat", "encryption", "bson_codec", "bencode", "text_segment", "catalog",
+  "hnsw_index", "ann_registry", "bitmap_index", "quantile_sketch", "hash_agg", "define_macros", "sqlean_compat", "encryption", "bson_codec", "bencode", "text_segment", "catalog", "json_schema",
   "ser_fmt",
 ]
 text = []
@@ -179,6 +180,7 @@ bson_codec = ["json"]
 bencode = []
 text_segment = ["text"]
 catalog = []
+json_schema = ["json"]
 
 [profile.release]
 lto = true

@@ -44,6 +44,12 @@ class EncCrypto:
         ]
         self.lib.sqlite_everything_enc_derive_key.restype = ctypes.c_int
 
+        self.lib.sqlite_everything_enc_derive_key_argon2.argtypes = [
+            c_char_p, c_size_t, c_char_p, c_size_t, c_uint32, c_uint32,
+            POINTER(c_ubyte)
+        ]
+        self.lib.sqlite_everything_enc_derive_key_argon2.restype = ctypes.c_int
+
         for name in ("sqlite_everything_enc_encrypt_page",
                      "sqlite_everything_enc_decrypt_page"):
             fn = getattr(self.lib, name)
@@ -64,6 +70,15 @@ class EncCrypto:
         )
         if rc != 0:
             raise RuntimeError("derive_key failed")
+        return bytes(out)
+
+    def derive_key_argon2(self, passphrase, salt, memory_kib, iterations):
+        out = (c_ubyte * KEY_LEN)()
+        rc = self.lib.sqlite_everything_enc_derive_key_argon2(
+            passphrase, len(passphrase), salt, len(salt), memory_kib, iterations, out
+        )
+        if rc != 0:
+            raise RuntimeError("derive_key_argon2 failed")
         return bytes(out)
 
     def encrypt_page(self, key, page_no, data):
@@ -214,6 +229,57 @@ def make_tests(enc, con):
                 "sha256", passphrase, salt, 100_000, dklen=KEY_LEN
             )
             assert got == expected, f"passphrase={passphrase!r} salt={salt!r}"
+
+    @test
+    def argon2id_matches_reference():
+        """Argon2id の鍵導出が Python argon2-cffi と一致（64 バイト出力）"""
+        try:
+            from argon2.low_level import Type, hash_secret_raw
+        except ImportError:
+            raise Skip("argon2-cffi が未インストール")
+        for passphrase, salt in [
+            (b"correct horse battery staple", b"0123456789abcdef"),
+            (b"", b"page salt"),
+        ]:
+            for memory_kib, iterations in [(8192, 1), (16384, 2)]:
+                got = enc.derive_key_argon2(
+                    passphrase, salt, memory_kib, iterations
+                )
+                expected = hash_secret_raw(
+                    secret=passphrase,
+                    salt=salt,
+                    time_cost=iterations,
+                    memory_cost=memory_kib,
+                    parallelism=1,
+                    hash_len=KEY_LEN,
+                    type=Type.ID,
+                )
+                assert got == expected, (
+                    f"pass={passphrase!r} salt={salt!r} "
+                    f"m={memory_kib} t={iterations}"
+                )
+
+    @test
+    def argon2id_is_deterministic_and_parameter_sensitive():
+        """同じ入力は同じ鍵、salt・メモリ・反復の違いで鍵が変わる"""
+        salt = b"0123456789abcdef"
+        base = enc.derive_key_argon2(b"pass", salt, 8192, 2)
+        assert base == enc.derive_key_argon2(b"pass", salt, 8192, 2)
+        assert base != enc.derive_key_argon2(b"pass", b"fedcba9876543210", 8192, 2)
+        assert base != enc.derive_key_argon2(b"pass", salt, 16384, 2)
+        assert base != enc.derive_key_argon2(b"pass", salt, 8192, 3)
+        assert base != enc.derive_key_argon2(b"other", salt, 8192, 2)
+        # PBKDF2 とは別の鍵（KDF の取り違えを検出できる）
+        assert base != enc.derive_key(b"pass", salt)
+
+    @test
+    def argon2id_rejects_short_salt():
+        """Argon2 の最小 salt 長（8 バイト）未満は C ABI が -1 を返す"""
+        try:
+            enc.derive_key_argon2(b"pass", b"short", 8192, 1)
+        except RuntimeError:
+            return
+        raise AssertionError("short salt was accepted")
 
     @test
     def key_layout_is_stable():

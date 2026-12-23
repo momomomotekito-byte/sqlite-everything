@@ -1,7 +1,7 @@
 # Function reference
 
 Auto-generated from `sqlite_everything.dll` by `tools/gen_functions_doc.py`.
-Total custom functions: **1024**.
+Total custom functions: **1026**.
 
 ## acronym (1)
 
@@ -651,9 +651,9 @@ Total custom functions: **1024**.
 
 `jaro`, `jaro_winkler`
 
-## json (28)
+## json (30)
 
-`json_array_at`, `json_array_len`, `json_deep_merge`, `json_flatten`, `json_format`, `json_get`, `json_has`, `json_keys`, `json_merge`, `json_merge_patch`, `json_patch_apply`, `json_paths`, `json_pointer_escape`, `json_pointer_unescape`, `json_remove_path`, `json_set_path`, `json_sort_keys`, `json_sum`, `json_sum_values`, `json_to_bson`, `json_to_cbor`, `json_to_ini`, `json_to_msgpack`, `json_to_yaml`, `json_type_of`, `json_valid_or_null`, `json_values`, `json_walk_paths`
+`json_array_at`, `json_array_len`, `json_deep_merge`, `json_flatten`, `json_format`, `json_get`, `json_has`, `json_keys`, `json_merge`, `json_merge_patch`, `json_patch_apply`, `json_paths`, `json_pointer_escape`, `json_pointer_unescape`, `json_remove_path`, `json_schema_errors`, `json_schema_valid`, `json_set_path`, `json_sort_keys`, `json_sum`, `json_sum_values`, `json_to_bson`, `json_to_cbor`, `json_to_ini`, `json_to_msgpack`, `json_to_yaml`, `json_type_of`, `json_valid_or_null`, `json_values`, `json_walk_paths`
 
 ## json5 (7)
 

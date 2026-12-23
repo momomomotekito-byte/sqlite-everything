@@ -57,17 +57,37 @@ const IV_OFF: usize = HEADER_OFF + HEADER_LEN; // 4048
 /// Offset of the 32-byte HMAC tag inside the reserve.
 const TAG_OFF: usize = IV_OFF + 16; // 4064
 
+// Header layout (48 bytes, little endian):
+//   [0..8]   magic "SQE1ENCR"
+//   [8..10]  format version
+//   [10..12] flags (bit 0: 16-byte tags)
+//   [12]     KDF id (1 = PBKDF2-HMAC-SHA256, 2 = Argon2id)
+//   [13]     cipher id (1 = AES-256-CTR)
+//   [16..20] KDF iterations (PBKDF2 block count or Argon2 passes)
+//   [20..36] 16-byte KDF salt
+//   [36..40] Argon2id memory cost in KiB (0 for PBKDF2)
+//   [44..48] CRC32 of bytes [0..44]
+
 const MAGIC: &[u8; 8] = b"SQE1ENCR";
 const FORMAT_VERSION: u16 = 1;
 const KDF_ID_PBKDF2_SHA256: u8 = 1;
+const KDF_ID_ARGON2ID: u8 = 2;
 const CIPHER_ID_AES256_CTR: u8 = 1;
 /// Lower bound accepted from (and applied to) the header iteration count.
 const MIN_ITERATIONS: u32 = 100_000;
 /// Upper bound for the header iteration count. Values above this are clamped
 /// so a malicious header cannot make opening a file arbitrarily slow.
 const MAX_ITERATIONS: u32 = 1_000_000;
-/// Iteration count written into new headers (the design default).
-const DEFAULT_ITERATIONS: u32 = 600_000;
+/// Argon2id memory-cost bounds in KiB (8 MiB ..= 1 GiB), clamped on load so a
+/// malicious header cannot exhaust memory or make opening arbitrarily slow.
+const MIN_ARGON2_MEMORY_KIB: u32 = 8 * 1024;
+const MAX_ARGON2_MEMORY_KIB: u32 = 1024 * 1024;
+/// Argon2id pass-count bounds.
+const MIN_ARGON2_ITERATIONS: u32 = 1;
+const MAX_ARGON2_ITERATIONS: u32 = 10;
+/// Argon2id parameters written into new headers (64 MiB, 3 passes).
+const DEFAULT_ARGON2_MEMORY_KIB: u32 = 64 * 1024;
+const DEFAULT_ARGON2_ITERATIONS: u32 = 3;
 
 /// Plaintext prefix of an encrypted stream file (journal/temp).
 const STREAM_PREFIX: usize = 64;
@@ -106,17 +126,45 @@ impl Drop for KeySource {
     }
 }
 
+/// Clamps the KDF cost parameters from a header into their safe ranges.
+///
+/// A tiny value would weaken the KDF and a huge one turns opening a file into a
+/// denial of service, so both ends are bounded. PBKDF2 ignores the memory cost
+/// (it is always stored as 0).
+fn clamp_kdf_params(kdf_id: u8, iterations: u32, memory_kib: u32) -> (u32, u32) {
+    if kdf_id == KDF_ID_ARGON2ID {
+        (
+            iterations.clamp(MIN_ARGON2_ITERATIONS, MAX_ARGON2_ITERATIONS),
+            memory_kib.clamp(MIN_ARGON2_MEMORY_KIB, MAX_ARGON2_MEMORY_KIB),
+        )
+    } else {
+        (iterations.clamp(MIN_ITERATIONS, MAX_ITERATIONS), 0)
+    }
+}
+
 impl KeySource {
-    /// Derives the 64-byte master key. `iterations` comes from the file header
-    /// for database pages (already clamped) and is a fixed constant for the
+    /// Derives the 64-byte master key for the given KDF id and cost
+    /// parameters. `iterations`/`memory_kib` come from the file header for
+    /// database pages (already clamped) and are fixed constants for the
     /// journal/temp stream key, which has no header of its own.
-    fn derive(&self, salt: &[u8], iterations: u32) -> [u8; enc_crypto::MASTER_KEY_LEN] {
+    fn derive(
+        &self,
+        salt: &[u8],
+        kdf_id: u8,
+        iterations: u32,
+        memory_kib: u32,
+    ) -> [u8; enc_crypto::MASTER_KEY_LEN] {
         match self {
             KeySource::Passphrase(pass) => {
-                let iterations = iterations.clamp(MIN_ITERATIONS, MAX_ITERATIONS);
-                let mut key = [0u8; enc_crypto::MASTER_KEY_LEN];
-                pbkdf2_hmac_sha256(pass, salt, iterations, &mut key);
-                key
+                let (iterations, memory_kib) =
+                    clamp_kdf_params(kdf_id, iterations, memory_kib);
+                if kdf_id == KDF_ID_ARGON2ID {
+                    enc_crypto::derive_key_argon2(pass, salt, memory_kib, iterations)
+                } else {
+                    let mut key = Zeroizing::new([0u8; enc_crypto::MASTER_KEY_LEN]);
+                    pbkdf2_hmac_sha256(pass, salt, iterations, &mut key[..]);
+                    *key
+                }
             }
             KeySource::Raw(key) => *key,
         }
@@ -547,18 +595,32 @@ fn crc32(data: &[u8]) -> u32 {
 }
 
 fn build_header(salt: &[u8; 16]) -> [u8; HEADER_LEN] {
-    build_header_with(salt, DEFAULT_ITERATIONS)
+    // New files default to Argon2id (64 MiB, 3 passes).
+    build_header_kdf(
+        salt,
+        KDF_ID_ARGON2ID,
+        DEFAULT_ARGON2_ITERATIONS,
+        DEFAULT_ARGON2_MEMORY_KIB,
+    )
 }
 
-fn build_header_with(salt: &[u8; 16], iterations: u32) -> [u8; HEADER_LEN] {
+fn build_header_kdf(
+    salt: &[u8; 16],
+    kdf_id: u8,
+    iterations: u32,
+    memory_kib: u32,
+) -> [u8; HEADER_LEN] {
     let mut header = [0u8; HEADER_LEN];
     header[..8].copy_from_slice(MAGIC);
     header[8..10].copy_from_slice(&FORMAT_VERSION.to_le_bytes());
     header[10..12].copy_from_slice(&0u16.to_le_bytes()); // no 16-byte tags
-    header[12] = KDF_ID_PBKDF2_SHA256;
+    header[12] = kdf_id;
     header[13] = CIPHER_ID_AES256_CTR;
     header[16..20].copy_from_slice(&iterations.to_le_bytes());
     header[20..36].copy_from_slice(salt);
+    if kdf_id == KDF_ID_ARGON2ID {
+        header[36..40].copy_from_slice(&memory_kib.to_le_bytes());
+    }
     let crc = crc32(&header[..44]);
     header[44..48].copy_from_slice(&crc.to_le_bytes());
     header
@@ -672,22 +734,27 @@ fn load_header(state: &mut State, physical: &[u8; PAGE_SIZE]) -> Result<(), c_in
     if flags & !1 != 0 {
         return Err(ffi::SQLITE_NOTADB);
     }
-    if header[12] != KDF_ID_PBKDF2_SHA256 || header[13] != CIPHER_ID_AES256_CTR {
+    if (header[12] != KDF_ID_PBKDF2_SHA256 && header[12] != KDF_ID_ARGON2ID)
+        || header[13] != CIPHER_ID_AES256_CTR
+    {
         return Err(ffi::SQLITE_NOTADB);
     }
     let stored_crc = u32::from_le_bytes([header[44], header[45], header[46], header[47]]);
     if crc32(&header[..44]) != stored_crc {
         return Err(ffi::SQLITE_NOTADB);
     }
-    // Honor the count stored in the header (so old files with a different
-    // cost still open), but clamp it: a tiny value weakens the KDF and a huge
-    // one turns opening a file into a denial of service.
-    let iterations = u32::from_le_bytes([header[16], header[17], header[18], header[19]])
-        .clamp(MIN_ITERATIONS, MAX_ITERATIONS);
+    // Honor the cost stored in the header (so old files with a different cost
+    // still open), but clamp it: a tiny value weakens the KDF and a huge one
+    // turns opening a file into a denial of service. KDF 1 files keep their
+    // PBKDF2 iteration count; KDF 2 files carry Argon2 passes and memory.
+    let kdf_id = header[12];
+    let raw_iterations = u32::from_le_bytes([header[16], header[17], header[18], header[19]]);
+    let raw_memory = u32::from_le_bytes([header[36], header[37], header[38], header[39]]);
+    let (iterations, memory_kib) = clamp_kdf_params(kdf_id, raw_iterations, raw_memory);
     let mut salt = [0u8; 16];
     salt.copy_from_slice(&header[20..36]);
     let source = state.key_source.as_ref().ok_or(ffi::SQLITE_AUTH)?;
-    let key = source.derive(&salt, iterations);
+    let key = source.derive(&salt, kdf_id, iterations, memory_kib);
     state.key = Some(key);
     state.salt = Some(salt);
     state.header = header;
@@ -777,7 +844,12 @@ fn ensure_key_for_write(inner: &Inner, state: &mut State) -> Result<(), c_int> {
         if !random_bytes(inner, &mut salt) {
             return Err(ffi::SQLITE_IOERR_WRITE);
         }
-        let key = source.derive(&salt, DEFAULT_ITERATIONS);
+        let key = source.derive(
+            &salt,
+            KDF_ID_ARGON2ID,
+            DEFAULT_ARGON2_ITERATIONS,
+            DEFAULT_ARGON2_MEMORY_KIB,
+        );
         state.salt = Some(salt);
         state.header = build_header(&salt);
         state.header_ready = true;
@@ -930,7 +1002,12 @@ fn stream_key_for(source: &KeySource) -> [u8; enc_crypto::MASTER_KEY_LEN] {
     if let Some(key) = entries.get(pass.as_slice()) {
         return *key;
     }
-    let key = source.derive(STREAM_KDF_SALT, enc_crypto::PBKDF2_ITERATIONS);
+    let key = source.derive(
+        STREAM_KDF_SALT,
+        KDF_ID_PBKDF2_SHA256,
+        enc_crypto::PBKDF2_ITERATIONS,
+        0,
+    );
     entries.insert(pass.clone(), key);
     key
 }
@@ -1351,7 +1428,9 @@ const SIDECARS: [&str; 3] = ["-journal", "-wal", "-shm"];
 struct ParsedHeader {
     header: [u8; HEADER_LEN],
     salt: [u8; 16],
+    kdf_id: u8,
     iterations: u32,
+    memory_kib: u32,
 }
 
 /// Validates and extracts the 48-byte header from physical page 1.
@@ -1366,7 +1445,9 @@ fn parse_header(page1: &[u8; PAGE_SIZE]) -> Option<ParsedHeader> {
     if u16::from_le_bytes([header[10], header[11]]) & !1 != 0 {
         return None;
     }
-    if header[12] != KDF_ID_PBKDF2_SHA256 || header[13] != CIPHER_ID_AES256_CTR {
+    if (header[12] != KDF_ID_PBKDF2_SHA256 && header[12] != KDF_ID_ARGON2ID)
+        || header[13] != CIPHER_ID_AES256_CTR
+    {
         return None;
     }
     let stored_crc = u32::from_le_bytes([header[44], header[45], header[46], header[47]]);
@@ -1375,14 +1456,18 @@ fn parse_header(page1: &[u8; PAGE_SIZE]) -> Option<ParsedHeader> {
     }
     // Clamp exactly like `load_header`, so the derived key matches what the VFS
     // would derive for this file.
-    let iterations = u32::from_le_bytes([header[16], header[17], header[18], header[19]])
-        .clamp(MIN_ITERATIONS, MAX_ITERATIONS);
+    let kdf_id = header[12];
+    let raw_iterations = u32::from_le_bytes([header[16], header[17], header[18], header[19]]);
+    let raw_memory = u32::from_le_bytes([header[36], header[37], header[38], header[39]]);
+    let (iterations, memory_kib) = clamp_kdf_params(kdf_id, raw_iterations, raw_memory);
     let mut salt = [0u8; 16];
     salt.copy_from_slice(&header[20..36]);
     Some(ParsedHeader {
         header,
         salt,
+        kdf_id,
         iterations,
+        memory_kib,
     })
 }
 
@@ -1645,20 +1730,35 @@ fn rekey_inner(path_text: &str, old_text: &str, new_text: &str) -> Result<(), ()
     let old_source = parse_key_entry(old_text).ok_or(())?;
     let new_source = parse_key_entry(new_text).ok_or(())?;
     // `Zeroizing` wipes both derived keys when they go out of scope.
-    let old_key = Zeroizing::new(old_source.derive(&parsed.salt, parsed.iterations));
+    let old_key = Zeroizing::new(old_source.derive(
+        &parsed.salt,
+        parsed.kdf_id,
+        parsed.iterations,
+        parsed.memory_kib,
+    ));
     let page1 = unseal_page(&page1_physical, &old_key, 1, Some(&parsed.header)).ok_or(())?;
     if !valid_sqlite_page1(&page1) {
         return Err(());
     }
 
-    // Fresh salt for the new header; keep the (clamped) KDF cost so a rekey
-    // never weakens the file.
+    // Fresh salt for the new header; keep the (clamped) KDF and its cost so a
+    // rekey never weakens or changes the file's key-derivation scheme.
     let mut new_salt = [0u8; 16];
     if !random_from_vfs(vfs, &mut new_salt) {
         return Err(());
     }
-    let new_header = build_header_with(&new_salt, parsed.iterations);
-    let new_key = Zeroizing::new(new_source.derive(&new_salt, parsed.iterations));
+    let new_header = build_header_kdf(
+        &new_salt,
+        parsed.kdf_id,
+        parsed.iterations,
+        parsed.memory_kib,
+    );
+    let new_key = Zeroizing::new(new_source.derive(
+        &new_salt,
+        parsed.kdf_id,
+        parsed.iterations,
+        parsed.memory_kib,
+    ));
 
     let tmp = temp_path(path, vfs)?;
     let guard = TempGuard::new(tmp.clone());

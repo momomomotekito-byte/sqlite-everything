@@ -198,17 +198,50 @@ def decrypt_stream(path, key):
     return nonce, ctr_raw(key[:32], nonce, raw)
 
 
-def build_header(iterations, salt):
+def build_header(iterations, salt, kdf_id=1, memory_kib=0):
     header = bytearray(48)
     header[0:8] = b"SQE1ENCR"
     header[8:10] = struct.pack("<H", 1)
     header[10:12] = struct.pack("<H", 0)
-    header[12] = 1  # PBKDF2-HMAC-SHA256
+    header[12] = kdf_id  # 1 = PBKDF2-HMAC-SHA256, 2 = Argon2id
     header[13] = 1  # AES-256-CTR
     header[16:20] = struct.pack("<I", iterations)
     header[20:36] = salt
+    if kdf_id == 2:
+        header[36:40] = struct.pack("<I", memory_kib)
     header[44:48] = struct.pack("<I", zlib.crc32(bytes(header[:44])) & 0xFFFFFFFF)
     return bytes(header)
+
+
+# New-file defaults written by the VFS (see src/modules/enc_vfs.rs).
+ARGON2_DEFAULT_MEMORY_KIB = 64 * 1024
+ARGON2_DEFAULT_ITERATIONS = 3
+ARGON2_MIN_MEMORY_KIB = 8 * 1024
+ARGON2_MAX_MEMORY_KIB = 1024 * 1024
+ARGON2_MIN_ITERATIONS = 1
+ARGON2_MAX_ITERATIONS = 10
+
+try:
+    from argon2.low_level import Type as _Argon2Type, hash_secret_raw as _argon2_raw
+    HAVE_ARGON2 = True
+except ImportError:  # pragma: no cover - optional dependency
+    HAVE_ARGON2 = False
+
+
+def argon2_key(passphrase, salt, memory_kib, iterations):
+    """Argon2id (p=1, 64-byte output), matching the VFS's derive_key_argon2."""
+    if not HAVE_ARGON2:
+        raise RuntimeError("argon2-cffi is not installed")
+    return _argon2_raw(
+        secret=passphrase.encode(),
+        salt=salt,
+        time_cost=iterations,
+        memory_cost=memory_kib,
+        parallelism=1,
+        hash_len=64,
+        type=_Argon2Type.ID,
+    )
+
 
 
 def empty_db_payload():
@@ -232,14 +265,27 @@ def empty_db_payload():
     return bytes(page[:PAYLOAD])
 
 
-def build_encrypted_db(path, passphrase, header_iterations):
-    """Writes a one-page encrypted DB whose header claims `header_iterations`."""
+def build_encrypted_db(
+    path, passphrase, header_iterations, kdf_id=1, header_memory_kib=0
+):
+    """Writes a one-page encrypted DB with the given KDF header parameters."""
     salt = os.urandom(16)
-    header = build_header(header_iterations, salt)
-    effective = min(max(header_iterations, 100000), 1000000)
-    master = hashlib.pbkdf2_hmac(
-        "sha256", passphrase.encode(), salt, effective, 64
-    )
+    header = build_header(header_iterations, salt, kdf_id, header_memory_kib)
+    if kdf_id == 2:
+        effective_memory = min(
+            max(header_memory_kib, ARGON2_MIN_MEMORY_KIB), ARGON2_MAX_MEMORY_KIB
+        )
+        effective_iterations = min(
+            max(header_iterations, ARGON2_MIN_ITERATIONS), ARGON2_MAX_ITERATIONS
+        )
+        master = argon2_key(
+            passphrase, salt, effective_memory, effective_iterations
+        )
+    else:
+        effective = min(max(header_iterations, 100000), 1000000)
+        master = hashlib.pbkdf2_hmac(
+            "sha256", passphrase.encode(), salt, effective, 64
+        )
     iv = os.urandom(16)
     ciphertext = ctr_raw(master[:32], iv, empty_db_payload())
     tag = hmac.new(
@@ -802,7 +848,7 @@ def test_env_ignored_when_keyring_nonempty(tmp):
 
 
 def test_header_iterations(tmp):
-    """The KDF iteration count stored in the header is honored and clamped."""
+    """The KDF parameters stored in the header are honored and clamped."""
     path = make_file(tmp, "iter_default.db")
     conn = connect(path)
     try:
@@ -812,11 +858,16 @@ def test_header_iterations(tmp):
         conn.close()
     with open(path, "rb") as handle:
         page = handle.read(PAGE)
+    # New files default to Argon2id: KDF id 2, 3 passes, 64 MiB.
+    assert page[PAYLOAD + 12] == 2, page[PAYLOAD + 12]
     stored = int.from_bytes(page[PAYLOAD + 16:PAYLOAD + 20], "little")
-    assert stored == 600000, stored
+    assert stored == ARGON2_DEFAULT_ITERATIONS, stored
+    stored_memory = int.from_bytes(page[PAYLOAD + 36:PAYLOAD + 40], "little")
+    assert stored_memory == ARGON2_DEFAULT_MEMORY_KIB, stored_memory
 
-    # 200000 only opens if the header value is actually passed to PBKDF2
-    # (the old fixed cost was 100000); 5_000_000 must be clamped to 1_000_000.
+    # A PBKDF2 header is still honored: 200000 only opens if the header value
+    # is passed to PBKDF2 (the old fixed cost was 100000); 5_000_000 must be
+    # clamped to 1_000_000.
     for header_iterations in (200000, 5000000):
         path = make_file(tmp, "iter_%d.db" % header_iterations)
         build_encrypted_db(path, "secret", header_iterations)
@@ -825,6 +876,73 @@ def test_header_iterations(tmp):
             assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
         finally:
             conn.close()
+
+
+def test_kdf1_file_still_opens(tmp):
+    """Existing PBKDF2 (KDF 1) files open, read and accept new writes."""
+    path = make_file(tmp, "kdf1.db")
+    build_encrypted_db(path, "secret", 100000)
+    with open(path, "rb") as handle:
+        page = handle.read(PAGE)
+    assert page[PAYLOAD + 12] == 1, "helper did not build a KDF 1 header"
+
+    conn = connect(path)
+    try:
+        assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
+        conn.execute("create table t(x)")
+        conn.execute("insert into t values(7)")
+        conn.commit()
+    finally:
+        conn.close()
+    with open(path, "rb") as handle:
+        page = handle.read(PAGE)
+    assert page[PAYLOAD + 12] == 1, "KDF 1 file was rewritten with another KDF"
+
+    conn = connect(path)
+    try:
+        assert conn.execute("select x from t").fetchone()[0] == 7
+    finally:
+        conn.close()
+
+
+def test_kdf2_default_new_file(tmp):
+    """New files use Argon2id (KDF 2) and reopen with the same key."""
+    path = make_file(tmp, "kdf2.db")
+    conn = connect(path)
+    try:
+        conn.execute("create table t(x)")
+        conn.execute("insert into t values(42)")
+        conn.commit()
+    finally:
+        conn.close()
+    with open(path, "rb") as handle:
+        page = handle.read(PAGE)
+    assert page[PAYLOAD + 12] == 2, page[PAYLOAD + 12]
+    conn = connect(path)
+    try:
+        assert conn.execute("select x from t").fetchone()[0] == 42
+        assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
+    finally:
+        conn.close()
+
+
+def test_kdf2_parameters_clamped(tmp):
+    """Out-of-range Argon2 memory/passes in a header are clamped on load."""
+    if not HAVE_ARGON2:
+        return
+    path = make_file(tmp, "kdf2_clamp.db")
+    # 1 KiB memory and 0 passes are clamped to 8 MiB and 1 pass.
+    build_encrypted_db(
+        path, "secret", 0, kdf_id=2, header_memory_kib=1024
+    )
+    with open(path, "rb") as handle:
+        page = handle.read(PAGE)
+    assert page[PAYLOAD + 12] == 2
+    conn = connect(path)
+    try:
+        assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
+    finally:
+        conn.close()
 
 
 def test_rekey_roundtrip(tmp):
@@ -1042,6 +1160,9 @@ def main():
             ("shrink_then_rewrite_rotates_nonce", test_shrink_then_rewrite_rotates_nonce),
             ("shrink_then_extend_rejected", test_shrink_then_extend_rejected),
             ("header_iterations", test_header_iterations),
+            ("kdf1_file_still_opens", test_kdf1_file_still_opens),
+            ("kdf2_default_new_file", test_kdf2_default_new_file),
+            ("kdf2_parameters_clamped", test_kdf2_parameters_clamped),
             ("rekey_roundtrip", test_rekey_roundtrip),
             ("rekey_wrong_old_key_unchanged", test_rekey_wrong_old_key_unchanged),
             ("rekey_tampered_unchanged", test_rekey_tampered_unchanged),
