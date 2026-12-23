@@ -1,7 +1,7 @@
 # Function reference
 
 Auto-generated from `sqlite_everything.dll` by `tools/gen_functions_doc.py`.
-Total custom functions: **1021**.
+Total custom functions: **1024**.
 
 ## acronym (1)
 
@@ -615,6 +615,14 @@ Total custom functions: **1021**.
 
 `ip_in_range`, `ip_is_loopback`, `ip_is_private`, `ip_to_int`, `ip_version`
 
+## iphost (1)
+
+`iphost`
+
+## ipmasklen (1)
+
+`ipmasklen`
+
 ## iqr (1)
 
 `iqr`
@@ -931,9 +939,9 @@ Total custom functions: **1021**.
 
 `regex_captures`, `regex_captures_all`, `regex_count`, `regex_escape`, `regex_extract`, `regex_find_all_text`, `regex_full_match`, `regex_is_valid`, `regex_match`, `regex_nth_capture`, `regex_positions`, `regex_replace`, `regex_split`
 
-## regexp (1)
+## regexp (2)
 
-`regexp`
+`regexp`, `regexp_capture`
 
 ## remove (1)
 

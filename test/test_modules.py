@@ -677,6 +677,14 @@ check("select msgpack_to_json(x'c403010203')", '"AQID"')  # bin -> base64
 check("select cbor_to_json(x'ff')", None)  # truncated
 check("select msgpack_to_json(x'd40000')", None)  # ext type
 
+# sqlite_ip / regex capture helpers (sqlean-compatible)
+check("select iphost('192.168.1.5/24')", "192.168.1.5")
+check("select iphost('nonsense')", None)
+check("select ipmasklen('::1')", 128)
+check("select ipmasklen('1.2.3.4')", 32)
+check("select regexp_capture('abc123', '([a-z]+)(\\d+)', 2)", "123")
+check("select regexp_capture('abc', '(z)')", None)
+
 # hash aggregates and SQL-defined functions
 check("select sha256_agg(x) = sha256('ab') from (select 'a' x union all select 'b')", 1)
 check("select sha384_agg(x) = sha384('ab') from (select 'a' x union all select 'b')", 1)

@@ -5,10 +5,10 @@ Compared with sqlean 0.30.0 (`sqlean.dll`): 264 sqlean function names.
 same results for the sampled arguments; `family` means no 1:1 equivalent was
 verified but the same family exists here; `missing` means nothing comparable.
 
-- same name: 96
+- same name: 99
 - verified equivalent under another name: 21
 - same family only: 140
-- missing: 7
+- missing: 4
 
 | sqlean | args | status | ours / family |
 |---|---:|---|---|
@@ -85,8 +85,8 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `ip_network` | 1 | family | `ipnet`, `net_extra` |
 | `ipcontains` | 2 | equiv | cidr_contains |
 | `ipfamily` | 1 | equiv | ip_version |
-| `iphost` | 1 | missing |  |
-| `ipmasklen` | 1 | missing |  |
+| `iphost` | 1 | same | iphost |
+| `ipmasklen` | 1 | same | ipmasklen |
 | `ipnetwork` | 1 | equiv | cidr_network |
 | `jaro_winkler` | 2 | same | jaro_winkler |
 | `left` | 2 | same | left |
@@ -147,7 +147,7 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `rand_seed` | 0 | family | `random_extra` |
 | `readfile` | 1 | missing |  |
 | `regexp` | 2 | same | regexp |
-| `regexp_capture` | 2 | missing |  |
+| `regexp_capture` | 2 | same | regexp_capture |
 | `regexp_like` | 2 | equiv | regex_match |
 | `regexp_replace` | 3 | equiv | regex_replace |
 | `regexp_substr` | 2 | equiv | regex_extract |
@@ -277,4 +277,4 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `xxh64` | 1 | same | xxh64 |
 | `xxh64_agg` | 1 | same | xxh64_agg |
 
-In the other direction, 105 of the 1021 names in this extension have an exact or verified sqlean counterpart; the rest cover families sqlean does not provide (see the table above).
+In the other direction, 108 of the 1024 names in this extension have an exact or verified sqlean counterpart; the rest cover families sqlean does not provide (see the table above).

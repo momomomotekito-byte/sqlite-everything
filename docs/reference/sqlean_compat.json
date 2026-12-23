@@ -23,5 +23,8 @@
   "stddev_pop": {"desc": "Aggregate: population standard deviation (n denominator).", "example": "select stddev_pop(x) from (select 1 x union all select 2 union all select 3) -- 0.816496580927726"},
   "stddev_samp": {"desc": "Aggregate: sample standard deviation (n-1 denominator).", "example": "select stddev_samp(x) from (select 1 x union all select 2 union all select 3) -- 1.0"},
   "var_pop": {"desc": "Aggregate: population variance (n denominator).", "example": "select var_pop(x) from (select 1 x union all select 2 union all select 3) -- 0.6666666666666666"},
-  "var_samp": {"desc": "Aggregate: sample variance (n-1 denominator).", "example": "select var_samp(x) from (select 1 x union all select 2 union all select 3) -- 1.0"}
+  "var_samp": {"desc": "Aggregate: sample variance (n-1 denominator).", "example": "select var_samp(x) from (select 1 x union all select 2 union all select 3) -- 1.0"},
+  "iphost": {"desc": "Host part of an `addr` or `addr/mask` text; NULL when the address or mask is invalid.", "example": "select iphost('192.168.1.5/24') -- 192.168.1.5"},
+  "ipmasklen": {"desc": "Prefix length of `addr/mask` (the full width, 32 or 128, when no mask is given); NULL for invalid input.", "example": "select ipmasklen('::1') -- 128"},
+  "regexp_capture": {"desc": "Capture group `n` (default 0, the whole match) of the first regex match; NULL when the text does not match or the argument is NULL; an out-of-range or non-integer group is an error.", "example": "select regexp_capture('abc123', '([a-z]+)(\\d+)', 2) -- 123"}
 }

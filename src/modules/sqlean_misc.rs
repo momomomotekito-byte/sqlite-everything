@@ -31,7 +31,7 @@ const FLAGS: c_int = ffi::SQLITE_UTF8 | ffi::SQLITE_DETERMINISTIC | ffi::SQLITE_
 const FLAGS_ND: c_int = ffi::SQLITE_UTF8 | ffi::SQLITE_INNOCUOUS;
 
 pub fn register(db: &Connection) -> rusqlite::Result<()> {
-    let defs: [(&[u8], c_int, c_int, ScalarFn); 17] = [
+    let defs: [(&[u8], c_int, c_int, ScalarFn); 21] = [
         (b"encode\0", 2, FLAGS, encode_fn),
         (b"decode\0", 2, FLAGS, decode_fn),
         (b"hamming\0", 2, FLAGS, hamming_fn),
@@ -49,6 +49,10 @@ pub fn register(db: &Connection) -> rusqlite::Result<()> {
         (b"uuid_str\0", 1, FLAGS, uuid_str_fn),
         (b"uuid7_timestamp_ms\0", 1, FLAGS, uuid7_timestamp_ms_fn),
         (b"sqlean_version\0", 0, FLAGS, sqlean_version_fn),
+        (b"iphost\0", 1, FLAGS, iphost_fn),
+        (b"ipmasklen\0", 1, FLAGS, ipmasklen_fn),
+        (b"regexp_capture\0", 2, FLAGS, regexp_capture_fn),
+        (b"regexp_capture\0", 3, FLAGS, regexp_capture_fn),
     ];
     unsafe {
         let handle = db.handle();
@@ -1459,6 +1463,97 @@ unsafe extern "C" fn script_code_fn(
         None => return result_null(ctx),
     };
     result_int(ctx, script_code(&s) as i64);
+}
+
+/// Parses `addr` or `addr/mask`; the mask must fit the address family.
+fn parse_ipmask(text: &str) -> Option<(std::net::IpAddr, Option<u8>)> {
+    match text.split_once('/') {
+        Some((host, mask)) => {
+            let ip: std::net::IpAddr = host.parse().ok()?;
+            let mask: u8 = mask.parse().ok()?;
+            let full = if ip.is_ipv4() { 32 } else { 128 };
+            (mask <= full).then_some((ip, Some(mask)))
+        }
+        None => Some((text.parse().ok()?, None)),
+    }
+}
+
+unsafe extern "C" fn iphost_fn(
+    ctx: *mut ffi::sqlite3_context,
+    _argc: c_int,
+    argv: *mut *mut ffi::sqlite3_value,
+) {
+    let Some(bytes) = text_arg(argv, 0) else {
+        return result_null(ctx);
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    match parse_ipmask(&text) {
+        Some((ip, _)) => result_text(ctx, ip.to_string().as_bytes()),
+        None => result_null(ctx),
+    }
+}
+
+unsafe extern "C" fn ipmasklen_fn(
+    ctx: *mut ffi::sqlite3_context,
+    _argc: c_int,
+    argv: *mut *mut ffi::sqlite3_value,
+) {
+    let Some(bytes) = text_arg(argv, 0) else {
+        return result_null(ctx);
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    match parse_ipmask(&text) {
+        Some((_, Some(mask))) => result_int(ctx, i64::from(mask)),
+        Some((ip, None)) => result_int(ctx, if ip.is_ipv4() { 32 } else { 128 }),
+        None => result_null(ctx),
+    }
+}
+
+unsafe extern "C" fn regexp_capture_fn(
+    ctx: *mut ffi::sqlite3_context,
+    argc: c_int,
+    argv: *mut *mut ffi::sqlite3_value,
+) {
+    let Some(text) = text_arg(argv, 0) else {
+        return result_null(ctx);
+    };
+    let Some(pattern) = text_arg(argv, 1) else {
+        return result_null(ctx);
+    };
+    let group = if argc >= 3 {
+        // A NULL group means NULL, like every other NULL argument here.
+        if unsafe { ffi::sqlite3_value_type(*argv.add(2)) } == ffi::SQLITE_NULL {
+            return result_null(ctx);
+        }
+        match int_arg(argv, 2) {
+            Some(n) if n >= 0 => n as usize,
+            _ => {
+                let raw = text_arg(argv, 2)
+                    .map(|b| String::from_utf8_lossy(&b).into_owned())
+                    .unwrap_or_default();
+                result_error(ctx, format!("invalid group: {raw}").as_bytes());
+                return;
+            }
+        }
+    } else {
+        0
+    };
+    let text = String::from_utf8_lossy(&text);
+    let pattern = String::from_utf8_lossy(&pattern);
+    let regex = match regex::Regex::new(&pattern) {
+        Ok(regex) => regex,
+        Err(err) => {
+            result_error(ctx, format!("invalid pattern: {err}").as_bytes());
+            return;
+        }
+    };
+    match regex.captures(&text) {
+        Some(captures) => match captures.get(group) {
+            Some(m) => result_text(ctx, m.as_str().as_bytes()),
+            None => result_error(ctx, format!("invalid group: {group}").as_bytes()),
+        },
+        None => result_null(ctx),
+    }
 }
 
 unsafe extern "C" fn lsmode_fn(
