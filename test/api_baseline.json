@@ -1,0 +1,3097 @@
+{
+  "description": "sqlite-everything の公開 SQL 関数と引数数のベースライン",
+  "functions": {
+    "acronym": [
+      1
+    ],
+    "add_business_days": [
+      2
+    ],
+    "add_days": [
+      2
+    ],
+    "add_months": [
+      2
+    ],
+    "add_seconds": [
+      2
+    ],
+    "adler32": [
+      1
+    ],
+    "age": [
+      2
+    ],
+    "age_human": [
+      2
+    ],
+    "amortization_interest": [
+      4
+    ],
+    "ann_build": [
+      2
+    ],
+    "ann_centroids": [
+      1
+    ],
+    "ann_close": [
+      1
+    ],
+    "ann_dim": [
+      1
+    ],
+    "ann_handle_valid": [
+      1
+    ],
+    "ann_is_valid": [
+      1
+    ],
+    "ann_open": [
+      2
+    ],
+    "ann_open_blob": [
+      1
+    ],
+    "ann_query": [
+      3
+    ],
+    "ann_query_handle": [
+      3
+    ],
+    "ann_query_n": [
+      4
+    ],
+    "ann_recall": [
+      3
+    ],
+    "ann_registry_size": [
+      0
+    ],
+    "ann_registry_stats": [
+      0
+    ],
+    "ann_size": [
+      1
+    ],
+    "ann_stats": [
+      1
+    ],
+    "ansi_256": [
+      2
+    ],
+    "ansi_clean": [
+      1
+    ],
+    "ansi_color": [
+      2
+    ],
+    "ansi_len": [
+      1
+    ],
+    "ansi_strip": [
+      1
+    ],
+    "antipode": [
+      2
+    ],
+    "ascii85_decode": [
+      1
+    ],
+    "ascii85_encode": [
+      1
+    ],
+    "bar_chart": [
+      2
+    ],
+    "base2_decode": [
+      1
+    ],
+    "base2_encode": [
+      1
+    ],
+    "base32_decode": [
+      1
+    ],
+    "base32_encode": [
+      1
+    ],
+    "base32hex_decode": [
+      1
+    ],
+    "base32hex_encode": [
+      1
+    ],
+    "base36_decode": [
+      1
+    ],
+    "base36_encode": [
+      1
+    ],
+    "base45_decode": [
+      1
+    ],
+    "base45_encode": [
+      1
+    ],
+    "base58_decode": [
+      1
+    ],
+    "base58_encode": [
+      1
+    ],
+    "base62_decode": [
+      1
+    ],
+    "base62_encode": [
+      1
+    ],
+    "base64_decode": [
+      1
+    ],
+    "base64_encode": [
+      1
+    ],
+    "base64url_decode": [
+      1
+    ],
+    "base64url_encode": [
+      1
+    ],
+    "batch_apply": [
+      2
+    ],
+    "batch_apply_args": [
+      3
+    ],
+    "batch_apply_sep": [
+      3
+    ],
+    "batch_count": [
+      2
+    ],
+    "batch_map_json": [
+      2
+    ],
+    "batch_map_object": [
+      2
+    ],
+    "batch_median": [
+      1
+    ],
+    "batch_ops": [
+      0
+    ],
+    "batch_percentile": [
+      2
+    ],
+    "batch_sort_by": [
+      2
+    ],
+    "batch_stddev": [
+      1
+    ],
+    "batch_supported": [
+      0
+    ],
+    "batch_zip_apply": [
+      3
+    ],
+    "bbox_contains": [
+      3
+    ],
+    "bbox_of": [
+      1
+    ],
+    "bearing": [
+      4
+    ],
+    "bearing_to_compass": [
+      1
+    ],
+    "bencode_decode": [
+      1
+    ],
+    "bencode_encode": [
+      1
+    ],
+    "best_text_color": [
+      1
+    ],
+    "bidi_strip": [
+      1
+    ],
+    "big_add": [
+      2
+    ],
+    "big_cmp": [
+      2
+    ],
+    "big_div": [
+      2
+    ],
+    "big_factorial": [
+      1
+    ],
+    "big_gcd": [
+      2
+    ],
+    "big_is_prime": [
+      1
+    ],
+    "big_mod": [
+      2
+    ],
+    "big_mul": [
+      2
+    ],
+    "big_pow": [
+      2
+    ],
+    "big_sub": [
+      2
+    ],
+    "binary_decode": [
+      1
+    ],
+    "binary_encode": [
+      1
+    ],
+    "binomial": [
+      2
+    ],
+    "bit_count": [
+      1
+    ],
+    "bit_length": [
+      1
+    ],
+    "bitmap_and": [
+      2
+    ],
+    "bitmap_andnot": [
+      2
+    ],
+    "bitmap_cardinality_estimate": [
+      1
+    ],
+    "bitmap_contains": [
+      2
+    ],
+    "bitmap_from_list": [
+      1
+    ],
+    "bitmap_from_range": [
+      2
+    ],
+    "bitmap_next_set": [
+      2
+    ],
+    "bitmap_or": [
+      2
+    ],
+    "bitmap_popcount": [
+      1
+    ],
+    "bitmap_rank": [
+      2
+    ],
+    "bitmap_select": [
+      2
+    ],
+    "bitmap_to_list": [
+      1
+    ],
+    "bitmap_xor": [
+      2
+    ],
+    "blake2b_256": [
+      1
+    ],
+    "blake3": [
+      1
+    ],
+    "blake3_agg": [
+      1
+    ],
+    "blob_concat": [
+      2
+    ],
+    "blob_each": [
+      1
+    ],
+    "blob_from_list": [
+      1
+    ],
+    "blob_get": [
+      2
+    ],
+    "blob_len": [
+      1
+    ],
+    "blob_new": [
+      1
+    ],
+    "blob_push": [
+      2
+    ],
+    "blob_set": [
+      3
+    ],
+    "blob_slice": [
+      3
+    ],
+    "blob_to_list": [
+      1
+    ],
+    "break_even": [
+      3
+    ],
+    "bson_to_json": [
+      1
+    ],
+    "btrim": [
+      1,
+      2
+    ],
+    "business_date_add_months": [
+      2
+    ],
+    "business_days_between": [
+      2
+    ],
+    "business_days_in_month": [
+      1
+    ],
+    "byte_len": [
+      1
+    ],
+    "bytes_to_uuid": [
+      1
+    ],
+    "cagr": [
+      3
+    ],
+    "camel_case": [
+      1
+    ],
+    "capitalize_words": [
+      1
+    ],
+    "casefold": [
+      1
+    ],
+    "caverphone": [
+      1
+    ],
+    "cbor_to_json": [
+      1
+    ],
+    "center_text": [
+      3
+    ],
+    "char_at": [
+      2
+    ],
+    "char_count": [
+      1
+    ],
+    "char_frequency": [
+      1
+    ],
+    "checksum_xor": [
+      1
+    ],
+    "cidr_broadcast": [
+      1
+    ],
+    "cidr_contains": [
+      2
+    ],
+    "cidr_is_subnet": [
+      2
+    ],
+    "cidr_network": [
+      1
+    ],
+    "cidr_overlaps": [
+      2
+    ],
+    "cidr_size": [
+      1
+    ],
+    "cidr_split": [
+      2
+    ],
+    "cidr_to_range": [
+      1
+    ],
+    "clamp": [
+      3
+    ],
+    "cmyk_to_rgb": [
+      4
+    ],
+    "codepoint": [
+      1
+    ],
+    "coin": [
+      1
+    ],
+    "col_store_get": [
+      2
+    ],
+    "collatz_steps": [
+      1
+    ],
+    "color_distance": [
+      2
+    ],
+    "colorize_status": [
+      1
+    ],
+    "common_prefix": [
+      2
+    ],
+    "common_prefix_lines": [
+      2
+    ],
+    "common_suffix": [
+      2
+    ],
+    "compound_interest": [
+      3
+    ],
+    "compression_estimate": [
+      1
+    ],
+    "compression_ratio": [
+      1
+    ],
+    "constant_time_eq": [
+      2
+    ],
+    "contrast_ratio": [
+      2
+    ],
+    "convert_offset": [
+      3
+    ],
+    "corr": [
+      2
+    ],
+    "cosine_tokens": [
+      2
+    ],
+    "covar": [
+      2
+    ],
+    "crc16_ccitt": [
+      1
+    ],
+    "crc32": [
+      1
+    ],
+    "crc8": [
+      1
+    ],
+    "credit_card_brand": [
+      1
+    ],
+    "cron_describe": [
+      1
+    ],
+    "cron_expand": [
+      2
+    ],
+    "cron_fields": [
+      1
+    ],
+    "cron_matches": [
+      2
+    ],
+    "cron_matches_day": [
+      2
+    ],
+    "cron_next": [
+      2
+    ],
+    "cron_next_day": [
+      2
+    ],
+    "cron_next_n": [
+      3
+    ],
+    "cron_prev": [
+      2
+    ],
+    "cron_prev_n": [
+      3
+    ],
+    "cron_valid": [
+      1
+    ],
+    "crypto_blake3_agg": [
+      1
+    ],
+    "crypto_md5_agg": [
+      1
+    ],
+    "crypto_sha1_agg": [
+      1
+    ],
+    "crypto_sha256_agg": [
+      1
+    ],
+    "crypto_sha384_agg": [
+      1
+    ],
+    "crypto_sha512_agg": [
+      1
+    ],
+    "crypto_xxh32": [
+      1
+    ],
+    "crypto_xxh32_agg": [
+      1
+    ],
+    "crypto_xxh3_128": [
+      1
+    ],
+    "crypto_xxh3_128_agg": [
+      1
+    ],
+    "crypto_xxh3_64": [
+      1
+    ],
+    "crypto_xxh3_64_agg": [
+      1
+    ],
+    "crypto_xxh64": [
+      1
+    ],
+    "crypto_xxh64_agg": [
+      1
+    ],
+    "csv_append_row": [
+      2
+    ],
+    "csv_column": [
+      2
+    ],
+    "csv_columns_count": [
+      1
+    ],
+    "csv_detect_delimiter": [
+      1
+    ],
+    "csv_escape": [
+      1
+    ],
+    "csv_field": [
+      2
+    ],
+    "csv_file_column_names": [
+      1
+    ],
+    "csv_header_index": [
+      2
+    ],
+    "csv_normalize": [
+      1
+    ],
+    "csv_parse_line": [
+      1
+    ],
+    "csv_quote_all": [
+      1
+    ],
+    "csv_row_count": [
+      1
+    ],
+    "csv_select_columns": [
+      2
+    ],
+    "csv_to_json": [
+      2
+    ],
+    "csv_to_json_array": [
+      1
+    ],
+    "csv_transpose": [
+      1
+    ],
+    "csv_write_row": [
+      1
+    ],
+    "csv_write_rows": [
+      1
+    ],
+    "csv_write_table": [
+      1
+    ],
+    "cuid2": [
+      1
+    ],
+    "cume_dist_x": [
+      1
+    ],
+    "currency_decimals": [
+      1
+    ],
+    "currency_name": [
+      1
+    ],
+    "darken": [
+      2
+    ],
+    "date_add": [
+      2
+    ],
+    "date_in_offset": [
+      2
+    ],
+    "date_part": [
+      2
+    ],
+    "date_trunc": [
+      2
+    ],
+    "day_of_week": [
+      1
+    ],
+    "days_between": [
+      2
+    ],
+    "days_in_month": [
+      1
+    ],
+    "dec_add": [
+      3
+    ],
+    "dec_cmp": [
+      2
+    ],
+    "dec_div": [
+      3
+    ],
+    "dec_mul": [
+      3
+    ],
+    "dec_round": [
+      2
+    ],
+    "dec_sub": [
+      3
+    ],
+    "decimal_abs": [
+      1
+    ],
+    "decimal_add": [
+      2
+    ],
+    "decimal_cmp": [
+      2
+    ],
+    "decimal_div": [
+      3
+    ],
+    "decimal_mod": [
+      2
+    ],
+    "decimal_mul": [
+      2
+    ],
+    "decimal_neg": [
+      1
+    ],
+    "decimal_parse": [
+      1
+    ],
+    "decimal_precision": [
+      1
+    ],
+    "decimal_round": [
+      2
+    ],
+    "decimal_scale": [
+      1
+    ],
+    "decimal_sub": [
+      2
+    ],
+    "decimal_to_dms": [
+      1
+    ],
+    "decimal_to_int": [
+      1
+    ],
+    "decode": [
+      2
+    ],
+    "dedent_text": [
+      1
+    ],
+    "define": [
+      2
+    ],
+    "define_free": [
+      0
+    ],
+    "deflate_compress": [
+      1
+    ],
+    "deflate_compress_best": [
+      1
+    ],
+    "deflate_compress_fast": [
+      1
+    ],
+    "deflate_decompress": [
+      1
+    ],
+    "dense_rank_x": [
+      1
+    ],
+    "destination_point": [
+      4
+    ],
+    "dice": [
+      2
+    ],
+    "dice_coefficient": [
+      2
+    ],
+    "diff_apply_reverse": [
+      2
+    ],
+    "diff_chars": [
+      2
+    ],
+    "diff_summary": [
+      2
+    ],
+    "diff_unified": [
+      -1
+    ],
+    "diff_words": [
+      2
+    ],
+    "digit_sum": [
+      1
+    ],
+    "digital_root": [
+      1
+    ],
+    "discount_factor": [
+      2
+    ],
+    "display_width": [
+      1
+    ],
+    "divisor_count": [
+      1
+    ],
+    "divisor_sum": [
+      1
+    ],
+    "djb2": [
+      1
+    ],
+    "djb2_xor": [
+      1
+    ],
+    "dlevenshtein": [
+      2
+    ],
+    "dms_to_decimal": [
+      1
+    ],
+    "duration_format": [
+      1
+    ],
+    "duration_parse": [
+      1
+    ],
+    "easter_date": [
+      1
+    ],
+    "ecdf": [
+      1
+    ],
+    "edit_distance": [
+      2
+    ],
+    "editdist_weighted": [
+      5
+    ],
+    "effective_rate": [
+      2
+    ],
+    "ellipsis": [
+      2
+    ],
+    "enc_decrypt_page": [
+      3
+    ],
+    "enc_derive_key": [
+      2
+    ],
+    "enc_encrypt_page": [
+      3
+    ],
+    "enc_file_decrypt": [
+      3
+    ],
+    "enc_file_encrypt": [
+      3
+    ],
+    "enc_open": [
+      2
+    ],
+    "enc_rekey": [
+      3
+    ],
+    "enc_seal": [
+      2
+    ],
+    "encode": [
+      2
+    ],
+    "ends_with_ci": [
+      2
+    ],
+    "entropy_agg": [
+      1
+    ],
+    "entropy_bits": [
+      1
+    ],
+    "epoch_day": [
+      1
+    ],
+    "escape_like": [
+      1
+    ],
+    "euler_totient": [
+      1
+    ],
+    "eval": [
+      1,
+      2
+    ],
+    "ewma": [
+      2
+    ],
+    "factorial": [
+      1
+    ],
+    "fib": [
+      1
+    ],
+    "first_monday": [
+      1
+    ],
+    "fiscal_year": [
+      2
+    ],
+    "flesch_reading_ease": [
+      1
+    ],
+    "fnv1_32": [
+      1
+    ],
+    "fnv1a_32": [
+      1
+    ],
+    "fnv1a_64": [
+      1
+    ],
+    "format_in_offset": [
+      3
+    ],
+    "format_rfc3339_offset": [
+      3
+    ],
+    "format_time": [
+      2
+    ],
+    "from_base": [
+      2
+    ],
+    "from_codepoint": [
+      1
+    ],
+    "from_codepoints": [
+      1
+    ],
+    "from_roman": [
+      1
+    ],
+    "future_value": [
+      4
+    ],
+    "fuzzy_ratio": [
+      2
+    ],
+    "gcd": [
+      2
+    ],
+    "gen_random_uuid": [
+      0
+    ],
+    "geohash": [
+      3
+    ],
+    "geohash_decode": [
+      1
+    ],
+    "geohash_neighbors": [
+      1
+    ],
+    "geohash_precision": [
+      1
+    ],
+    "gini": [
+      1
+    ],
+    "graph_bfs": [
+      2
+    ],
+    "graph_components": [
+      1
+    ],
+    "graph_degree": [
+      2
+    ],
+    "graph_dfs": [
+      2
+    ],
+    "graph_dijkstra": [
+      3
+    ],
+    "graph_has_cycle": [
+      1
+    ],
+    "graph_is_dag": [
+      1
+    ],
+    "graph_pagerank": [
+      3
+    ],
+    "graph_shortest_path": [
+      3
+    ],
+    "graph_topo_sort": [
+      1
+    ],
+    "graph_undirected": [
+      1
+    ],
+    "grapheme_count": [
+      1
+    ],
+    "grapheme_list": [
+      1
+    ],
+    "grapheme_reverse": [
+      1
+    ],
+    "gzip_compress": [
+      1
+    ],
+    "gzip_compress_best": [
+      1
+    ],
+    "gzip_compress_fast": [
+      1
+    ],
+    "gzip_decompress": [
+      1
+    ],
+    "hamming": [
+      2
+    ],
+    "hamming_hex": [
+      2
+    ],
+    "hamming_text": [
+      2
+    ],
+    "hash_rand": [
+      1
+    ],
+    "haversine": [
+      4
+    ],
+    "haversine_km": [
+      4
+    ],
+    "hex_alpha": [
+      2
+    ],
+    "hex_decode": [
+      1
+    ],
+    "hex_encode": [
+      1
+    ],
+    "hex_luminance": [
+      1
+    ],
+    "hex_to_rgb": [
+      1
+    ],
+    "histogram": [
+      2
+    ],
+    "hkdf_sha256": [
+      4
+    ],
+    "hmac_sha1": [
+      2
+    ],
+    "hmac_sha256": [
+      2
+    ],
+    "hmac_sha512": [
+      2
+    ],
+    "hnsw_ef_search": [
+      1
+    ],
+    "hnsw_tx_stats": [
+      0
+    ],
+    "holiday_cn": [
+      1
+    ],
+    "holiday_count": [
+      2
+    ],
+    "holiday_jp": [
+      1
+    ],
+    "holiday_us": [
+      1
+    ],
+    "holidays_between": [
+      3
+    ],
+    "host_is_localhost": [
+      1
+    ],
+    "hours_between": [
+      2
+    ],
+    "hsl_to_rgb": [
+      3
+    ],
+    "html_attr": [
+      3
+    ],
+    "html_elements": [
+      2
+    ],
+    "html_escape": [
+      1
+    ],
+    "html_img_srcs": [
+      1
+    ],
+    "html_is_well_formed": [
+      1
+    ],
+    "html_links": [
+      1
+    ],
+    "html_meta": [
+      2
+    ],
+    "html_pro_clean": [
+      1
+    ],
+    "html_pro_links": [
+      1
+    ],
+    "html_pro_meta": [
+      1
+    ],
+    "html_pro_parse_ok": [
+      1
+    ],
+    "html_pro_select": [
+      2
+    ],
+    "html_pro_select_attr": [
+      3
+    ],
+    "html_pro_select_count": [
+      2
+    ],
+    "html_pro_select_html": [
+      2
+    ],
+    "html_pro_tables": [
+      1
+    ],
+    "html_pro_text": [
+      1
+    ],
+    "html_strip_scripts": [
+      1
+    ],
+    "html_table_rows": [
+      1
+    ],
+    "html_text": [
+      1
+    ],
+    "html_title": [
+      1
+    ],
+    "human_bytes": [
+      1
+    ],
+    "human_count": [
+      1
+    ],
+    "i64_to_uint64": [
+      1
+    ],
+    "ieee754_bits": [
+      1
+    ],
+    "ieee754_exponent": [
+      1
+    ],
+    "ieee754_from_bits": [
+      1
+    ],
+    "ieee754_from_blob": [
+      1
+    ],
+    "ieee754_from_parts": [
+      3
+    ],
+    "ieee754_is_subnormal": [
+      1
+    ],
+    "ieee754_mantissa": [
+      1
+    ],
+    "ieee754_next": [
+      1
+    ],
+    "ieee754_prev": [
+      1
+    ],
+    "ieee754_sign": [
+      1
+    ],
+    "ieee754_to_blob": [
+      1
+    ],
+    "ieee754_ulp": [
+      1
+    ],
+    "indent_text": [
+      2
+    ],
+    "ini_get": [
+      3
+    ],
+    "ini_keys": [
+      1
+    ],
+    "ini_parse": [
+      1
+    ],
+    "ini_to_json": [
+      1
+    ],
+    "int_pow": [
+      2
+    ],
+    "int_to_ip": [
+      1
+    ],
+    "ip_in_range": [
+      3
+    ],
+    "ip_is_loopback": [
+      1
+    ],
+    "ip_is_private": [
+      1
+    ],
+    "ip_to_int": [
+      1
+    ],
+    "ip_version": [
+      1
+    ],
+    "iphost": [
+      1
+    ],
+    "ipmasklen": [
+      1
+    ],
+    "iqr": [
+      1
+    ],
+    "irr": [
+      1
+    ],
+    "is_ascii_text": [
+      1
+    ],
+    "is_bic": [
+      1
+    ],
+    "is_business_day": [
+      1
+    ],
+    "is_cjk": [
+      1
+    ],
+    "is_color_hex": [
+      1
+    ],
+    "is_control": [
+      1
+    ],
+    "is_credit_card_number": [
+      1
+    ],
+    "is_domain": [
+      1
+    ],
+    "is_domain_name": [
+      1
+    ],
+    "is_duration_iso8601": [
+      1
+    ],
+    "is_ean13": [
+      1
+    ],
+    "is_email": [
+      1
+    ],
+    "is_email_rfc": [
+      1
+    ],
+    "is_hex": [
+      1
+    ],
+    "is_hex_color": [
+      1
+    ],
+    "is_holiday": [
+      2
+    ],
+    "is_iban": [
+      1
+    ],
+    "is_imei": [
+      1
+    ],
+    "is_ip": [
+      1
+    ],
+    "is_ipv4": [
+      1
+    ],
+    "is_ipv4_cidr": [
+      1
+    ],
+    "is_ipv4_mapped_ipv6": [
+      1
+    ],
+    "is_ipv6": [
+      1
+    ],
+    "is_isbn10": [
+      1
+    ],
+    "is_isbn13": [
+      1
+    ],
+    "is_iso3166_country": [
+      1
+    ],
+    "is_iso639_language": [
+      1
+    ],
+    "is_iso8601": [
+      1
+    ],
+    "is_iso8601_date": [
+      1
+    ],
+    "is_iso8601_datetime": [
+      1
+    ],
+    "is_japanese_phone": [
+      1
+    ],
+    "is_json": [
+      1
+    ],
+    "is_jwt": [
+      1
+    ],
+    "is_leap_year_ts": [
+      1
+    ],
+    "is_mac": [
+      1
+    ],
+    "is_my_number_jp": [
+      1
+    ],
+    "is_port": [
+      1
+    ],
+    "is_postal_code_jp": [
+      1
+    ],
+    "is_pow2": [
+      1
+    ],
+    "is_prime": [
+      1
+    ],
+    "is_rfc3339": [
+      1
+    ],
+    "is_roman": [
+      1
+    ],
+    "is_rtl": [
+      1
+    ],
+    "is_slug": [
+      1
+    ],
+    "is_url": [
+      1
+    ],
+    "is_uuid": [
+      1
+    ],
+    "is_uuid_urn": [
+      1
+    ],
+    "is_vin": [
+      1
+    ],
+    "is_weekend": [
+      1
+    ],
+    "iso_week": [
+      1
+    ],
+    "isqrt": [
+      1
+    ],
+    "jaccard_tokens": [
+      2
+    ],
+    "jaro": [
+      2
+    ],
+    "jaro_winkler": [
+      2
+    ],
+    "json5_array_len": [
+      1
+    ],
+    "json5_get": [
+      2
+    ],
+    "json5_has_trailing_comma": [
+      1
+    ],
+    "json5_keys": [
+      1
+    ],
+    "json5_parse": [
+      1
+    ],
+    "json5_pretty": [
+      1
+    ],
+    "json5_strip_comments": [
+      1
+    ],
+    "json_array_at": [
+      2
+    ],
+    "json_array_len": [
+      1
+    ],
+    "json_deep_merge": [
+      2
+    ],
+    "json_flatten": [
+      1
+    ],
+    "json_format": [
+      1
+    ],
+    "json_get": [
+      2
+    ],
+    "json_has": [
+      2
+    ],
+    "json_keys": [
+      1
+    ],
+    "json_merge": [
+      2
+    ],
+    "json_merge_patch": [
+      2
+    ],
+    "json_patch_apply": [
+      2
+    ],
+    "json_paths": [
+      1
+    ],
+    "json_pointer_escape": [
+      1
+    ],
+    "json_pointer_unescape": [
+      1
+    ],
+    "json_remove_path": [
+      2
+    ],
+    "json_set_path": [
+      3
+    ],
+    "json_sort_keys": [
+      1
+    ],
+    "json_sum": [
+      2
+    ],
+    "json_sum_values": [
+      1
+    ],
+    "json_to_bson": [
+      1
+    ],
+    "json_to_cbor": [
+      1
+    ],
+    "json_to_ini": [
+      1
+    ],
+    "json_to_msgpack": [
+      1
+    ],
+    "json_to_yaml": [
+      1
+    ],
+    "json_type_of": [
+      2
+    ],
+    "json_valid_or_null": [
+      1
+    ],
+    "json_values": [
+      1
+    ],
+    "json_walk_paths": [
+      1
+    ],
+    "keccak256": [
+      1
+    ],
+    "ksuid": [
+      0
+    ],
+    "kurtosis": [
+      1
+    ],
+    "latlon_validate": [
+      2
+    ],
+    "lcm": [
+      2
+    ],
+    "lcs_length": [
+      2
+    ],
+    "left": [
+      2
+    ],
+    "levenshtein": [
+      2,
+      3
+    ],
+    "levenshtein_ratio": [
+      2
+    ],
+    "lighten": [
+      2
+    ],
+    "list_avg": [
+      1,
+      2
+    ],
+    "list_contains": [
+      2,
+      3
+    ],
+    "list_flatten": [
+      1,
+      3
+    ],
+    "list_geomean": [
+      1
+    ],
+    "list_get": [
+      2,
+      3
+    ],
+    "list_harmonic": [
+      1
+    ],
+    "list_index": [
+      2,
+      3
+    ],
+    "list_intersect": [
+      2,
+      3
+    ],
+    "list_len": [
+      1,
+      2
+    ],
+    "list_mad": [
+      1
+    ],
+    "list_max": [
+      1,
+      2
+    ],
+    "list_mean": [
+      1
+    ],
+    "list_median": [
+      1
+    ],
+    "list_min": [
+      1,
+      2
+    ],
+    "list_mode": [
+      1
+    ],
+    "list_outliers": [
+      1
+    ],
+    "list_quantile": [
+      2
+    ],
+    "list_reverse": [
+      1,
+      2
+    ],
+    "list_rms": [
+      1
+    ],
+    "list_slice": [
+      3,
+      4
+    ],
+    "list_sort": [
+      1,
+      2
+    ],
+    "list_stddev": [
+      1
+    ],
+    "list_sum": [
+      1,
+      2
+    ],
+    "list_sum_squares": [
+      1
+    ],
+    "list_unique": [
+      1,
+      2
+    ],
+    "list_variance": [
+      1
+    ],
+    "loan_payment": [
+      3
+    ],
+    "lpad": [
+      2,
+      3
+    ],
+    "lsmode": [
+      1
+    ],
+    "luhn": [
+      1
+    ],
+    "mac_normalize": [
+      1
+    ],
+    "mad": [
+      1
+    ],
+    "make_date": [
+      3
+    ],
+    "make_timestamp": [
+      6
+    ],
+    "md5": [
+      1
+    ],
+    "md5_agg": [
+      1
+    ],
+    "md_anchor": [
+      1
+    ],
+    "md_code_blocks": [
+      1
+    ],
+    "md_frontmatter": [
+      1
+    ],
+    "md_headings": [
+      1
+    ],
+    "md_headings_count": [
+      1
+    ],
+    "md_is_heading": [
+      1
+    ],
+    "md_links": [
+      1
+    ],
+    "md_strip_comments": [
+      1
+    ],
+    "md_tables": [
+      1
+    ],
+    "md_tasks": [
+      1
+    ],
+    "md_to_text": [
+      1
+    ],
+    "md_word_count": [
+      1
+    ],
+    "median": [
+      1
+    ],
+    "median_abs_dev": [
+      1
+    ],
+    "metaphone": [
+      1
+    ],
+    "midpoint": [
+      4
+    ],
+    "minhash_signature": [
+      2
+    ],
+    "mix_color": [
+      3
+    ],
+    "mode": [
+      1
+    ],
+    "modinv": [
+      2
+    ],
+    "modpow": [
+      3
+    ],
+    "money_abs": [
+      1
+    ],
+    "money_allocate": [
+      2
+    ],
+    "money_compact": [
+      1
+    ],
+    "money_compare": [
+      2
+    ],
+    "money_fmt": [
+      2
+    ],
+    "money_fmt_locale": [
+      3
+    ],
+    "money_from_cents": [
+      1
+    ],
+    "money_parse": [
+      1
+    ],
+    "money_parse_locale": [
+      2
+    ],
+    "money_round": [
+      2
+    ],
+    "money_round_to": [
+      2
+    ],
+    "money_split": [
+      2
+    ],
+    "money_sum": [
+      1
+    ],
+    "money_symbol": [
+      1
+    ],
+    "money_to_cents": [
+      1
+    ],
+    "money_words": [
+      2
+    ],
+    "month_name": [
+      1
+    ],
+    "msgpack_to_json": [
+      1
+    ],
+    "murmur3_32": [
+      1
+    ],
+    "nanoid": [
+      1
+    ],
+    "next_business_day": [
+      1
+    ],
+    "next_holiday": [
+      2
+    ],
+    "next_n_business_days": [
+      2
+    ],
+    "next_pow2": [
+      1
+    ],
+    "normalize_minmax": [
+      3
+    ],
+    "normalize_newlines": [
+      1
+    ],
+    "normalize_width": [
+      1
+    ],
+    "normalize_ws": [
+      1
+    ],
+    "now": [
+      0
+    ],
+    "now_unix": [
+      0
+    ],
+    "npv": [
+      2
+    ],
+    "ntile_x": [
+      2
+    ],
+    "number_to_words": [
+      1
+    ],
+    "nysiis": [
+      1
+    ],
+    "objectid": [
+      1
+    ],
+    "objectid_timestamp": [
+      1
+    ],
+    "offset_add": [
+      2
+    ],
+    "offset_diff": [
+      2
+    ],
+    "offset_format": [
+      1
+    ],
+    "offset_from_name": [
+      1
+    ],
+    "offset_hours": [
+      1
+    ],
+    "offset_is_valid": [
+      1
+    ],
+    "offset_parse": [
+      1
+    ],
+    "ordinal": [
+      1
+    ],
+    "ordinal_words": [
+      1
+    ],
+    "osa_distance": [
+      2
+    ],
+    "pad_left": [
+      3
+    ],
+    "pad_right": [
+      3
+    ],
+    "parse_argv": [
+      1
+    ],
+    "parse_bool": [
+      1
+    ],
+    "parse_bytes": [
+      1
+    ],
+    "parse_cookie": [
+      1
+    ],
+    "parse_env": [
+      1
+    ],
+    "parse_headers": [
+      1
+    ],
+    "parse_http_header": [
+      1
+    ],
+    "parse_jsonl": [
+      1
+    ],
+    "parse_kv": [
+      1
+    ],
+    "parse_logfmt": [
+      1
+    ],
+    "parse_query": [
+      1
+    ],
+    "parse_size_human": [
+      1
+    ],
+    "parse_time": [
+      1
+    ],
+    "parse_tsv": [
+      1
+    ],
+    "patch_apply": [
+      2
+    ],
+    "patch_files": [
+      1
+    ],
+    "patch_hunks": [
+      1
+    ],
+    "patch_is_valid": [
+      1
+    ],
+    "patch_lines": [
+      2
+    ],
+    "patch_stats": [
+      1
+    ],
+    "path_common_prefix": [
+      2
+    ],
+    "path_dir": [
+      1
+    ],
+    "path_ext": [
+      1
+    ],
+    "path_filename": [
+      1
+    ],
+    "path_is_absolute": [
+      1
+    ],
+    "path_join": [
+      2
+    ],
+    "path_normalize": [
+      1
+    ],
+    "path_parts": [
+      1
+    ],
+    "path_stem": [
+      1
+    ],
+    "path_with_ext": [
+      2
+    ],
+    "pbkdf2_sha256": [
+      3
+    ],
+    "pbkdf2_sha512": [
+      3
+    ],
+    "pct": [
+      2
+    ],
+    "percent_rank_x": [
+      1
+    ],
+    "percentile": [
+      2
+    ],
+    "percentile_25": [
+      1
+    ],
+    "percentile_75": [
+      1
+    ],
+    "percentile_90": [
+      1
+    ],
+    "percentile_95": [
+      1
+    ],
+    "percentile_99": [
+      1
+    ],
+    "permutations": [
+      2
+    ],
+    "phonetic_hash": [
+      1
+    ],
+    "pluralize": [
+      2
+    ],
+    "point_in_polygon": [
+      3
+    ],
+    "polygon_area": [
+      1
+    ],
+    "polygon_centroid": [
+      1
+    ],
+    "present_value": [
+      3
+    ],
+    "prime_factors": [
+      1
+    ],
+    "product": [
+      1
+    ],
+    "progress_bar": [
+      3
+    ],
+    "qsketch": [
+      -1
+    ],
+    "qsketch_add": [
+      2
+    ],
+    "qsketch_count": [
+      1
+    ],
+    "qsketch_error": [
+      1
+    ],
+    "qsketch_exact": [
+      2
+    ],
+    "qsketch_merge": [
+      2
+    ],
+    "qsketch_new": [
+      1
+    ],
+    "qsketch_query": [
+      2
+    ],
+    "qsketch_rank": [
+      2
+    ],
+    "quarter_end": [
+      1
+    ],
+    "quarter_of_year": [
+      1
+    ],
+    "query_get": [
+      2
+    ],
+    "quote_text": [
+      1
+    ],
+    "quoted_printable_decode": [
+      1
+    ],
+    "quoted_printable_encode": [
+      1
+    ],
+    "rand_bool": [
+      2
+    ],
+    "rand_choice": [
+      2
+    ],
+    "rand_float": [
+      1
+    ],
+    "rand_hex": [
+      2
+    ],
+    "rand_int": [
+      3
+    ],
+    "rand_normal": [
+      3
+    ],
+    "rand_password": [
+      2
+    ],
+    "rand_shuffle": [
+      2
+    ],
+    "rank_x": [
+      1
+    ],
+    "reading_time": [
+      2
+    ],
+    "real_return": [
+      2
+    ],
+    "regex_captures": [
+      2
+    ],
+    "regex_captures_all": [
+      2
+    ],
+    "regex_count": [
+      2
+    ],
+    "regex_escape": [
+      1
+    ],
+    "regex_extract": [
+      2
+    ],
+    "regex_find_all_text": [
+      2
+    ],
+    "regex_full_match": [
+      2
+    ],
+    "regex_is_valid": [
+      1
+    ],
+    "regex_match": [
+      2
+    ],
+    "regex_nth_capture": [
+      3
+    ],
+    "regex_positions": [
+      2
+    ],
+    "regex_replace": [
+      3
+    ],
+    "regex_split": [
+      2
+    ],
+    "regexp": [
+      2
+    ],
+    "regexp_capture": [
+      2,
+      3
+    ],
+    "remove_stopwords": [
+      1
+    ],
+    "repeat": [
+      2
+    ],
+    "reverse": [
+      1
+    ],
+    "reverse_graphemes": [
+      1
+    ],
+    "rewrap": [
+      2
+    ],
+    "rgb_to_cmyk": [
+      3
+    ],
+    "rgb_to_hex": [
+      3
+    ],
+    "rgb_to_hsl": [
+      3
+    ],
+    "right": [
+      2
+    ],
+    "roman_add": [
+      2
+    ],
+    "roman_compare": [
+      2
+    ],
+    "roman_length": [
+      1
+    ],
+    "roman_max": [
+      2
+    ],
+    "roman_min": [
+      2
+    ],
+    "roman_mul": [
+      2
+    ],
+    "roman_sub": [
+      2
+    ],
+    "rot13": [
+      1
+    ],
+    "rot47": [
+      1
+    ],
+    "rpad": [
+      2,
+      3
+    ],
+    "rrule_matches": [
+      2
+    ],
+    "rrule_next": [
+      2
+    ],
+    "rsoundex": [
+      1
+    ],
+    "rule_of_72": [
+      1
+    ],
+    "running_avg": [
+      1
+    ],
+    "running_count": [
+      1
+    ],
+    "running_iqr": [
+      1
+    ],
+    "running_max": [
+      1
+    ],
+    "running_median": [
+      1
+    ],
+    "running_min": [
+      1
+    ],
+    "running_percentile": [
+      2
+    ],
+    "running_range": [
+      1
+    ],
+    "running_sum": [
+      1
+    ],
+    "safe_div": [
+      2
+    ],
+    "sample": [
+      3
+    ],
+    "script_code": [
+      1
+    ],
+    "script_counts": [
+      1
+    ],
+    "sdbm": [
+      1
+    ],
+    "seconds_between": [
+      2
+    ],
+    "semver_bump": [
+      2
+    ],
+    "semver_coerce": [
+      1
+    ],
+    "semver_compare": [
+      2
+    ],
+    "semver_diff_type": [
+      2
+    ],
+    "semver_major": [
+      1
+    ],
+    "semver_max_satisfying": [
+      2
+    ],
+    "semver_minor": [
+      1
+    ],
+    "semver_patch": [
+      1
+    ],
+    "semver_range_valid": [
+      1
+    ],
+    "semver_satisfies": [
+      2
+    ],
+    "semver_sort_key": [
+      1
+    ],
+    "semver_valid": [
+      1
+    ],
+    "sentence_count": [
+      1
+    ],
+    "sentence_count_unicode": [
+      1
+    ],
+    "sentence_list": [
+      1
+    ],
+    "sha1": [
+      1
+    ],
+    "sha1_agg": [
+      1
+    ],
+    "sha1_hw": [
+      1
+    ],
+    "sha256": [
+      1
+    ],
+    "sha256_agg": [
+      1
+    ],
+    "sha256_hw": [
+      1
+    ],
+    "sha256_ni_available": [
+      0
+    ],
+    "sha384": [
+      1
+    ],
+    "sha384_agg": [
+      1
+    ],
+    "sha3_256": [
+      1
+    ],
+    "sha512": [
+      1
+    ],
+    "sha512_agg": [
+      1
+    ],
+    "signum": [
+      1
+    ],
+    "simhash": [
+      1
+    ],
+    "similarity": [
+      2
+    ],
+    "similarity_ratio": [
+      2
+    ],
+    "similarity_tokens": [
+      2
+    ],
+    "simple_interest": [
+      3
+    ],
+    "skew_kurt": [
+      1
+    ],
+    "skewness": [
+      1
+    ],
+    "slugify": [
+      1
+    ],
+    "snake_case": [
+      1
+    ],
+    "snowflake": [
+      2
+    ],
+    "snowflake_seq": [
+      1
+    ],
+    "snowflake_timestamp": [
+      1
+    ],
+    "snowflake_worker": [
+      1
+    ],
+    "soundex": [
+      1
+    ],
+    "sparkline": [
+      1
+    ],
+    "spell_score": [
+      2
+    ],
+    "spell_suggest": [
+      3
+    ],
+    "split_part": [
+      3
+    ],
+    "sql2_has_returning": [
+      1
+    ],
+    "sql2_insert_table": [
+      1
+    ],
+    "sql2_is_dml": [
+      1
+    ],
+    "sql2_is_select": [
+      1
+    ],
+    "sql2_join_tables": [
+      1
+    ],
+    "sql2_limit_value": [
+      1
+    ],
+    "sql2_param_names": [
+      1
+    ],
+    "sql2_select_columns": [
+      1
+    ],
+    "sql2_statement_kinds": [
+      1
+    ],
+    "sql2_update_table": [
+      1
+    ],
+    "sql2_where_columns": [
+      1
+    ],
+    "sql_alias_list": [
+      1
+    ],
+    "sql_compact": [
+      1
+    ],
+    "sql_cte_names": [
+      1
+    ],
+    "sql_has_ddl": [
+      1
+    ],
+    "sql_ident_quote": [
+      1
+    ],
+    "sql_indent": [
+      1
+    ],
+    "sql_keyword_count": [
+      1
+    ],
+    "sql_placeholder_count": [
+      1
+    ],
+    "sql_split_statements": [
+      1
+    ],
+    "sql_strip_comments": [
+      1
+    ],
+    "sql_table_names": [
+      1
+    ],
+    "sqlean_version": [
+      0
+    ],
+    "squish": [
+      1
+    ],
+    "start_of_quarter": [
+      1
+    ],
+    "starts_with": [
+      2
+    ],
+    "starts_with_ci": [
+      2
+    ],
+    "stddev": [
+      1
+    ],
+    "stddev_pop": [
+      1
+    ],
+    "stddev_samp": [
+      1
+    ],
+    "strip_accents_deep": [
+      1
+    ],
+    "strip_html": [
+      1
+    ],
+    "strip_prefix": [
+      2
+    ],
+    "strip_suffix": [
+      2
+    ],
+    "strpos": [
+      2
+    ],
+    "sx_count_functions": [
+      0
+    ],
+    "sx_find": [
+      1
+    ],
+    "sx_help": [
+      0
+    ],
+    "sx_version": [
+      0
+    ],
+    "syllable_count": [
+      1
+    ],
+    "table_render": [
+      2
+    ],
+    "template": [
+      2
+    ],
+    "template_compile": [
+      1
+    ],
+    "template_default": [
+      3
+    ],
+    "template_escape": [
+      1
+    ],
+    "template_escape_html": [
+      1
+    ],
+    "template_filter": [
+      2
+    ],
+    "template_has_var": [
+      2
+    ],
+    "template_if": [
+      2
+    ],
+    "template_invert": [
+      2
+    ],
+    "template_loop": [
+      2
+    ],
+    "template_missing": [
+      2
+    ],
+    "template_partial": [
+      3
+    ],
+    "template_render_strict": [
+      2
+    ],
+    "template_section": [
+      2
+    ],
+    "template_strip": [
+      2
+    ],
+    "template_vars": [
+      1
+    ],
+    "text_entropy": [
+      1
+    ],
+    "tf_most_common": [
+      2
+    ],
+    "time_bucket": [
+      2
+    ],
+    "time_bucket_ms": [
+      2
+    ],
+    "time_in_offset": [
+      2
+    ],
+    "timestamp_diff_human": [
+      2
+    ],
+    "title_case": [
+      1
+    ],
+    "to_base": [
+      2
+    ],
+    "to_codepoints": [
+      1
+    ],
+    "to_fullwidth": [
+      1
+    ],
+    "to_halfwidth": [
+      1
+    ],
+    "to_millis": [
+      1
+    ],
+    "to_roman": [
+      1
+    ],
+    "to_seconds": [
+      1
+    ],
+    "to_timestamp": [
+      1
+    ],
+    "token_overlap_ratio": [
+      2
+    ],
+    "toml_array_len": [
+      2
+    ],
+    "toml_get": [
+      2
+    ],
+    "toml_keys": [
+      1
+    ],
+    "toml_sections": [
+      1
+    ],
+    "toml_to_json": [
+      1
+    ],
+    "translate": [
+      3
+    ],
+    "translit": [
+      1
+    ],
+    "trimmed_mean": [
+      2
+    ],
+    "truncate": [
+      2
+    ],
+    "truncate_width": [
+      2
+    ],
+    "tsid": [
+      0
+    ],
+    "tsv_escape": [
+      1
+    ],
+    "uint64_add": [
+      2
+    ],
+    "uint64_cmp": [
+      2
+    ],
+    "uint64_div": [
+      2
+    ],
+    "uint64_from_hex": [
+      1
+    ],
+    "uint64_mul": [
+      2
+    ],
+    "uint64_sub": [
+      2
+    ],
+    "uint64_to_hex": [
+      1
+    ],
+    "uint64_to_i64": [
+      1
+    ],
+    "ulid": [
+      0
+    ],
+    "ulid_timestamp": [
+      1
+    ],
+    "unaccent": [
+      1
+    ],
+    "undefine": [
+      1
+    ],
+    "unified_diff": [
+      2
+    ],
+    "unique_ratio": [
+      1
+    ],
+    "unquote_text": [
+      1
+    ],
+    "url_decode": [
+      1
+    ],
+    "url_encode": [
+      1
+    ],
+    "url_fragment": [
+      1
+    ],
+    "url_host": [
+      1
+    ],
+    "url_is_absolute": [
+      1
+    ],
+    "url_is_relative": [
+      1
+    ],
+    "url_join": [
+      2
+    ],
+    "url_normalize": [
+      1
+    ],
+    "url_origin": [
+      1
+    ],
+    "url_path": [
+      1
+    ],
+    "url_port": [
+      1
+    ],
+    "url_query": [
+      1
+    ],
+    "url_scheme": [
+      1
+    ],
+    "url_strip_fragment": [
+      1
+    ],
+    "uuid4": [
+      0
+    ],
+    "uuid7": [
+      0
+    ],
+    "uuid7_timestamp": [
+      1
+    ],
+    "uuid7_timestamp_ms": [
+      1
+    ],
+    "uuid_blob": [
+      1
+    ],
+    "uuid_str": [
+      1
+    ],
+    "uuid_to_bytes": [
+      1
+    ],
+    "uuid_version": [
+      1
+    ],
+    "var_pop": [
+      1
+    ],
+    "var_samp": [
+      1
+    ],
+    "variance": [
+      1
+    ],
+    "vec_add": [
+      2
+    ],
+    "vec_binary_hamming": [
+      2
+    ],
+    "vec_binary_pack": [
+      2
+    ],
+    "vec_center": [
+      1
+    ],
+    "vec_cosine": [
+      2
+    ],
+    "vec_covariance": [
+      2
+    ],
+    "vec_dim": [
+      1
+    ],
+    "vec_dot": [
+      2
+    ],
+    "vec_f32_decode": [
+      1
+    ],
+    "vec_f32_dot": [
+      2
+    ],
+    "vec_f32_encode": [
+      1
+    ],
+    "vec_int8_decode": [
+      1
+    ],
+    "vec_int8_dot": [
+      2
+    ],
+    "vec_int8_encode": [
+      1
+    ],
+    "vec_int8_l2": [
+      2
+    ],
+    "vec_l2": [
+      2
+    ],
+    "vec_manhattan": [
+      2
+    ],
+    "vec_metric": [
+      3
+    ],
+    "vec_norm": [
+      1
+    ],
+    "vec_normalize": [
+      1
+    ],
+    "vec_pearson": [
+      2
+    ],
+    "vec_quantize": [
+      2
+    ],
+    "vec_scale": [
+      2
+    ],
+    "vec_sub": [
+      2
+    ],
+    "vec_topk": [
+      3
+    ],
+    "vec_topk_l2": [
+      3
+    ],
+    "vincenty_distance": [
+      4
+    ],
+    "visible_width": [
+      1
+    ],
+    "week_number": [
+      1
+    ],
+    "weekday_name": [
+      1
+    ],
+    "weighted_choice": [
+      2
+    ],
+    "winsorized_mean": [
+      2
+    ],
+    "word_count": [
+      1
+    ],
+    "word_count_unicode": [
+      1
+    ],
+    "word_list": [
+      1
+    ],
+    "wrap_hard": [
+      2
+    ],
+    "wrap_text": [
+      2
+    ],
+    "xlsx_append_row": [
+      3
+    ],
+    "xlsx_cell_date": [
+      3
+    ],
+    "xlsx_cell_ref": [
+      4
+    ],
+    "xlsx_cell_type": [
+      3
+    ],
+    "xlsx_create": [
+      1
+    ],
+    "xlsx_create_dates": [
+      1
+    ],
+    "xlsx_create_sheets": [
+      1
+    ],
+    "xlsx_dimensions": [
+      1
+    ],
+    "xlsx_formula": [
+      3
+    ],
+    "xlsx_get": [
+      3
+    ],
+    "xlsx_is_xlsx": [
+      1
+    ],
+    "xlsx_merged_cells": [
+      2
+    ],
+    "xlsx_row": [
+      3
+    ],
+    "xlsx_set_cell": [
+      4
+    ],
+    "xlsx_set_row": [
+      4
+    ],
+    "xlsx_shared_strings": [
+      1
+    ],
+    "xlsx_sheet_names_count": [
+      1
+    ],
+    "xlsx_sheets": [
+      1
+    ],
+    "xlsx_to_json": [
+      2
+    ],
+    "xlsx_validate": [
+      1
+    ],
+    "xlsx_write_to_file": [
+      2
+    ],
+    "xml_attr": [
+      2
+    ],
+    "xml_cdata": [
+      1
+    ],
+    "xml_escape": [
+      1
+    ],
+    "xml_first_tag_text": [
+      2
+    ],
+    "xml_has_tag": [
+      2
+    ],
+    "xml_root": [
+      1
+    ],
+    "xml_strip_comments": [
+      1
+    ],
+    "xml_tag_text": [
+      2
+    ],
+    "xml_tags": [
+      1
+    ],
+    "xml_unescape": [
+      1
+    ],
+    "xml_well_formed": [
+      1
+    ],
+    "xor_hex": [
+      2
+    ],
+    "xor_unhex": [
+      2
+    ],
+    "xxh32": [
+      1
+    ],
+    "xxh32_agg": [
+      1
+    ],
+    "xxh3_128": [
+      1
+    ],
+    "xxh3_128_agg": [
+      1
+    ],
+    "xxh3_64": [
+      1
+    ],
+    "xxh3_64_agg": [
+      1
+    ],
+    "xxh64": [
+      1
+    ],
+    "xxh64_agg": [
+      1
+    ],
+    "xxhash32": [
+      1
+    ],
+    "yaml_array_len": [
+      2
+    ],
+    "yaml_get": [
+      2
+    ],
+    "yaml_keys": [
+      1
+    ],
+    "yaml_scalar_type": [
+      1
+    ],
+    "yaml_to_json": [
+      1
+    ],
+    "z85_decode": [
+      1
+    ],
+    "z85_encode": [
+      1
+    ],
+    "zero_width_strip": [
+      1
+    ],
+    "zip_add": [
+      3
+    ],
+    "zip_comment": [
+      1
+    ],
+    "zip_compress_ratio": [
+      1
+    ],
+    "zip_count": [
+      1
+    ],
+    "zip_create": [
+      1
+    ],
+    "zip_entries_json": [
+      1
+    ],
+    "zip_extract_all": [
+      1
+    ],
+    "zip_has": [
+      2
+    ],
+    "zip_list": [
+      1
+    ],
+    "zip_read": [
+      2
+    ],
+    "zip_remove": [
+      2
+    ],
+    "zip_rename": [
+      3
+    ],
+    "zip_size": [
+      2
+    ],
+    "zip_write_to_file": [
+      2
+    ],
+    "zlib_compress": [
+      1
+    ],
+    "zlib_compress_best": [
+      1
+    ],
+    "zlib_compress_fast": [
+      1
+    ],
+    "zlib_decompress": [
+      1
+    ],
+    "zscore": [
+      3
+    ]
+  }
+}

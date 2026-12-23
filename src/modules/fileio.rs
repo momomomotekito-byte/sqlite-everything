@@ -14,7 +14,7 @@
 //! between statements.
 
 use crate::util::{flags, s, int};
-use rusqlite::{functions::Context, types::Value, Connection, Result};
+use rusqlite::{functions::Context, types::{Value, ValueRef}, Connection, Result};
 use std::{
     fs::{self, File, OpenOptions},
     io::{Read, Write},
@@ -42,16 +42,44 @@ pub fn register(db: &Connection) -> Result<()> {
     db.create_scalar_function("delete_file", 1, flags(), |ctx| {
         Ok(delete_file(&s(&ctx, 0)?))
     })?;
+    // sqlean-compatible aliases, inside this opt-in feature only.
+    db.create_scalar_function("readfile", 1, flags(), |ctx| Ok(read_file(&s(&ctx, 0)?)))?;
+    db.create_scalar_function("writefile", 2, flags(), |ctx| {
+        Ok(write_file(&s(&ctx, 0)?, &content(&ctx, 1)?))
+    })?;
+    db.create_scalar_function("mkdir", 1, flags(), |ctx| Ok(mkdir(&s(&ctx, 0)?)))?;
+    db.create_scalar_function("mkdir", 2, flags(), |ctx| {
+        let _mode = ctx.get::<Option<i64>>(1)?;
+        Ok(mkdir(&s(&ctx, 0)?))
+    })?;
+    db.create_scalar_function("symlink", 2, flags(), |ctx| {
+        Ok(symlink(&s(&ctx, 0)?, &s(&ctx, 1)?))
+    })?;
     Ok(())
+}
+
+/// Creates `path` and missing parents; returns 1 on success, NULL on failure.
+fn mkdir(path: &str) -> Option<i64> {
+    std::fs::create_dir_all(path).ok().map(|()| 1)
+}
+
+/// Creates a symbolic link at `link` pointing to `target`; 1 or NULL.
+fn symlink(target: &str, link: &str) -> Option<i64> {
+    #[cfg(windows)]
+    let created = std::os::windows::fs::symlink_file(target, link);
+    #[cfg(not(windows))]
+    let created = std::os::unix::fs::symlink(target, link);
+    created.ok().map(|()| 1)
 }
 
 /// Content argument as bytes: TEXT or BLOB directly, INTEGER as its decimal
 /// text (so `write_file(p, 42)` writes `"42"` without an explicit cast).
 fn content(ctx: &Context<'_>, i: usize) -> Result<Vec<u8>> {
-    match ctx.get::<Option<Vec<u8>>>(i) {
-        Ok(Some(bytes)) => Ok(bytes),
+    match ctx.get_raw(i) {
+        ValueRef::Text(text) => Ok(text.to_vec()),
+        ValueRef::Blob(bytes) => Ok(bytes.to_vec()),
         // NULL or a numeric value: `int` reports the error for NULL.
-        Ok(None) | Err(_) => Ok(int(ctx, i)?.to_string().into_bytes()),
+        _ => Ok(int(ctx, i)?.to_string().into_bytes()),
     }
 }
 

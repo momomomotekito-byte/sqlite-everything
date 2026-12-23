@@ -17,6 +17,7 @@ $Suites = @(
     "test_stats.py", "test_text.py", "test_time.py", "hnsw_storage.py",
     "col_store_vtab.py", "vector_vtab.py", "vector_scan.py", "ser_fmt_vectors.py",
     "sqlean_text.py", "sqlean_time.py", "sqlean_stats.py", "sqlean_hash.py", "sqlean_misc.py", "bson_codec.py", "bencode.py", "text_segment.py", "catalog.py", "comp_vfs.py", "enc_crypto.py", "enc_vfs.py",
+    "api_stability.py", "cross_validation.py", "determinism.py", "crash_recovery.py", "soak.py",
     "verify_doc_examples.py"
 )
 foreach ($Script in $Suites) {
