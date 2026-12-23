@@ -23,6 +23,8 @@ jobs:
     env:
       # The Windows console is cp1252; the suites print Japanese labels.
       PYTHONIOENCODING: utf-8
+      # Print the Python stack on a fatal signal (debugging the Linux crash).
+      PYTHONFAULTHANDLER: "1"
       PYTHON: python
     defaults:
       run:
