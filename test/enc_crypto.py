@@ -1,0 +1,296 @@
+"""enc_crypto モジュールの検証テスト。
+
+DLL を sqlite3 拡張としてロードし（HMAC の既知ベクタ用）、暗号プリミティブは
+同じ DLL が公開する C ABI ブリッジ経由で呼び出す。
+
+注意: `src/lib.rs` の init() はまだ enc_crypto::register() を呼んでいないため、
+SQL スカラー関数 (enc_*) は通常のビルドでは存在しない。存在する場合は追加で
+SQL 経由の往復・改ざん・誤ページ検証も実行し、無い場合は SKIP と表示する。
+
+使い方:
+    python test/enc_crypto.py <sqlite_everything.dll>
+"""
+
+import ctypes
+import hashlib
+import sqlite3
+import sys
+from ctypes import POINTER, c_char_p, c_size_t, c_ubyte, c_uint32
+
+DEFAULT_DLL = (
+    r"C:\Users\Administrator\AppData\Local\Temp\opencode"
+    r"\wasm-sub-enccrypto-target\release\sqlite_everything.dll"
+)
+
+TAG_LEN = 16
+KEY_LEN = 64
+
+
+# --------------------------------------------------------------------------
+# DLL ヘルパ
+# --------------------------------------------------------------------------
+
+
+class EncCrypto:
+    def __init__(self, path):
+        self.lib = ctypes.CDLL(path)
+
+        self.lib.sqlite_everything_enc_derive_key.argtypes = [
+            c_char_p, c_size_t, c_char_p, c_size_t, POINTER(c_ubyte)
+        ]
+        self.lib.sqlite_everything_enc_derive_key.restype = ctypes.c_int
+
+        for name in ("sqlite_everything_enc_encrypt_page",
+                     "sqlite_everything_enc_decrypt_page"):
+            fn = getattr(self.lib, name)
+            fn.argtypes = [
+                c_char_p, c_uint32, c_char_p, c_size_t, POINTER(c_ubyte), c_size_t
+            ]
+            fn.restype = ctypes.c_ssize_t
+
+        self.lib.sqlite_everything_enc_ctr_raw.argtypes = [
+            c_char_p, c_char_p, c_char_p, c_size_t, POINTER(c_ubyte), c_size_t
+        ]
+        self.lib.sqlite_everything_enc_ctr_raw.restype = ctypes.c_ssize_t
+
+    def derive_key(self, passphrase, salt):
+        out = (c_ubyte * KEY_LEN)()
+        rc = self.lib.sqlite_everything_enc_derive_key(
+            passphrase, len(passphrase), salt, len(salt), out
+        )
+        if rc != 0:
+            raise RuntimeError("derive_key failed")
+        return bytes(out)
+
+    def encrypt_page(self, key, page_no, data):
+        cap = TAG_LEN + len(data)
+        out = (c_ubyte * max(cap, 1))()
+        n = self.lib.sqlite_everything_enc_encrypt_page(
+            key, page_no, data, len(data), out, cap
+        )
+        if n < 0:
+            raise RuntimeError("encrypt_page failed")
+        return bytes(out[:n])
+
+    def decrypt_page(self, key, page_no, data):
+        cap = max(len(data), 1)
+        out = (c_ubyte * cap)()
+        n = self.lib.sqlite_everything_enc_decrypt_page(
+            key, page_no, data, len(data), out, cap
+        )
+        return None if n < 0 else bytes(out[:n])
+
+    def ctr_raw(self, key, iv, data):
+        out = (c_ubyte * max(len(data), 1))()
+        n = self.lib.sqlite_everything_enc_ctr_raw(
+            key, iv, data, len(data), out, len(data)
+        )
+        if n < 0:
+            raise RuntimeError("ctr_raw failed")
+        return bytes(out[:n])
+
+
+# --------------------------------------------------------------------------
+# テスト
+# --------------------------------------------------------------------------
+
+TESTS = []
+
+
+def test(fn):
+    TESTS.append(fn)
+    return fn
+
+
+def hx(s):
+    return bytes.fromhex(s)
+
+
+def load_sql(dll):
+    con = sqlite3.connect(":memory:")
+    con.enable_load_extension(True)
+    con.execute("select load_extension(?, ?)", (dll, "sqlite3_extension_init"))
+    # lib.rs の init() は enc_crypto::register を呼ばないため、モジュール自身が
+    # 公開するエントリポイントで enc_* SQL 関数を追加登録する。
+    try:
+        con.execute(
+            "select load_extension(?, ?)",
+            (dll, "sqlite_everything_enc_crypto_init"),
+        )
+    except sqlite3.OperationalError:
+        pass  # エントリポイントが無いビルドでは SQL テストを SKIP
+    return con
+
+
+def make_tests(enc, con):
+    @test
+    def nist_ctr_aes256_known_answer():
+        """NIST SP 800-38A F.5.5 CTR-AES256 の既知ベクタ"""
+        key = hx("603deb1015ca71be2b73aef0857d7781"
+                 "1f352c073b6108d72d9810a30914dff4")
+        iv = hx("f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff")
+        plaintext = hx(
+            "6bc1bee22e409f96e93d7e117393172a"
+            "ae2d8a571e03ac9c9eb76fac45af8e51"
+            "30c81c46a35ce411e5fbc1191a0a52ef"
+            "f69f2445df4f9b17ad2b417be66c3710"
+        )
+        expected = hx(
+            "601ec313775789a5b7a7f504bbf3d228"
+            "f443e3ca4d62b59aca84e990cacaf5c5"
+            "2b0930daa23de94ce87017ba2d84988d"
+            "dfc9c58db67aada613c2dd08457941a6"
+        )
+        got = enc.ctr_raw(key, iv, plaintext)
+        assert got == expected, f"expected {expected.hex()}, got {got.hex()}"
+        # 要件で明示された 2 ブロック目までを個別に確認
+        assert got[:16].hex() == "601ec313775789a5b7a7f504bbf3d228"
+        assert got[16:32].hex() == "f443e3ca4d62b59aca84e990cacaf5c5"
+
+    @test
+    def rfc4231_hmac_sha256_case_2():
+        """RFC 4231 Test Case 2 の HMAC-SHA256（SQL の hmac_sha256 経由）"""
+        got = con.execute(
+            "select hmac_sha256(?, ?)", ("Jefe", "what do ya want for nothing?")
+        ).fetchone()[0]
+        expected = ("5bdcc146bf60754e6a042426089575c7"
+                    "5a003f089d2739839dec58b964ec3843")
+        assert got == expected, f"expected {expected}, got {got}"
+
+    @test
+    def pbkdf2_matches_hashlib():
+        """PBKDF2-HMAC-SHA256 10 万回・64 バイト出力が hashlib と一致"""
+        for passphrase, salt in [
+            (b"correct horse battery staple", b"page salt"),
+            (b"", b""),
+            (b"password", b"salt"),
+        ]:
+            got = enc.derive_key(passphrase, salt)
+            expected = hashlib.pbkdf2_hmac(
+                "sha256", passphrase, salt, 100_000, dklen=KEY_LEN
+            )
+            assert got == expected, f"passphrase={passphrase!r} salt={salt!r}"
+
+    @test
+    def key_layout_is_stable():
+        """鍵導出は決定的で、salt が違えば鍵も違う"""
+        a = enc.derive_key(b"pass", b"salt")
+        b = enc.derive_key(b"pass", b"salt")
+        c = enc.derive_key(b"pass", b"other")
+        assert a == b
+        assert a != c
+
+    @test
+    def roundtrip_various_lengths():
+        """空平文・非 16 倍数・境界長・全ページ番号で往復"""
+        key = enc.derive_key(b"pass", b"salt")
+        for page in (0, 1, 7, 0xFFFFFFFF):
+            for length in (0, 1, 15, 16, 17, 31, 1000, 4096):
+                plaintext = bytes((i * 31 + 7) & 0xFF for i in range(length))
+                sealed = enc.encrypt_page(key, page, plaintext)
+                assert len(sealed) == TAG_LEN + length
+                assert enc.decrypt_page(key, page, sealed) == plaintext, (
+                    f"page={page} length={length}"
+                )
+
+    @test
+    def encryption_is_deterministic_and_page_bound():
+        """同一入力は同一出力、ページが違えば暗号文も違う"""
+        key = enc.derive_key(b"pass", b"salt")
+        data = b"same page content"
+        a = enc.encrypt_page(key, 10, data)
+        b = enc.encrypt_page(key, 10, data)
+        c = enc.encrypt_page(key, 11, data)
+        assert a == b
+        assert a[16:] != c[16:]
+
+    @test
+    def tampering_is_detected():
+        """1 ビット反転（タグ・暗号文の全ビット）で復号が None"""
+        key = enc.derive_key(b"pass", b"salt")
+        sealed = enc.encrypt_page(key, 42, b"page data that must stay intact")
+        for bit in range(len(sealed) * 8):
+            bad = bytearray(sealed)
+            bad[bit // 8] ^= 1 << (bit % 8)
+            assert enc.decrypt_page(key, 42, bytes(bad)) is None, f"bit {bit}"
+
+    @test
+    def wrong_page_is_rejected():
+        """誤ったページ番号では None"""
+        key = enc.derive_key(b"pass", b"salt")
+        sealed = enc.encrypt_page(key, 5, b"page five")
+        assert enc.decrypt_page(key, 6, sealed) is None
+        assert enc.decrypt_page(key, 5, sealed) == b"page five"
+
+    @test
+    def wrong_key_is_rejected():
+        """誤った鍵では None"""
+        key = enc.derive_key(b"pass", b"salt")
+        other = enc.derive_key(b"other", b"salt")
+        sealed = enc.encrypt_page(key, 1, b"secret page")
+        assert enc.decrypt_page(other, 1, sealed) is None
+
+    @test
+    def short_input_is_rejected():
+        """タグ長未満の入力は None"""
+        key = enc.derive_key(b"pass", b"salt")
+        for length in range(TAG_LEN):
+            assert enc.decrypt_page(key, 0, b"\x00" * length) is None
+
+    @test
+    def sql_scalars_if_registered():
+        """enc_* SQL 関数が登録されていれば SQL 経由でも検証（未接続なら SKIP）"""
+        try:
+            con.execute("select enc_derive_key('p', 's')").fetchone()
+        except sqlite3.OperationalError:
+            raise Skip("enc_* SQL 関数が未登録（lib.rs の init() 未接続）")
+        key_hex = con.execute("select enc_derive_key('p', 's')").fetchone()[0]
+        assert len(key_hex) == KEY_LEN * 2
+        sealed = con.execute(
+            "select enc_encrypt_page(?, 3, 'hello page')", (key_hex,)
+        ).fetchone()[0]
+        opened = con.execute(
+            "select enc_decrypt_page(?, 3, ?)", (key_hex, sealed)
+        ).fetchone()[0]
+        assert opened == "hello page"
+        assert con.execute(
+            "select enc_decrypt_page(?, 4, ?)", (key_hex, sealed)
+        ).fetchone()[0] is None
+        assert con.execute(
+            "select enc_decrypt_page(?, 3, 'zz')", (key_hex,)
+        ).fetchone()[0] is None
+
+
+class Skip(Exception):
+    pass
+
+
+def main():
+    dll = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_DLL
+    print(f"DLL: {dll}")
+    enc = EncCrypto(dll)
+    con = load_sql(dll)
+
+    make_tests(enc, con)
+
+    passed = failed = skipped = 0
+    for fn in TESTS:
+        name = fn.__name__
+        try:
+            fn()
+        except Skip as e:
+            skipped += 1
+            print(f"SKIP {name}: {e}")
+        except Exception as e:  # noqa: BLE001 - 失敗内容を必ず表示する
+            failed += 1
+            print(f"FAIL {name}: {e}")
+        else:
+            passed += 1
+            print(f"PASS {name}")
+
+    print(f"\n{passed} passed, {failed} failed, {skipped} skipped")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,1606 @@
+//! Encrypted VFS (`enc`): page-level encryption for SQLite database files.
+//!
+//! This implements the v1 design in `docs/design/encryption.md` on top of the
+//! primitives in [`crate::modules::enc_crypto`]:
+//!
+//! * a 4096-byte page with a 96-byte reserved trailer (IV + HMAC tag + file
+//!   header), AES-256-CTR for confidentiality and HMAC-SHA256 for integrity;
+//! * the header lives in the reserve of page 1 and carries the PBKDF2 salt;
+//! * rollback journals, sub-journals and temporary files are encrypted with a
+//!   CTR stream cipher behind a 64-byte plaintext prefix;
+//! * WAL is refused (`xShmMap` returns `SQLITE_READONLY` and opening a `-wal`
+//!   file fails with `SQLITE_CANTOPEN`).
+//!
+//! The VFS is registered as `enc` (non-default) and wraps the platform default
+//! VFS. The key is taken from the `key=` URI parameter
+//! (`file:db.sqlite?vfs=enc&key=secret`) with `SQLITE_ENC_KEY` as fallback.
+
+use std::collections::HashMap;
+use std::ffi::CStr;
+use std::os::raw::{c_char, c_int, c_void};
+use std::ptr;
+use std::sync::{Mutex, OnceLock};
+
+use aes::cipher::{KeyIvInit, StreamCipher, StreamCipherSeek};
+use hmac::{Hmac, KeyInit, Mac};
+use rusqlite::ffi::{
+    self, sqlite3_file, sqlite3_int64, sqlite3_io_methods, sqlite3_vfs, SQLITE_OK,
+};
+use rusqlite::Connection;
+use sha2::Sha256;
+
+use crate::modules::enc_crypto;
+
+type Aes256Ctr = ctr::Ctr128BE<aes::Aes256>;
+type HmacSha256 = Hmac<Sha256>;
+
+// ---------------------------------------------------------------------------
+// Format constants
+// ---------------------------------------------------------------------------
+
+/// Physical/logical page size (v1 is fixed at 4096).
+const PAGE_SIZE: usize = 4096;
+/// Bytes of each page reserved for the codec (IV, tag, header).
+const RESERVE: usize = 96;
+/// Encrypted payload length: exactly 250 AES blocks.
+const PAYLOAD: usize = PAGE_SIZE - RESERVE; // 4000
+/// Offset of the 48-byte file header inside the reserve (page 1 only).
+const HEADER_OFF: usize = PAYLOAD; // 4000
+const HEADER_LEN: usize = 48;
+/// Offset of the 16-byte CTR IV inside the reserve.
+const IV_OFF: usize = HEADER_OFF + HEADER_LEN; // 4048
+/// Offset of the 32-byte HMAC tag inside the reserve.
+const TAG_OFF: usize = IV_OFF + 16; // 4064
+
+const MAGIC: &[u8; 8] = b"SQE1ENCR";
+const FORMAT_VERSION: u16 = 1;
+const KDF_ID_PBKDF2_SHA256: u8 = 1;
+const CIPHER_ID_AES256_CTR: u8 = 1;
+const MIN_ITERATIONS: u32 = 100_000;
+const MAX_ITERATIONS: u32 = 10_000_000;
+
+/// Plaintext prefix of an encrypted stream file (journal/temp).
+const STREAM_PREFIX: usize = 64;
+const STREAM_MAGIC: &[u8; 8] = b"SQE1JRNL";
+const STREAM_NONCE_OFF: usize = 12;
+const STREAM_NONCE_LEN: usize = 16;
+/// Domain-separation salt for journal/temp stream keys.
+const STREAM_KDF_SALT: &[u8] = b"SQE1 stream key v1";
+
+/// Name the VFS is registered under.
+static VFS_NAME: &[u8] = b"enc\0";
+
+// ---------------------------------------------------------------------------
+// Key sources and keyring
+// ---------------------------------------------------------------------------
+
+/// How the user supplied the key: a passphrase or a raw 64-byte master key.
+#[derive(Clone)]
+enum KeySource {
+    Passphrase(Vec<u8>),
+    Raw([u8; enc_crypto::MASTER_KEY_LEN]),
+}
+
+impl Drop for KeySource {
+    fn drop(&mut self) {
+        // Best-effort zeroization (the compiler may elide it; `zeroize` is an
+        // open design question, see docs/design/encryption.md appendix B).
+        match self {
+            KeySource::Passphrase(bytes) => bytes.fill(0),
+            KeySource::Raw(key) => key.fill(0),
+        }
+    }
+}
+
+impl KeySource {
+    fn derive(&self, salt: &[u8]) -> [u8; enc_crypto::MASTER_KEY_LEN] {
+        match self {
+            KeySource::Passphrase(pass) => enc_crypto::derive_key(pass, salt),
+            KeySource::Raw(key) => *key,
+        }
+    }
+}
+
+struct KeyRing {
+    entries: HashMap<String, KeySource>,
+    last: Option<KeySource>,
+}
+
+fn keyring() -> &'static Mutex<KeyRing> {
+    static KEYRING: OnceLock<Mutex<KeyRing>> = OnceLock::new();
+    KEYRING.get_or_init(|| {
+        Mutex::new(KeyRing {
+            entries: HashMap::new(),
+            last: None,
+        })
+    })
+}
+
+fn keyring_insert(path: &str, source: KeySource) {
+    let mut ring = match keyring().lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    ring.entries.insert(normalize_path(path), source.clone());
+    ring.last = Some(source);
+}
+
+/// Finds the key for a file. Journal/sub-journal names are the main database
+/// path plus a suffix, so a longest-prefix match is used. Temporary files fall
+/// back to the most recently used key.
+fn keyring_lookup(path: &str) -> Option<KeySource> {
+    let ring = match keyring().lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    let needle = normalize_path(path);
+    if let Some(source) = ring.entries.get(&needle) {
+        return Some(source.clone());
+    }
+    let mut best: Option<(&String, &KeySource)> = None;
+    for (name, source) in &ring.entries {
+        if needle.starts_with(name.as_str())
+            && best.map_or(true, |(current, _)| name.len() > current.len())
+        {
+            best = Some((name, source));
+        }
+    }
+    best.map(|(_, source)| source.clone())
+        .or_else(|| ring.last.clone())
+}
+
+fn normalize_path(path: &str) -> String {
+    path.replace('/', "\\").to_ascii_lowercase()
+}
+
+fn env_key() -> Option<String> {
+    std::env::var("SQLITE_ENC_KEY").ok()
+}
+
+/// Parses `key=`. A 128-hex-digit value (optionally prefixed with `hex:`) is a
+/// raw 64-byte master key; anything else is a UTF-8 passphrase.
+fn parse_key(text: &str) -> KeySource {
+    let trimmed = text.trim();
+    let candidate = trimmed
+        .strip_prefix("hex:")
+        .or_else(|| trimmed.strip_prefix("HEX:"))
+        .unwrap_or(trimmed);
+    if let Some(key) = decode_raw_key(candidate) {
+        return KeySource::Raw(key);
+    }
+    KeySource::Passphrase(trimmed.as_bytes().to_vec())
+}
+
+fn decode_raw_key(text: &str) -> Option<[u8; enc_crypto::MASTER_KEY_LEN]> {
+    if text.len() != enc_crypto::MASTER_KEY_LEN * 2 {
+        return None;
+    }
+    let bytes = hex::decode(text).ok()?;
+    bytes.try_into().ok()
+}
+
+// ---------------------------------------------------------------------------
+// Per-file state
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// SQLite database file: paged authenticated encryption.
+    MainDb,
+    /// Journal / sub-journal / temporary file: CTR stream with a prefix.
+    Stream,
+}
+
+struct StreamState {
+    nonce: [u8; STREAM_NONCE_LEN],
+    prefix_ready: bool,
+    read_since_open: bool,
+}
+
+struct State {
+    key_source: Option<KeySource>,
+    key: Option<[u8; enc_crypto::MASTER_KEY_LEN]>,
+    salt: Option<[u8; 16]>,
+    header: [u8; HEADER_LEN],
+    header_ready: bool,
+    stream: Option<StreamState>,
+}
+
+impl Drop for State {
+    fn drop(&mut self) {
+        // Best-effort zeroization on close.
+        if let Some(key) = self.key.as_mut() {
+            key.fill(0);
+        }
+        if let Some(salt) = self.salt.as_mut() {
+            salt.fill(0);
+        }
+        if let Some(stream) = self.stream.as_mut() {
+            stream.nonce.fill(0);
+        }
+    }
+}
+
+/// Our `sqlite3_file`: SQLite's view (methods table) followed by a pointer to
+/// the private state. The wrapped file lives in its own heap allocation.
+#[repr(C)]
+struct EncFile {
+    base: sqlite3_file,
+    inner: *mut Inner,
+}
+
+struct Inner {
+    /// 8-byte aligned storage for the wrapped VFS's `sqlite3_file`. Only ever
+    /// accessed through `base_file`, but it must stay alive while open.
+    _storage: Box<[u64]>,
+    base_file: *mut sqlite3_file,
+    base_vfs: *mut sqlite3_vfs,
+    kind: Kind,
+    state: Mutex<State>,
+}
+
+impl Inner {
+    fn base_methods(&self) -> &'static sqlite3_io_methods {
+        // SAFETY: `base_file` was successfully opened by the wrapped VFS, and
+        // the methods table it points at is owned by SQLite for the process
+        // lifetime.
+        unsafe { &*(*self.base_file).pMethods }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Low-level wrapped-VFS access
+// ---------------------------------------------------------------------------
+
+fn base_vfs(vfs: *mut sqlite3_vfs) -> *mut sqlite3_vfs {
+    // SAFETY: `vfs` is the VFS instance registered by `register()`; its
+    // pAppData is the wrapped default VFS, valid for the process lifetime.
+    unsafe { (*vfs).pAppData as *mut sqlite3_vfs }
+}
+
+fn base_methods_of(base: *mut sqlite3_vfs) -> &'static sqlite3_vfs {
+    // SAFETY: `base` is the wrapped default VFS; it lives for the process
+    // lifetime and SQLite never mutates it after startup.
+    unsafe { &*base }
+}
+
+fn base_read(inner: &Inner, buf: &mut [u8], offset: u64) -> c_int {
+    let methods = inner.base_methods();
+    match methods.xRead {
+        // SAFETY: the buffer is valid for `len` bytes and the offset fits.
+        Some(read) => unsafe {
+            read(
+                inner.base_file,
+                buf.as_mut_ptr() as *mut c_void,
+                buf.len() as c_int,
+                offset as sqlite3_int64,
+            )
+        },
+        None => ffi::SQLITE_IOERR_READ,
+    }
+}
+
+fn base_write(inner: &Inner, buf: &[u8], offset: u64) -> c_int {
+    let methods = inner.base_methods();
+    match methods.xWrite {
+        // SAFETY: the buffer is valid for `len` bytes and the offset fits.
+        Some(write) => unsafe {
+            write(
+                inner.base_file,
+                buf.as_ptr() as *const c_void,
+                buf.len() as c_int,
+                offset as sqlite3_int64,
+            )
+        },
+        None => ffi::SQLITE_IOERR_WRITE,
+    }
+}
+
+fn base_truncate(inner: &Inner, size: u64) -> c_int {
+    let methods = inner.base_methods();
+    match methods.xTruncate {
+        // SAFETY: valid file handle and size.
+        Some(truncate) => unsafe { truncate(inner.base_file, size as sqlite3_int64) },
+        None => ffi::SQLITE_IOERR_TRUNCATE,
+    }
+}
+
+fn base_file_size(inner: &Inner) -> Result<u64, c_int> {
+    let methods = inner.base_methods();
+    let mut size: sqlite3_int64 = 0;
+    let rc = match methods.xFileSize {
+        // SAFETY: `size` is a valid out pointer.
+        Some(file_size) => unsafe { file_size(inner.base_file, &mut size) },
+        None => ffi::SQLITE_IOERR_FSTAT,
+    };
+    if rc == SQLITE_OK {
+        Ok(size as u64)
+    } else {
+        Err(rc)
+    }
+}
+
+fn base_sync(inner: &Inner, flags: c_int) -> c_int {
+    let methods = inner.base_methods();
+    match methods.xSync {
+        // SAFETY: valid file handle.
+        Some(sync) => unsafe { sync(inner.base_file, flags) },
+        None => ffi::SQLITE_IOERR_FSYNC,
+    }
+}
+
+fn read_exact_at(inner: &Inner, buf: &mut [u8], offset: u64) -> Result<(), c_int> {
+    let rc = base_read(inner, buf, offset);
+    if rc == SQLITE_OK {
+        Ok(())
+    } else if rc == ffi::SQLITE_IOERR_SHORT_READ {
+        Err(ffi::SQLITE_CORRUPT)
+    } else {
+        Err(rc)
+    }
+}
+
+/// Fills `out` from the wrapped VFS's OS randomness source. Returns false when
+/// no randomness is available (callers must then refuse to write).
+fn random_bytes(inner: &Inner, out: &mut [u8]) -> bool {
+    if out.is_empty() {
+        return true;
+    }
+    let base = inner.base_vfs;
+    match base_methods_of(base).xRandomness {
+        // SAFETY: `out` is valid for its length.
+        Some(randomness) => unsafe {
+            randomness(base, out.len() as c_int, out.as_mut_ptr() as *mut c_char)
+                == out.len() as c_int
+        },
+        None => false,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Crypto helpers
+// ---------------------------------------------------------------------------
+
+fn ctr_xor(key: &[u8; 32], iv: &[u8; 16], data: &mut [u8]) {
+    let mut cipher = Aes256Ctr::new(key.into(), iv.into());
+    cipher.apply_keystream(data);
+}
+
+fn ctr_xor_at(key: &[u8; 32], nonce: &[u8; 16], offset: u64, data: &mut [u8]) {
+    let mut cipher = Aes256Ctr::new(key.into(), nonce.into());
+    cipher.seek(offset);
+    cipher.apply_keystream(data);
+}
+
+fn page_mac(
+    mac_key: &[u8],
+    page_no: u64,
+    iv: &[u8; 16],
+    ciphertext: &[u8],
+    header: Option<&[u8]>,
+) -> [u8; 32] {
+    let mut mac = HmacSha256::new_from_slice(mac_key).expect("HMAC accepts any key length");
+    mac.update(b"SQE1");
+    mac.update(&page_no.to_le_bytes());
+    mac.update(iv);
+    mac.update(ciphertext);
+    if let Some(header) = header {
+        mac.update(header);
+    }
+    mac.finalize().into_bytes().into()
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    std::hint::black_box(diff) == 0
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for &byte in data {
+        crc ^= byte as u32;
+        for _ in 0..8 {
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    !crc
+}
+
+fn build_header(salt: &[u8; 16]) -> [u8; HEADER_LEN] {
+    let mut header = [0u8; HEADER_LEN];
+    header[..8].copy_from_slice(MAGIC);
+    header[8..10].copy_from_slice(&FORMAT_VERSION.to_le_bytes());
+    header[10..12].copy_from_slice(&0u16.to_le_bytes()); // no 16-byte tags
+    header[12] = KDF_ID_PBKDF2_SHA256;
+    header[13] = CIPHER_ID_AES256_CTR;
+    header[16..20].copy_from_slice(&enc_crypto::PBKDF2_ITERATIONS.to_le_bytes());
+    header[20..36].copy_from_slice(salt);
+    let crc = crc32(&header[..44]);
+    header[44..48].copy_from_slice(&crc.to_le_bytes());
+    header
+}
+
+// ---------------------------------------------------------------------------
+// Main database: authenticated pages
+// ---------------------------------------------------------------------------
+
+fn read_main(inner: &Inner, state: &mut State, buf: &mut [u8], offset: u64) -> c_int {
+    if buf.is_empty() {
+        return SQLITE_OK;
+    }
+    let size = match base_file_size(inner) {
+        Ok(size) => size,
+        Err(rc) => return rc,
+    };
+    if size % PAGE_SIZE as u64 != 0 {
+        return ffi::SQLITE_CORRUPT;
+    }
+    let mut done = 0usize;
+    let mut short = false;
+    while done < buf.len() {
+        let absolute = offset + done as u64;
+        let page_index = absolute / PAGE_SIZE as u64;
+        let page_offset = (absolute % PAGE_SIZE as u64) as usize;
+        let n = (buf.len() - done).min(PAGE_SIZE - page_offset);
+        if page_index * PAGE_SIZE as u64 >= size {
+            buf[done..done + n].fill(0);
+            done += n;
+            short = true;
+            continue;
+        }
+        let page = match read_page(inner, state, page_index + 1) {
+            Ok(page) => page,
+            Err(rc) => return rc,
+        };
+        buf[done..done + n].copy_from_slice(&page[page_offset..page_offset + n]);
+        done += n;
+    }
+    if short {
+        ffi::SQLITE_IOERR_SHORT_READ
+    } else {
+        SQLITE_OK
+    }
+}
+
+fn read_page(inner: &Inner, state: &mut State, page_no: u64) -> Result<[u8; PAGE_SIZE], c_int> {
+    let mut physical = [0u8; PAGE_SIZE];
+    read_exact_at(inner, &mut physical, (page_no - 1) * PAGE_SIZE as u64)?;
+    if page_no == 1 {
+        load_header(state, &physical)?;
+    }
+    let key = state.key.as_ref().ok_or(ffi::SQLITE_AUTH)?;
+    let iv: [u8; 16] = physical[IV_OFF..IV_OFF + 16]
+        .try_into()
+        .expect("16-byte IV slice");
+    let tag = &physical[TAG_OFF..TAG_OFF + 32];
+    let ciphertext = &physical[..PAYLOAD];
+    let header = if page_no == 1 {
+        Some(&state.header[..])
+    } else {
+        None
+    };
+    let expected = page_mac(&key[32..], page_no, &iv, ciphertext, header);
+    // Constant-time comparison.
+    if !constant_time_eq(&expected, tag) {
+        return Err(ffi::SQLITE_NOTADB);
+    }
+    let mut page = [0u8; PAGE_SIZE];
+    page[..PAYLOAD].copy_from_slice(ciphertext);
+    ctr_xor(
+        key[..32].try_into().expect("32-byte AES key"),
+        &iv,
+        &mut page[..PAYLOAD],
+    );
+    if page_no == 1 {
+        // The decrypted page must be a real SQLite database header using the
+        // page size and reserve this codec requires.
+        if &page[..16] != b"SQLite format 3\0" {
+            return Err(ffi::SQLITE_NOTADB);
+        }
+        let page_size = u16::from_be_bytes([page[16], page[17]]) as usize;
+        if page_size != PAGE_SIZE || page[20] as usize != RESERVE {
+            return Err(ffi::SQLITE_NOTADB);
+        }
+        // WAL databases (read version 2) are not supported in v1.
+        if page[19] > 1 || page[18] > 1 {
+            return Err(ffi::SQLITE_CANTOPEN);
+        }
+    }
+    Ok(page)
+}
+
+fn load_header(state: &mut State, physical: &[u8; PAGE_SIZE]) -> Result<(), c_int> {
+    if state.header_ready {
+        return Ok(());
+    }
+    let header: [u8; HEADER_LEN] = physical[HEADER_OFF..HEADER_OFF + HEADER_LEN]
+        .try_into()
+        .expect("48-byte header slice");
+    if &header[..8] != MAGIC {
+        return Err(ffi::SQLITE_NOTADB);
+    }
+    let version = u16::from_le_bytes([header[8], header[9]]);
+    if version != FORMAT_VERSION {
+        return Err(ffi::SQLITE_NOTADB);
+    }
+    let flags = u16::from_le_bytes([header[10], header[11]]);
+    if flags & !1 != 0 {
+        return Err(ffi::SQLITE_NOTADB);
+    }
+    if header[12] != KDF_ID_PBKDF2_SHA256 || header[13] != CIPHER_ID_AES256_CTR {
+        return Err(ffi::SQLITE_NOTADB);
+    }
+    let iterations = u32::from_le_bytes([header[16], header[17], header[18], header[19]]);
+    if !(MIN_ITERATIONS..=MAX_ITERATIONS).contains(&iterations) {
+        return Err(ffi::SQLITE_NOTADB);
+    }
+    let stored_crc = u32::from_le_bytes([header[44], header[45], header[46], header[47]]);
+    if crc32(&header[..44]) != stored_crc {
+        return Err(ffi::SQLITE_NOTADB);
+    }
+    let mut salt = [0u8; 16];
+    salt.copy_from_slice(&header[20..36]);
+    let source = state.key_source.as_ref().ok_or(ffi::SQLITE_AUTH)?;
+    let key = source.derive(&salt);
+    state.key = Some(key);
+    state.salt = Some(salt);
+    state.header = header;
+    state.header_ready = true;
+    Ok(())
+}
+
+fn write_main(inner: &Inner, state: &mut State, data: &[u8], offset: u64) -> c_int {
+    if data.is_empty() {
+        return SQLITE_OK;
+    }
+    let mut size = match base_file_size(inner) {
+        Ok(size) => size,
+        Err(rc) => return rc,
+    };
+    if size % PAGE_SIZE as u64 != 0 {
+        return ffi::SQLITE_CORRUPT;
+    }
+    let mut done = 0usize;
+    while done < data.len() {
+        let absolute = offset + done as u64;
+        let page_index = absolute / PAGE_SIZE as u64;
+        let page_offset = (absolute % PAGE_SIZE as u64) as usize;
+        let n = (data.len() - done).min(PAGE_SIZE - page_offset);
+        let page_no = page_index + 1;
+        // SQLite may write pages out of order. A write past EOF extends the
+        // file, so seal the skipped pages first: a raw hole would have no page
+        // MAC and could never be read back.
+        while (size / PAGE_SIZE as u64) < page_index {
+            let missing = (size / PAGE_SIZE as u64) + 1;
+            if let Err(rc) = seal_and_write(inner, state, missing, &[0u8; PAGE_SIZE]) {
+                return rc;
+            }
+            size += PAGE_SIZE as u64;
+        }
+        let mut page = if (page_index * PAGE_SIZE as u64) < size {
+            match read_page(inner, state, page_no) {
+                Ok(page) => page,
+                Err(rc) => return rc,
+            }
+        } else {
+            [0u8; PAGE_SIZE]
+        };
+        // Only the payload belongs to SQLite; the reserve is ours.
+        if page_offset < PAYLOAD {
+            let copy = n.min(PAYLOAD - page_offset);
+            page[page_offset..page_offset + copy]
+                .copy_from_slice(&data[done..done + copy]);
+        }
+        if let Err(rc) = seal_and_write(inner, state, page_no, &page) {
+            return rc;
+        }
+        done += n;
+    }
+    SQLITE_OK
+}
+
+fn ensure_key_for_write(inner: &Inner, state: &mut State) -> Result<(), c_int> {
+    if state.key.is_some() {
+        return Ok(());
+    }
+    let size = base_file_size(inner)?;
+    if size >= PAGE_SIZE as u64 {
+        let mut page1 = [0u8; PAGE_SIZE];
+        read_exact_at(inner, &mut page1, 0)?;
+        load_header(state, &page1)
+    } else {
+        let source = state.key_source.as_ref().ok_or(ffi::SQLITE_AUTH)?;
+        let mut salt = [0u8; 16];
+        if !random_bytes(inner, &mut salt) {
+            return Err(ffi::SQLITE_IOERR_WRITE);
+        }
+        let key = source.derive(&salt);
+        state.salt = Some(salt);
+        state.header = build_header(&salt);
+        state.header_ready = true;
+        state.key = Some(key);
+        Ok(())
+    }
+}
+
+fn seal_and_write(
+    inner: &Inner,
+    state: &mut State,
+    page_no: u64,
+    page: &[u8; PAGE_SIZE],
+) -> Result<(), c_int> {
+    if page_no == 1 && (page[18] > 1 || page[19] > 1) {
+        // Refuse to switch the database into WAL mode: v1 does not support it.
+        return Err(ffi::SQLITE_READONLY);
+    }
+    ensure_key_for_write(inner, state)?;
+    let key = state.key.as_ref().ok_or(ffi::SQLITE_AUTH)?;
+    let mut iv = [0u8; 16];
+    if !random_bytes(inner, &mut iv) {
+        return Err(ffi::SQLITE_IOERR_WRITE);
+    }
+    let mut physical = [0u8; PAGE_SIZE];
+    physical[..PAYLOAD].copy_from_slice(&page[..PAYLOAD]);
+    ctr_xor(
+        key[..32].try_into().expect("32-byte AES key"),
+        &iv,
+        &mut physical[..PAYLOAD],
+    );
+    if page_no == 1 {
+        physical[HEADER_OFF..HEADER_OFF + HEADER_LEN].copy_from_slice(&state.header);
+    }
+    physical[IV_OFF..IV_OFF + 16].copy_from_slice(&iv);
+    let header = if page_no == 1 {
+        Some(&state.header[..])
+    } else {
+        None
+    };
+    let tag = page_mac(&key[32..], page_no, &iv, &physical[..PAYLOAD], header);
+    physical[TAG_OFF..TAG_OFF + 32].copy_from_slice(&tag);
+    let rc = base_write(inner, &physical, (page_no - 1) * PAGE_SIZE as u64);
+    if rc == SQLITE_OK {
+        Ok(())
+    } else {
+        Err(rc)
+    }
+}
+
+/// A valid, empty SQLite database page 1 that already carries the 96-byte
+/// reserve this codec needs.
+///
+/// SQLite only learns about a non-zero reserve from the database header (or
+/// from an explicit `SQLITE_FCNTL_RESERVE_BYTES` request). Seeding a new file
+/// with this page makes the reserve effective from the very first connection,
+/// without the application having to request it.
+fn empty_db_page() -> [u8; PAGE_SIZE] {
+    let mut page = [0u8; PAGE_SIZE];
+    page[..16].copy_from_slice(b"SQLite format 3\0");
+    page[16..18].copy_from_slice(&(PAGE_SIZE as u16).to_be_bytes());
+    page[18] = 1; // legacy write version
+    page[19] = 1; // legacy read version
+    page[20] = RESERVE as u8;
+    page[21] = 64; // maximum embedded payload fraction
+    page[22] = 32; // minimum embedded payload fraction
+    page[23] = 32; // leaf payload fraction
+    page[24..28].copy_from_slice(&1u32.to_be_bytes()); // file change counter
+    page[28..32].copy_from_slice(&1u32.to_be_bytes()); // database size in pages
+    page[44..48].copy_from_slice(&4u32.to_be_bytes()); // schema format number
+    page[56..60].copy_from_slice(&1u32.to_be_bytes()); // UTF-8 text encoding
+    page[92..96].copy_from_slice(&1u32.to_be_bytes()); // version-valid-for
+    // B-tree header of page 1: empty leaf table page.
+    page[100] = 0x0D;
+    page[105..107].copy_from_slice(&((PAGE_SIZE - RESERVE) as u16).to_be_bytes());
+    page
+}
+
+fn truncate_main(inner: &Inner, state: &mut State, size: u64) -> c_int {
+    if size % PAGE_SIZE as u64 != 0 {
+        return ffi::SQLITE_IOERR_TRUNCATE;
+    }
+    let rc = base_truncate(inner, size);
+    if rc == SQLITE_OK && size == 0 {
+        // The file (and therefore the salt) is gone; the next write starts a
+        // fresh header and re-derives the key.
+        state.header_ready = false;
+        state.header = [0u8; HEADER_LEN];
+        state.salt = None;
+        state.key = None;
+    }
+    rc
+}
+
+// ---------------------------------------------------------------------------
+// Stream files: journals, sub-journals and temporary databases
+// ---------------------------------------------------------------------------
+
+fn stream_state(state: &mut State) -> &mut StreamState {
+    state.stream.get_or_insert_with(|| StreamState {
+        nonce: [0u8; STREAM_NONCE_LEN],
+        prefix_ready: false,
+        read_since_open: false,
+    })
+}
+
+fn ensure_stream_key(inner: &Inner, state: &mut State) -> Result<(), c_int> {
+    if state.key.is_some() {
+        return Ok(());
+    }
+    let key = match state.key_source.as_ref() {
+        Some(source) => source.derive(STREAM_KDF_SALT),
+        None => {
+            // Temporary file without any key source: a per-file random key is
+            // enough because the file never outlives the process.
+            let mut key = [0u8; enc_crypto::MASTER_KEY_LEN];
+            if !random_bytes(inner, &mut key) {
+                return Err(ffi::SQLITE_IOERR_WRITE);
+            }
+            key
+        }
+    };
+    state.key = Some(key);
+    Ok(())
+}
+
+fn write_stream_prefix(inner: &Inner, nonce: &[u8; STREAM_NONCE_LEN]) -> Result<(), c_int> {
+    let mut prefix = [0u8; STREAM_PREFIX];
+    prefix[..8].copy_from_slice(STREAM_MAGIC);
+    prefix[8..10].copy_from_slice(&1u16.to_le_bytes());
+    prefix[STREAM_NONCE_OFF..STREAM_NONCE_OFF + STREAM_NONCE_LEN].copy_from_slice(nonce);
+    let rc = base_write(inner, &prefix, 0);
+    if rc == SQLITE_OK {
+        Ok(())
+    } else {
+        Err(rc)
+    }
+}
+
+fn parse_stream_prefix(inner: &Inner, state: &mut State) -> Result<(), c_int> {
+    let size = base_file_size(inner)?;
+    if size < STREAM_PREFIX as u64 {
+        return Err(ffi::SQLITE_NOTADB);
+    }
+    let mut prefix = [0u8; STREAM_PREFIX];
+    read_exact_at(inner, &mut prefix, 0)?;
+    if &prefix[..8] != STREAM_MAGIC {
+        return Err(ffi::SQLITE_NOTADB);
+    }
+    let version = u16::from_le_bytes([prefix[8], prefix[9]]);
+    if version != 1 {
+        return Err(ffi::SQLITE_NOTADB);
+    }
+    let stream = stream_state(state);
+    stream
+        .nonce
+        .copy_from_slice(&prefix[STREAM_NONCE_OFF..STREAM_NONCE_OFF + STREAM_NONCE_LEN]);
+    stream.prefix_ready = true;
+    Ok(())
+}
+
+fn read_stream(inner: &Inner, state: &mut State, buf: &mut [u8], offset: u64) -> c_int {
+    if buf.is_empty() {
+        return SQLITE_OK;
+    }
+    let size = match base_file_size(inner) {
+        Ok(size) => size,
+        Err(rc) => return rc,
+    };
+    if size < STREAM_PREFIX as u64 {
+        buf.fill(0);
+        return ffi::SQLITE_IOERR_SHORT_READ;
+    }
+    if !stream_state(state).prefix_ready {
+        if let Err(rc) = parse_stream_prefix(inner, state) {
+            return rc;
+        }
+    }
+    let logical = size - STREAM_PREFIX as u64;
+    let available = if offset < logical {
+        (buf.len() as u64).min(logical - offset) as usize
+    } else {
+        0
+    };
+    if available > 0 {
+        let mut data = vec![0u8; available];
+        if let Err(rc) = read_exact_at(inner, &mut data, offset + STREAM_PREFIX as u64) {
+            return rc;
+        }
+        if let Err(rc) = ensure_stream_key(inner, state) {
+            return rc;
+        }
+        let nonce = stream_state(state).nonce;
+        let key = state.key.as_ref().expect("key set above");
+        ctr_xor_at(
+            key[..32].try_into().expect("32-byte AES key"),
+            &nonce,
+            offset,
+            &mut data,
+        );
+        buf[..available].copy_from_slice(&data);
+    }
+    buf[available..].fill(0);
+    stream_state(state).read_since_open = true;
+    if available < buf.len() {
+        ffi::SQLITE_IOERR_SHORT_READ
+    } else {
+        SQLITE_OK
+    }
+}
+
+fn write_stream(inner: &Inner, state: &mut State, data: &[u8], offset: u64) -> c_int {
+    if data.is_empty() {
+        return SQLITE_OK;
+    }
+    let size = match base_file_size(inner) {
+        Ok(size) => size,
+        Err(rc) => return rc,
+    };
+    // Decide on the prefix exactly once per opened file. A brand-new file, or
+    // a reused (PERSIST) journal that has not been read yet, gets a fresh
+    // nonce; later writes must keep it or earlier data becomes unreadable.
+    if !stream_state(state).prefix_ready {
+        if size >= STREAM_PREFIX as u64 {
+            if let Err(rc) = parse_stream_prefix(inner, state) {
+                return rc;
+            }
+            if !stream_state(state).read_since_open {
+                let mut nonce = [0u8; STREAM_NONCE_LEN];
+                if !random_bytes(inner, &mut nonce) {
+                    return ffi::SQLITE_IOERR_WRITE;
+                }
+                if let Err(rc) = write_stream_prefix(inner, &nonce) {
+                    return rc;
+                }
+                stream_state(state).nonce = nonce;
+            }
+        } else {
+            let mut nonce = [0u8; STREAM_NONCE_LEN];
+            if !random_bytes(inner, &mut nonce) {
+                return ffi::SQLITE_IOERR_WRITE;
+            }
+            if let Err(rc) = write_stream_prefix(inner, &nonce) {
+                return rc;
+            }
+            stream_state(state).nonce = nonce;
+        }
+        stream_state(state).prefix_ready = true;
+    }
+    if let Err(rc) = ensure_stream_key(inner, state) {
+        return rc;
+    }
+    let nonce = stream_state(state).nonce;
+    let key = state.key.as_ref().expect("key set above");
+    let mut buf = data.to_vec();
+    ctr_xor_at(
+        key[..32].try_into().expect("32-byte AES key"),
+        &nonce,
+        offset,
+        &mut buf,
+    );
+    base_write(inner, &buf, offset + STREAM_PREFIX as u64)
+}
+
+fn truncate_stream(inner: &Inner, state: &mut State, size: u64) -> c_int {
+    if size == 0 {
+        let rc = base_truncate(inner, 0);
+        if rc == SQLITE_OK {
+            state.stream = None;
+        }
+        return rc;
+    }
+    let physical = base_file_size(inner);
+    match physical {
+        Ok(current) if current >= STREAM_PREFIX as u64 => {}
+        Ok(_) => {
+            let mut nonce = stream_state(state).nonce;
+            if !stream_state(state).prefix_ready {
+                if !random_bytes(inner, &mut nonce) {
+                    return ffi::SQLITE_IOERR_WRITE;
+                }
+                stream_state(state).nonce = nonce;
+            }
+            if let Err(rc) = write_stream_prefix(inner, &nonce) {
+                return rc;
+            }
+            stream_state(state).prefix_ready = true;
+        }
+        Err(rc) => return rc,
+    }
+    base_truncate(inner, size + STREAM_PREFIX as u64)
+}
+
+fn file_size_stream(inner: &Inner) -> Result<u64, c_int> {
+    let size = base_file_size(inner)?;
+    Ok(size.saturating_sub(STREAM_PREFIX as u64))
+}
+
+// ---------------------------------------------------------------------------
+// sqlite3_io_methods implementation
+// ---------------------------------------------------------------------------
+
+unsafe extern "C" fn enc_close(file: *mut sqlite3_file) -> c_int {
+    if file.is_null() {
+        return SQLITE_OK;
+    }
+    let enc = file as *mut EncFile;
+    // SAFETY: `enc` was created by `enc_open` and is closed exactly once.
+    let inner = unsafe { Box::from_raw((*enc).inner) };
+    let rc = match inner.base_methods().xClose {
+        // SAFETY: the wrapped file handle is still open.
+        Some(close) => unsafe { close(inner.base_file) },
+        None => SQLITE_OK,
+    };
+    drop(inner);
+    // SAFETY: `enc` is still valid memory owned by SQLite.
+    unsafe {
+        (*enc).inner = ptr::null_mut();
+        (*enc).base.pMethods = ptr::null();
+    }
+    rc
+}
+
+unsafe extern "C" fn enc_read(
+    file: *mut sqlite3_file,
+    buf: *mut c_void,
+    amt: c_int,
+    offset: sqlite3_int64,
+) -> c_int {
+    if file.is_null() || buf.is_null() || amt < 0 || offset < 0 {
+        return ffi::SQLITE_IOERR_READ;
+    }
+    let enc = file as *mut EncFile;
+    // SAFETY: `inner` is valid until xClose.
+    let inner = unsafe { &*(*enc).inner };
+    let out = unsafe { std::slice::from_raw_parts_mut(buf as *mut u8, amt as usize) };
+    let mut state = match inner.state.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    match inner.kind {
+        Kind::MainDb => read_main(inner, &mut state, out, offset as u64),
+        Kind::Stream => read_stream(inner, &mut state, out, offset as u64),
+    }
+}
+
+unsafe extern "C" fn enc_write(
+    file: *mut sqlite3_file,
+    buf: *const c_void,
+    amt: c_int,
+    offset: sqlite3_int64,
+) -> c_int {
+    if file.is_null() || buf.is_null() || amt < 0 || offset < 0 {
+        return ffi::SQLITE_IOERR_WRITE;
+    }
+    let enc = file as *mut EncFile;
+    // SAFETY: `inner` is valid until xClose.
+    let inner = unsafe { &*(*enc).inner };
+    let data = unsafe { std::slice::from_raw_parts(buf as *const u8, amt as usize) };
+    let mut state = match inner.state.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    match inner.kind {
+        Kind::MainDb => write_main(inner, &mut state, data, offset as u64),
+        Kind::Stream => write_stream(inner, &mut state, data, offset as u64),
+    }
+}
+
+unsafe extern "C" fn enc_truncate(file: *mut sqlite3_file, size: sqlite3_int64) -> c_int {
+    if file.is_null() || size < 0 {
+        return ffi::SQLITE_IOERR_TRUNCATE;
+    }
+    let enc = file as *mut EncFile;
+    // SAFETY: `inner` is valid until xClose.
+    let inner = unsafe { &*(*enc).inner };
+    let mut state = match inner.state.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    match inner.kind {
+        Kind::MainDb => truncate_main(inner, &mut state, size as u64),
+        Kind::Stream => truncate_stream(inner, &mut state, size as u64),
+    }
+}
+
+unsafe extern "C" fn enc_sync(file: *mut sqlite3_file, flags: c_int) -> c_int {
+    if file.is_null() {
+        return ffi::SQLITE_IOERR_FSYNC;
+    }
+    let enc = file as *mut EncFile;
+    // SAFETY: `inner` is valid until xClose.
+    let inner = unsafe { &*(*enc).inner };
+    base_sync(inner, flags)
+}
+
+unsafe extern "C" fn enc_file_size(file: *mut sqlite3_file, size: *mut sqlite3_int64) -> c_int {
+    if file.is_null() || size.is_null() {
+        return ffi::SQLITE_IOERR_FSTAT;
+    }
+    let enc = file as *mut EncFile;
+    // SAFETY: `inner` is valid until xClose.
+    let inner = unsafe { &*(*enc).inner };
+    let result = match inner.kind {
+        Kind::MainDb => base_file_size(inner),
+        Kind::Stream => file_size_stream(inner),
+    };
+    match result {
+        Ok(value) => {
+            // SAFETY: `size` is a valid out pointer.
+            unsafe { *size = value as sqlite3_int64 };
+            SQLITE_OK
+        }
+        Err(rc) => rc,
+    }
+}
+
+unsafe extern "C" fn enc_lock(file: *mut sqlite3_file, lock: c_int) -> c_int {
+    if file.is_null() {
+        return ffi::SQLITE_IOERR_LOCK;
+    }
+    let enc = file as *mut EncFile;
+    // SAFETY: `inner` is valid until xClose.
+    let inner = unsafe { &*(*enc).inner };
+    match inner.base_methods().xLock {
+        // SAFETY: valid wrapped file handle.
+        Some(base_lock) => unsafe { base_lock(inner.base_file, lock) },
+        None => ffi::SQLITE_NOTFOUND,
+    }
+}
+
+unsafe extern "C" fn enc_unlock(file: *mut sqlite3_file, lock: c_int) -> c_int {
+    if file.is_null() {
+        return ffi::SQLITE_IOERR_UNLOCK;
+    }
+    let enc = file as *mut EncFile;
+    // SAFETY: `inner` is valid until xClose.
+    let inner = unsafe { &*(*enc).inner };
+    match inner.base_methods().xUnlock {
+        // SAFETY: valid wrapped file handle.
+        Some(base_unlock) => unsafe { base_unlock(inner.base_file, lock) },
+        None => ffi::SQLITE_NOTFOUND,
+    }
+}
+
+unsafe extern "C" fn enc_check_reserved_lock(
+    file: *mut sqlite3_file,
+    out: *mut c_int,
+) -> c_int {
+    if file.is_null() || out.is_null() {
+        return ffi::SQLITE_IOERR_CHECKRESERVEDLOCK;
+    }
+    let enc = file as *mut EncFile;
+    // SAFETY: `inner` is valid until xClose.
+    let inner = unsafe { &*(*enc).inner };
+    match inner.base_methods().xCheckReservedLock {
+        // SAFETY: valid wrapped file handle and out pointer.
+        Some(check) => unsafe { check(inner.base_file, out) },
+        None => ffi::SQLITE_NOTFOUND,
+    }
+}
+
+unsafe extern "C" fn enc_file_control(
+    file: *mut sqlite3_file,
+    op: c_int,
+    arg: *mut c_void,
+) -> c_int {
+    if file.is_null() {
+        return ffi::SQLITE_IOERR;
+    }
+    if op == ffi::SQLITE_FCNTL_RESERVE_BYTES {
+        if !arg.is_null() {
+            // SAFETY: SQLite passes a pointer to int for this opcode.
+            unsafe { *(arg as *mut c_int) = RESERVE as c_int };
+        }
+        return SQLITE_OK;
+    }
+    if op == ffi::SQLITE_FCNTL_SIZE_HINT {
+        // Deliberately ignored: preallocation extends the file with unwritten
+        // holes, and a hole has no valid page MAC (nor a meaningful stream
+        // keystream). The hint is advisory, so doing nothing is always safe.
+        return SQLITE_OK;
+    }
+    let enc = file as *mut EncFile;
+    // SAFETY: `inner` is valid until xClose.
+    let inner = unsafe { &*(*enc).inner };
+    match inner.base_methods().xFileControl {
+        // SAFETY: valid wrapped file handle; `arg` is forwarded unchanged.
+        Some(control) => unsafe { control(inner.base_file, op, arg) },
+        None => ffi::SQLITE_NOTFOUND,
+    }
+}
+
+unsafe extern "C" fn enc_sector_size(file: *mut sqlite3_file) -> c_int {
+    if file.is_null() {
+        return 0;
+    }
+    let enc = file as *mut EncFile;
+    // SAFETY: `inner` is valid until xClose.
+    let inner = unsafe { &*(*enc).inner };
+    match inner.base_methods().xSectorSize {
+        // SAFETY: valid wrapped file handle.
+        Some(sector_size) => unsafe { sector_size(inner.base_file) },
+        None => 0,
+    }
+}
+
+unsafe extern "C" fn enc_device_characteristics(file: *mut sqlite3_file) -> c_int {
+    if file.is_null() {
+        return 0;
+    }
+    let enc = file as *mut EncFile;
+    // SAFETY: `inner` is valid until xClose.
+    let inner = unsafe { &*(*enc).inner };
+    let base = match inner.base_methods().xDeviceCharacteristics {
+        // SAFETY: valid wrapped file handle.
+        Some(characteristics) => unsafe { characteristics(inner.base_file) },
+        None => 0,
+    };
+    // We cannot guarantee atomic or power-safe overwrites; keep only the
+    // advisory bits that do not weaken durability.
+    base & (ffi::SQLITE_IOCAP_SEQUENTIAL | ffi::SQLITE_IOCAP_UNDELETABLE_WHEN_OPEN)
+}
+
+unsafe extern "C" fn enc_shm_map(
+    _file: *mut sqlite3_file,
+    _page: c_int,
+    _page_size: c_int,
+    _extend: c_int,
+    _out: *mut *mut c_void,
+) -> c_int {
+    // WAL is not supported in v1; this makes SQLite stay on the rollback
+    // journal.
+    ffi::SQLITE_READONLY
+}
+
+unsafe extern "C" fn enc_shm_lock(
+    _file: *mut sqlite3_file,
+    _offset: c_int,
+    _count: c_int,
+    _flags: c_int,
+) -> c_int {
+    ffi::SQLITE_READONLY
+}
+
+unsafe extern "C" fn enc_shm_barrier(_file: *mut sqlite3_file) {}
+
+unsafe extern "C" fn enc_shm_unmap(_file: *mut sqlite3_file, _delete: c_int) -> c_int {
+    SQLITE_OK
+}
+
+unsafe extern "C" fn enc_fetch(
+    _file: *mut sqlite3_file,
+    _offset: sqlite3_int64,
+    _amt: c_int,
+    out: *mut *mut c_void,
+) -> c_int {
+    if !out.is_null() {
+        // SAFETY: `out` is a valid out pointer.
+        unsafe { *out = ptr::null_mut() };
+    }
+    // Returning null disables mmap, so every page goes through xRead and is
+    // decrypted.
+    SQLITE_OK
+}
+
+unsafe extern "C" fn enc_unfetch(
+    _file: *mut sqlite3_file,
+    _offset: sqlite3_int64,
+    _ptr: *mut c_void,
+) -> c_int {
+    SQLITE_OK
+}
+
+static ENC_IO_METHODS: sqlite3_io_methods = sqlite3_io_methods {
+    iVersion: 3,
+    xClose: Some(enc_close),
+    xRead: Some(enc_read),
+    xWrite: Some(enc_write),
+    xTruncate: Some(enc_truncate),
+    xSync: Some(enc_sync),
+    xFileSize: Some(enc_file_size),
+    xLock: Some(enc_lock),
+    xUnlock: Some(enc_unlock),
+    xCheckReservedLock: Some(enc_check_reserved_lock),
+    xFileControl: Some(enc_file_control),
+    xSectorSize: Some(enc_sector_size),
+    xDeviceCharacteristics: Some(enc_device_characteristics),
+    xShmMap: Some(enc_shm_map),
+    xShmLock: Some(enc_shm_lock),
+    xShmBarrier: Some(enc_shm_barrier),
+    xShmUnmap: Some(enc_shm_unmap),
+    xFetch: Some(enc_fetch),
+    xUnfetch: Some(enc_unfetch),
+};
+
+// ---------------------------------------------------------------------------
+// sqlite3_vfs implementation
+// ---------------------------------------------------------------------------
+
+unsafe extern "C" fn enc_open(
+    vfs: *mut sqlite3_vfs,
+    name: ffi::sqlite3_filename,
+    file: *mut sqlite3_file,
+    flags: c_int,
+    out_flags: *mut c_int,
+) -> c_int {
+    if vfs.is_null() || file.is_null() {
+        return ffi::SQLITE_CANTOPEN;
+    }
+    let base = base_vfs(vfs);
+    if base.is_null() {
+        return ffi::SQLITE_CANTOPEN;
+    }
+    let kind = if flags & ffi::SQLITE_OPEN_MAIN_DB != 0 {
+        Kind::MainDb
+    } else {
+        Kind::Stream
+    };
+    if flags & ffi::SQLITE_OPEN_WAL != 0 {
+        // v1 refuses WAL explicitly (design section 4.6).
+        return ffi::SQLITE_CANTOPEN;
+    }
+    let path = if name.is_null() {
+        String::new()
+    } else {
+        // SAFETY: SQLite passes a valid C string (URI parameters live after
+        // the first NUL).
+        unsafe { CStr::from_ptr(name) }
+            .to_string_lossy()
+            .into_owned()
+    };
+    let key_source = if kind == Kind::MainDb {
+        let mut text = None;
+        if flags & ffi::SQLITE_OPEN_URI != 0 && !name.is_null() {
+            // SAFETY: for URI database filenames SQLite guarantees the
+            // double-NUL terminated parameter list that this function walks.
+            let value = unsafe {
+                ffi::sqlite3_uri_parameter(name, b"key\0".as_ptr() as *const c_char)
+            };
+            if !value.is_null() {
+                // SAFETY: parameter value is a valid C string.
+                text = Some(unsafe { CStr::from_ptr(value) }.to_string_lossy().into_owned());
+            }
+        }
+        if text.is_none() {
+            text = env_key();
+        }
+        let Some(text) = text else {
+            return ffi::SQLITE_AUTH;
+        };
+        if text.is_empty() {
+            return ffi::SQLITE_AUTH;
+        }
+        let source = parse_key(&text);
+        keyring_insert(&path, source.clone());
+        Some(source)
+    } else {
+        keyring_lookup(&path).or_else(|| env_key().map(|text| parse_key(&text)))
+    };
+
+    // Allocate aligned storage for the wrapped file handle.
+    let base_methods = base_methods_of(base);
+    let base_size = base_methods.szOsFile as usize;
+    let words = (base_size + std::mem::size_of::<u64>() - 1) / std::mem::size_of::<u64>();
+    let storage = vec![0u64; words.max(1)].into_boxed_slice();
+    let base_file = storage.as_ptr() as *mut sqlite3_file;
+    let inner = Box::new(Inner {
+        _storage: storage,
+        base_file,
+        base_vfs: base,
+        kind,
+        state: Mutex::new(State {
+            key_source,
+            key: None,
+            salt: None,
+            header: [0u8; HEADER_LEN],
+            header_ready: false,
+            stream: None,
+        }),
+    });
+    let inner = Box::into_raw(inner);
+    let enc = file as *mut EncFile;
+    // SAFETY: SQLite provides `szOsFile` bytes at `file`; we initialize them.
+    unsafe {
+        ptr::write(
+            enc,
+            EncFile {
+                base: sqlite3_file {
+                    pMethods: &ENC_IO_METHODS,
+                },
+                inner,
+            },
+        );
+    }
+    let rc = match base_methods.xOpen {
+        // SAFETY: the wrapped VFS opens `name` into storage we allocated with
+        // its own szOsFile, and forwards SQLite's flags and out pointer.
+        Some(open) => unsafe { open(base, name, (*inner).base_file, flags, out_flags) },
+        None => ffi::SQLITE_NOTFOUND,
+    };
+    if rc == SQLITE_OK && kind == Kind::MainDb {
+        // Seed a brand-new database with an empty page 1 that declares the
+        // reserve, so SQLite lays pages out with 96 bytes of codespace.
+        let can_write = flags & ffi::SQLITE_OPEN_CREATE != 0
+            && flags & ffi::SQLITE_OPEN_READONLY == 0;
+        if can_write && base_file_size(&*inner) == Ok(0) {
+            let mut state = match (*inner).state.lock() {
+                Ok(guard) => guard,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            if let Err(init_rc) = seal_and_write(&*inner, &mut state, 1, &empty_db_page()) {
+                // SAFETY: undo the allocation and close the wrapped handle.
+                unsafe {
+                    if let Some(close) = (*inner).base_methods().xClose {
+                        close((*inner).base_file);
+                    }
+                    drop(Box::from_raw(inner));
+                    (*enc).inner = ptr::null_mut();
+                    (*enc).base.pMethods = ptr::null();
+                }
+                return init_rc;
+            }
+        }
+    }
+    if rc != SQLITE_OK {
+        // SAFETY: undo the allocation above; the base handle was never opened.
+        unsafe {
+            drop(Box::from_raw(inner));
+            (*enc).inner = ptr::null_mut();
+            (*enc).base.pMethods = ptr::null();
+        }
+    }
+    rc
+}
+
+unsafe extern "C" fn enc_delete(
+    vfs: *mut sqlite3_vfs,
+    name: *const c_char,
+    sync_dir: c_int,
+) -> c_int {
+    let base = base_vfs(vfs);
+    let vfs_methods = base_methods_of(base);
+    match vfs_methods.xDelete {
+        // SAFETY: delegated with the same arguments.
+        Some(delete) => unsafe { delete(base, name, sync_dir) },
+        None => ffi::SQLITE_NOTFOUND,
+    }
+}
+
+unsafe extern "C" fn enc_access(
+    vfs: *mut sqlite3_vfs,
+    name: *const c_char,
+    flags: c_int,
+    out: *mut c_int,
+) -> c_int {
+    let base = base_vfs(vfs);
+    let vfs_methods = base_methods_of(base);
+    match vfs_methods.xAccess {
+        // SAFETY: delegated with the same arguments.
+        Some(access) => unsafe { access(base, name, flags, out) },
+        None => ffi::SQLITE_NOTFOUND,
+    }
+}
+
+unsafe extern "C" fn enc_full_pathname(
+    vfs: *mut sqlite3_vfs,
+    name: *const c_char,
+    out_len: c_int,
+    out: *mut c_char,
+) -> c_int {
+    let base = base_vfs(vfs);
+    let vfs_methods = base_methods_of(base);
+    match vfs_methods.xFullPathname {
+        // SAFETY: delegated with the same arguments.
+        Some(full_pathname) => unsafe { full_pathname(base, name, out_len, out) },
+        None => ffi::SQLITE_NOTFOUND,
+    }
+}
+
+unsafe extern "C" fn enc_dlopen(
+    vfs: *mut sqlite3_vfs,
+    filename: *const c_char,
+) -> *mut c_void {
+    let base = base_vfs(vfs);
+    let vfs_methods = base_methods_of(base);
+    match vfs_methods.xDlOpen {
+        // SAFETY: delegated with the same arguments.
+        Some(dlopen) => unsafe { dlopen(base, filename) },
+        None => ptr::null_mut(),
+    }
+}
+
+unsafe extern "C" fn enc_dlerror(vfs: *mut sqlite3_vfs, n: c_int, msg: *mut c_char) {
+    let base = base_vfs(vfs);
+    let vfs_methods = base_methods_of(base);
+    if let Some(dlerror) = vfs_methods.xDlError {
+        // SAFETY: delegated with the same arguments.
+        unsafe { dlerror(base, n, msg) };
+    }
+}
+
+unsafe extern "C" fn enc_dlsym(
+    vfs: *mut sqlite3_vfs,
+    handle: *mut c_void,
+    symbol: *const c_char,
+) -> Option<unsafe extern "C" fn(*mut sqlite3_vfs, *mut c_void, *const c_char)> {
+    let base = base_vfs(vfs);
+    let vfs_methods = base_methods_of(base);
+    match vfs_methods.xDlSym {
+        // SAFETY: delegated with the same arguments.
+        Some(dlsym) => unsafe { dlsym(base, handle, symbol) },
+        None => None,
+    }
+}
+
+unsafe extern "C" fn enc_dlclose(vfs: *mut sqlite3_vfs, handle: *mut c_void) {
+    let base = base_vfs(vfs);
+    let vfs_methods = base_methods_of(base);
+    if let Some(dlclose) = vfs_methods.xDlClose {
+        // SAFETY: delegated with the same arguments.
+        unsafe { dlclose(base, handle) };
+    }
+}
+
+unsafe extern "C" fn enc_randomness(vfs: *mut sqlite3_vfs, n: c_int, out: *mut c_char) -> c_int {
+    let base = base_vfs(vfs);
+    let vfs_methods = base_methods_of(base);
+    match vfs_methods.xRandomness {
+        // SAFETY: delegated with the same arguments.
+        Some(randomness) => unsafe { randomness(base, n, out) },
+        None => 0,
+    }
+}
+
+unsafe extern "C" fn enc_sleep(vfs: *mut sqlite3_vfs, micros: c_int) -> c_int {
+    let base = base_vfs(vfs);
+    let vfs_methods = base_methods_of(base);
+    match vfs_methods.xSleep {
+        // SAFETY: delegated with the same arguments.
+        Some(sleep) => unsafe { sleep(base, micros) },
+        None => 0,
+    }
+}
+
+unsafe extern "C" fn enc_current_time(vfs: *mut sqlite3_vfs, out: *mut f64) -> c_int {
+    let base = base_vfs(vfs);
+    let vfs_methods = base_methods_of(base);
+    match vfs_methods.xCurrentTime {
+        // SAFETY: delegated with the same arguments.
+        Some(current_time) => unsafe { current_time(base, out) },
+        None => ffi::SQLITE_NOTFOUND,
+    }
+}
+
+unsafe extern "C" fn enc_get_last_error(
+    vfs: *mut sqlite3_vfs,
+    n: c_int,
+    out: *mut c_char,
+) -> c_int {
+    let base = base_vfs(vfs);
+    let vfs_methods = base_methods_of(base);
+    match vfs_methods.xGetLastError {
+        // SAFETY: delegated with the same arguments.
+        Some(get_last_error) => unsafe { get_last_error(base, n, out) },
+        None => 0,
+    }
+}
+
+unsafe extern "C" fn enc_current_time_int64(
+    vfs: *mut sqlite3_vfs,
+    out: *mut sqlite3_int64,
+) -> c_int {
+    let base = base_vfs(vfs);
+    let vfs_methods = base_methods_of(base);
+    match vfs_methods.xCurrentTimeInt64 {
+        // SAFETY: delegated with the same arguments.
+        Some(current_time) => unsafe { current_time(base, out) },
+        None => ffi::SQLITE_NOTFOUND,
+    }
+}
+
+unsafe extern "C" fn enc_set_system_call(
+    vfs: *mut sqlite3_vfs,
+    name: *const c_char,
+    call: ffi::sqlite3_syscall_ptr,
+) -> c_int {
+    let base = base_vfs(vfs);
+    let vfs_methods = base_methods_of(base);
+    match vfs_methods.xSetSystemCall {
+        // SAFETY: delegated with the same arguments.
+        Some(set) => unsafe { set(base, name, call) },
+        None => ffi::SQLITE_NOTFOUND,
+    }
+}
+
+unsafe extern "C" fn enc_get_system_call(
+    vfs: *mut sqlite3_vfs,
+    name: *const c_char,
+) -> ffi::sqlite3_syscall_ptr {
+    let base = base_vfs(vfs);
+    let vfs_methods = base_methods_of(base);
+    match vfs_methods.xGetSystemCall {
+        // SAFETY: delegated with the same arguments.
+        Some(get) => unsafe { get(base, name) },
+        None => None,
+    }
+}
+
+unsafe extern "C" fn enc_next_system_call(
+    vfs: *mut sqlite3_vfs,
+    name: *const c_char,
+) -> *const c_char {
+    let base = base_vfs(vfs);
+    let vfs_methods = base_methods_of(base);
+    match vfs_methods.xNextSystemCall {
+        // SAFETY: delegated with the same arguments.
+        Some(next) => unsafe { next(base, name) },
+        None => ptr::null(),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Registration
+// ---------------------------------------------------------------------------
+
+fn make_vfs(base: *mut sqlite3_vfs) -> sqlite3_vfs {
+    // SAFETY: zeroed is a valid starting point (all-optional fields), then we
+    // fill every field we rely on.
+    let mut vfs: sqlite3_vfs = unsafe { std::mem::zeroed() };
+    vfs.iVersion = 3;
+    vfs.szOsFile = std::mem::size_of::<EncFile>() as c_int;
+    // SAFETY: base is a valid VFS for the process lifetime.
+    vfs.mxPathname = unsafe { (*base).mxPathname };
+    vfs.zName = VFS_NAME.as_ptr() as *const c_char;
+    vfs.pAppData = base as *mut c_void;
+    vfs.xOpen = Some(enc_open);
+    vfs.xDelete = Some(enc_delete);
+    vfs.xAccess = Some(enc_access);
+    vfs.xFullPathname = Some(enc_full_pathname);
+    vfs.xDlOpen = Some(enc_dlopen);
+    vfs.xDlError = Some(enc_dlerror);
+    vfs.xDlSym = Some(enc_dlsym);
+    vfs.xDlClose = Some(enc_dlclose);
+    vfs.xRandomness = Some(enc_randomness);
+    vfs.xSleep = Some(enc_sleep);
+    vfs.xCurrentTime = Some(enc_current_time);
+    vfs.xGetLastError = Some(enc_get_last_error);
+    vfs.xCurrentTimeInt64 = Some(enc_current_time_int64);
+    vfs.xSetSystemCall = Some(enc_set_system_call);
+    vfs.xGetSystemCall = Some(enc_get_system_call);
+    vfs.xNextSystemCall = Some(enc_next_system_call);
+    vfs
+}
+
+pub fn register(_db: &Connection) -> rusqlite::Result<()> {
+    static REGISTER_LOCK: Mutex<()> = Mutex::new(());
+    let _guard = match REGISTER_LOCK.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    // SAFETY: SQLite VFS APIs are thread-safe; we hold our own lock to make
+    // the find-then-register sequence atomic.
+    unsafe {
+        if !ffi::sqlite3_vfs_find(VFS_NAME.as_ptr() as *const c_char).is_null() {
+            return Ok(());
+        }
+        let base = ffi::sqlite3_vfs_find(ptr::null());
+        if base.is_null() {
+            return Ok(());
+        }
+        let vfs = Box::into_raw(Box::new(make_vfs(base)));
+        if ffi::sqlite3_vfs_register(vfs, 0) != SQLITE_OK {
+            // SAFETY: registration failed, so nobody else owns the pointer.
+            drop(Box::from_raw(vfs));
+        }
+    }
+    Ok(())
+}

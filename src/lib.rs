@@ -226,6 +226,8 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     modules::toml_parse::register(&db)?;
     #[cfg(feature = "json5")]
     modules::json5::register(&db)?;
+    #[cfg(feature = "encryption")]
+    modules::enc_vfs::register(&db)?;
     #[cfg(feature = "sqlean_compat")]
     modules::sqlean_text::register(&db)?;
     modules::sqlean_time::register(&db)?;

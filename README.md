@@ -126,6 +126,31 @@ con.load_extension("./sqlite_everything")
 con.enable_load_extension(False)
 ```
 
+### Encrypted databases (opt-in `encryption` feature)
+
+The `enc` VFS encrypts database, journal and temporary files page by page
+(AES-256-CTR + HMAC-SHA256, key from PBKDF2-HMAC-SHA256). It is registered when
+the extension loads, so load it into one connection first:
+
+```python
+import sqlite3, sqlite_everything
+
+boot = sqlite3.connect(":memory:")
+sqlite_everything.load(boot)          # registers the `enc` VFS
+
+con = sqlite3.connect("file:secret.db?vfs=enc&key=correct-horse", uri=True)
+con.execute("create table t(x)")
+con.execute("insert into t values (1)")
+con.commit()
+
+# A wrong (or missing) key cannot read the file:
+# sqlite3.connect("file:secret.db?vfs=enc&key=wrong", uri=True) -> error
+```
+
+The key can also be a 128-character hex key (`key=hex:<...>`) or come from the
+`SQLITE_ENC_KEY` environment variable. WAL mode is not supported by this VFS
+(v1); the design and its limits are in [docs/design/encryption.md](docs/design/encryption.md).
+
 ### Node (`better-sqlite3`)
 
 ```powershell

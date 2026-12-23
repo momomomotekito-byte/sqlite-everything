@@ -106,6 +106,10 @@ pub mod json5;
 pub mod sqlean_text;
 #[cfg(feature = "sqlean_compat")]
 pub mod sqlean_time;
+#[cfg(feature = "encryption")]
+pub mod enc_crypto;
+#[cfg(feature = "encryption")]
+pub mod enc_vfs;
 #[cfg(feature = "sqlean_compat")]
 pub mod sqlean_stats;
 #[cfg(feature = "define_macros")]
