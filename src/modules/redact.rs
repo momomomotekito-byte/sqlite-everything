@@ -184,8 +184,8 @@ fn pii_types(text: &str) -> String {
 }
 
 fn redact_json(doc: &str, style: Style) -> Result<String> {
-    let value: Value = serde_json::from_str(doc)
-        .map_err(|e| err(&format!("invalid JSON document: {e}")))?;
+    let value: Value =
+        serde_json::from_str(doc).map_err(|e| err(&format!("invalid JSON document: {e}")))?;
     Ok(walk_json(&value, style).to_string())
 }
 
@@ -207,21 +207,41 @@ fn walk_json(value: &Value, style: Style) -> Value {
 fn detect(text: &str) -> Vec<Hit> {
     let mut hits = Vec::new();
     for m in private_key_re().find_iter(text) {
-        hits.push(Hit { start: m.start(), end: m.end(), kind: Kind::PrivateKey });
+        hits.push(Hit {
+            start: m.start(),
+            end: m.end(),
+            kind: Kind::PrivateKey,
+        });
     }
     for m in jwt_re().find_iter(text) {
-        hits.push(Hit { start: m.start(), end: m.end(), kind: Kind::Jwt });
+        hits.push(Hit {
+            start: m.start(),
+            end: m.end(),
+            kind: Kind::Jwt,
+        });
     }
     for caps in url_re().captures_iter(text) {
         if let Some(m) = caps.get(1) {
-            hits.push(Hit { start: m.start(), end: m.end(), kind: Kind::UrlUserinfo });
+            hits.push(Hit {
+                start: m.start(),
+                end: m.end(),
+                kind: Kind::UrlUserinfo,
+            });
         }
     }
     for m in aws_key_re().find_iter(text) {
-        hits.push(Hit { start: m.start(), end: m.end(), kind: Kind::AwsKey });
+        hits.push(Hit {
+            start: m.start(),
+            end: m.end(),
+            kind: Kind::AwsKey,
+        });
     }
     for m in email_re().find_iter(text) {
-        hits.push(Hit { start: m.start(), end: m.end(), kind: Kind::Email });
+        hits.push(Hit {
+            start: m.start(),
+            end: m.end(),
+            kind: Kind::Email,
+        });
     }
     detect_ipv4(text, &mut hits);
     detect_ipv6(text, &mut hits);
@@ -256,11 +276,18 @@ fn detect_ipv4(text: &str, out: &mut Vec<Hit>) {
         if start > 0 && bytes[start - 1] == b'.' {
             continue;
         }
-        if end < bytes.len() && bytes[end] == b'.' && bytes.get(end + 1).is_some_and(|b| b.is_ascii_digit()) {
+        if end < bytes.len()
+            && bytes[end] == b'.'
+            && bytes.get(end + 1).is_some_and(|b| b.is_ascii_digit())
+        {
             continue;
         }
         if valid_ipv4(m.as_str()) {
-            out.push(Hit { start, end, kind: Kind::Ipv4 });
+            out.push(Hit {
+                start,
+                end,
+                kind: Kind::Ipv4,
+            });
         }
     }
 }
@@ -293,7 +320,8 @@ fn detect_ipv6(text: &str, out: &mut Vec<Hit>) {
             continue;
         }
         // A single trailing colon belongs to the surrounding prose.
-        while end > start && bytes[end - 1] == b':' && !(end >= start + 2 && bytes[end - 2] == b':') {
+        while end > start && bytes[end - 1] == b':' && !(end >= start + 2 && bytes[end - 2] == b':')
+        {
             end -= 1;
         }
         // IPv4-mapped forms ("::ffff:192.0.2.128"): the dotted tail is part of
@@ -320,12 +348,21 @@ fn detect_ipv6(text: &str, out: &mut Vec<Hit>) {
         if v4_end > end {
             let candidate = &text[start..v4_end];
             if let Some(colon) = candidate.rfind(':') {
-                if valid_ipv4(&candidate[colon + 1..]) && valid_ipv6_prefix(&candidate[..colon + 1]) {
-                    out.push(Hit { start, end: v4_end, kind: Kind::Ipv6 });
+                if valid_ipv4(&candidate[colon + 1..]) && valid_ipv6_prefix(&candidate[..colon + 1])
+                {
+                    out.push(Hit {
+                        start,
+                        end: v4_end,
+                        kind: Kind::Ipv6,
+                    });
                 }
             }
         } else if end > start && valid_ipv6(&text[start..end]) {
-            out.push(Hit { start, end, kind: Kind::Ipv6 });
+            out.push(Hit {
+                start,
+                end,
+                kind: Kind::Ipv6,
+            });
         }
     }
 }
@@ -405,7 +442,11 @@ fn detect_number_runs(text: &str, out: &mut Vec<Hit>) {
             i += 1;
             continue;
         }
-        if i > 0 && (bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_' || bytes[i - 1] == b'.') {
+        if i > 0
+            && (bytes[i - 1].is_ascii_alphanumeric()
+                || bytes[i - 1] == b'_'
+                || bytes[i - 1] == b'.')
+        {
             i += 1;
             continue;
         }
@@ -432,7 +473,10 @@ fn detect_number_runs(text: &str, out: &mut Vec<Hit>) {
         }
         i = end;
         // A run that is the integer part of a decimal is not PII on its own.
-        if end < bytes.len() && bytes[end] == b'.' && bytes.get(end + 1).is_some_and(|b| b.is_ascii_digit()) {
+        if end < bytes.len()
+            && bytes[end] == b'.'
+            && bytes.get(end + 1).is_some_and(|b| b.is_ascii_digit())
+        {
             continue;
         }
         let slice = &text[start..end];
@@ -443,15 +487,30 @@ fn detect_number_runs(text: &str, out: &mut Vec<Hit>) {
         let starts_zero = digits.starts_with('0');
 
         if !plus && (13..=19).contains(&n) && luhn(&digits) && has_variety(&digits) {
-            out.push(Hit { start, end, kind: Kind::CreditCard });
+            out.push(Hit {
+                start,
+                end,
+                kind: Kind::CreditCard,
+            });
             continue;
         }
         if is_phone_like(n, plus, starts_zero, &groups) {
-            out.push(Hit { start, end, kind: Kind::Phone });
+            out.push(Hit {
+                start,
+                end,
+                kind: Kind::Phone,
+            });
             continue;
         }
-        if !plus && n == 12 && (groups.len() == 1 || (groups.len() == 3 && groups.iter().all(|&g| g == 4))) {
-            out.push(Hit { start, end, kind: Kind::MyNumber });
+        if !plus
+            && n == 12
+            && (groups.len() == 1 || (groups.len() == 3 && groups.iter().all(|&g| g == 4)))
+        {
+            out.push(Hit {
+                start,
+                end,
+                kind: Kind::MyNumber,
+            });
         }
     }
 }
@@ -611,9 +670,7 @@ fn ipv4_re() -> &'static Regex {
 
 fn jwt_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| {
-        Regex::new(r"eyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+").unwrap()
-    })
+    R.get_or_init(|| Regex::new(r"eyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+").unwrap())
 }
 
 fn aws_key_re() -> &'static Regex {

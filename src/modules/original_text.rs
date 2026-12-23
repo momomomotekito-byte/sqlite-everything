@@ -177,7 +177,11 @@ fn range_to_prefixes(mut start: u128, end: u128, bits: u32, out: &mut Vec<(u128,
         return;
     }
     loop {
-        let max_size: u128 = if bits == 128 { 1u128 << 127 } else { 1u128 << bits };
+        let max_size: u128 = if bits == 128 {
+            1u128 << 127
+        } else {
+            1u128 << bits
+        };
         let alignment = if start == 0 {
             max_size
         } else {
@@ -233,7 +237,11 @@ fn ip_to_cidr_merge(list: &str) -> String {
             }
         }
         range_to_prefixes(current.0, current.1, bits, &mut prefixes);
-        merged.extend(prefixes.into_iter().map(|(value, prefix)| (value, prefix, is_v4)));
+        merged.extend(
+            prefixes
+                .into_iter()
+                .map(|(value, prefix)| (value, prefix, is_v4)),
+        );
     }
     merged
         .iter()
@@ -381,19 +389,30 @@ fn sql_lint(text: &str) -> String {
         ));
     };
     if let Some(p) = upper.find("SELECT *") {
-        report("select_star", "SELECT * reads every column; list the columns you need", p);
+        report(
+            "select_star",
+            "SELECT * reads every column; list the columns you need",
+            p,
+        );
     }
     for (needle, rule, message) in [
         ("= NULL", "eq_null", "compare with NULL using IS NULL"),
         ("<> NULL", "ne_null", "compare with NULL using IS NOT NULL"),
         ("!= NULL", "ne_null", "compare with NULL using IS NOT NULL"),
-        (" OR 1=1", "tautology", "a constant true condition disables indexes and filters"),
+        (
+            " OR 1=1",
+            "tautology",
+            "a constant true condition disables indexes and filters",
+        ),
     ] {
         if let Some(p) = upper.find(needle) {
             report(rule, message, p);
         }
     }
-    for (keyword, rule) in [("UPDATE ", "update_without_where"), ("DELETE FROM", "delete_without_where")] {
+    for (keyword, rule) in [
+        ("UPDATE ", "update_without_where"),
+        ("DELETE FROM", "delete_without_where"),
+    ] {
         if let Some(start) = upper.find(keyword) {
             let tail = &upper[start..];
             let end = tail.find(';').unwrap_or(tail.len());
@@ -408,9 +427,16 @@ fn sql_lint(text: &str) -> String {
     // Implicit cross join: a comma in the FROM clause before WHERE.
     if let Some(from) = upper.find(" FROM ") {
         let tail = &upper[from..];
-        let end = tail.find(" WHERE ").or_else(|| tail.find(';')).unwrap_or(tail.len());
+        let end = tail
+            .find(" WHERE ")
+            .or_else(|| tail.find(';'))
+            .unwrap_or(tail.len());
         if let Some(comma) = tail[..end].find(", ") {
-            report("implicit_cross_join", "comma join; prefer an explicit JOIN", from + comma);
+            report(
+                "implicit_cross_join",
+                "comma join; prefer an explicit JOIN",
+                from + comma,
+            );
         }
     }
     format!("[{}]", findings.join(","))
@@ -520,7 +546,11 @@ fn diff3_merge(ours: &str, base: &str, theirs: &str) -> Option<String> {
             group_end = group_end.max(all[j].1);
             j += 1;
         }
-        out.extend(base_lines[pos..group_start].iter().map(|line| (*line).to_string()));
+        out.extend(
+            base_lines[pos..group_start]
+                .iter()
+                .map(|line| (*line).to_string()),
+        );
         let base_part: Vec<String> = base_lines[group_start..group_end]
             .iter()
             .map(|line| (*line).to_string())
@@ -571,7 +601,9 @@ fn color_blind_simulate(hex: &str, kind: &str) -> Option<String> {
         return None;
     }
     let channel = |range: std::ops::Range<usize>| {
-        u8::from_str_radix(&hex[range], 16).ok().map(|v| f64::from(v) / 255.0)
+        u8::from_str_radix(&hex[range], 16)
+            .ok()
+            .map(|v| f64::from(v) / 255.0)
     };
     let (r, g, b) = (channel(0..2)?, channel(2..4)?, channel(4..6)?);
     let to_linear = |c: f64| {

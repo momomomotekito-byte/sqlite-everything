@@ -21,7 +21,8 @@ pub fn pin_self() {
         const FROM_ADDRESS: u32 = 0x4;
         const PIN: u32 = 0x1;
         extern "system" {
-            fn GetModuleHandleExW(flags: u32, address: *const u16, module: *mut *mut c_void) -> i32;
+            fn GetModuleHandleExW(flags: u32, address: *const u16, module: *mut *mut c_void)
+                -> i32;
         }
         let mut module: *mut c_void = std::ptr::null_mut();
         // SAFETY: the address of this function is inside our own module, and

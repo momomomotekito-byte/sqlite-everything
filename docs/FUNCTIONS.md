@@ -1,7 +1,7 @@
 # Function reference
 
 Auto-generated from `sqlite_everything.dll` by `tools/gen_functions_doc.py`.
-Total custom functions: **1044**.
+Total custom functions: **1058**.
 
 ## acronym (1)
 
@@ -431,9 +431,9 @@ Total custom functions: **1044**.
 
 `ellipsis`
 
-## enc (9)
+## enc (23)
 
-`enc_backup`, `enc_decrypt_page`, `enc_derive_key`, `enc_encrypt_page`, `enc_file_decrypt`, `enc_file_encrypt`, `enc_open`, `enc_rekey`, `enc_seal`
+`enc_aead_decrypt`, `enc_aead_encrypt`, `enc_argon2id`, `enc_backup`, `enc_ct_eq`, `enc_decrypt_page`, `enc_derive_key`, `enc_encrypt_page`, `enc_file_decrypt`, `enc_file_encrypt`, `enc_file_header`, `enc_hkdf`, `enc_kw_unwrap`, `enc_kw_wrap`, `enc_open`, `enc_passphrase_strength`, `enc_pbkdf2`, `enc_random`, `enc_rekey`, `enc_seal`, `enc_shamir_combine`, `enc_shamir_split`, `enc_shred`
 
 ## encode (1)
 

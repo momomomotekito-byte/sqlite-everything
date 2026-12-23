@@ -27,13 +27,17 @@ use rusqlite::Connection;
 use crate::util::{err, flags};
 
 pub fn register(db: &Connection) -> rusqlite::Result<()> {
-    db.create_scalar_function("punycode_encode", 1, flags(), |ctx| match text_arg(ctx, 0)? {
-        None => Ok(Value::Null),
-        Some(text) => Ok(Value::Text(punycode_encode(&text))),
+    db.create_scalar_function("punycode_encode", 1, flags(), |ctx| {
+        match text_arg(ctx, 0)? {
+            None => Ok(Value::Null),
+            Some(text) => Ok(Value::Text(punycode_encode(&text))),
+        }
     })?;
-    db.create_scalar_function("punycode_decode", 1, flags(), |ctx| match text_arg(ctx, 0)? {
-        None => Ok(Value::Null),
-        Some(text) => Ok(Value::Text(punycode_decode(&text).map_err(|m| err(&m))?)),
+    db.create_scalar_function("punycode_decode", 1, flags(), |ctx| {
+        match text_arg(ctx, 0)? {
+            None => Ok(Value::Null),
+            Some(text) => Ok(Value::Text(punycode_decode(&text).map_err(|m| err(&m))?)),
+        }
     })?;
     db.create_scalar_function("hashids_encode", -1, flags(), |ctx| {
         let argc = ctx.len();
@@ -129,7 +133,11 @@ const PUNY_INITIAL_BIAS: u64 = 72;
 const PUNY_INITIAL_N: u64 = 128;
 
 fn puny_adapt(mut delta: u64, numpoints: u64, firsttime: bool) -> u64 {
-    delta = if firsttime { delta / PUNY_DAMP } else { delta / 2 };
+    delta = if firsttime {
+        delta / PUNY_DAMP
+    } else {
+        delta / 2
+    };
     delta += delta / numpoints;
     let mut k = 0u64;
     while delta > ((PUNY_BASE - PUNY_TMIN) * PUNY_TMAX) / 2 {
@@ -242,16 +250,12 @@ fn punycode_decode(text: &str) -> Result<String, String> {
             if digit < t {
                 break;
             }
-            w = w
-                .checked_mul(PUNY_BASE - t)
-                .ok_or("punycode: overflow")?;
+            w = w.checked_mul(PUNY_BASE - t).ok_or("punycode: overflow")?;
             k += PUNY_BASE;
         }
         let out_len = output.len() as u64 + 1;
         bias = puny_adapt(i - oldi, out_len, oldi == 0);
-        n = n
-            .checked_add(i / out_len)
-            .ok_or("punycode: overflow")?;
+        n = n.checked_add(i / out_len).ok_or("punycode: overflow")?;
         i %= out_len;
         if n > 0x10FFFF {
             return Err("punycode: code point out of range".into());
@@ -616,7 +620,11 @@ mod tests {
             ("", ""),
         ] {
             assert_eq!(punycode_encode(plain), encoded, "encode {plain:?}");
-            assert_eq!(punycode_decode(encoded).unwrap(), plain, "decode {encoded:?}");
+            assert_eq!(
+                punycode_decode(encoded).unwrap(),
+                plain,
+                "decode {encoded:?}"
+            );
         }
     }
 
@@ -644,7 +652,11 @@ mod tests {
         assert_eq!(base91_decode(">OwJh>}A\"=r@@Y?F"), b"Hello, world!");
         assert_eq!(base91_encode(b""), "");
         assert_eq!(base91_decode(""), b"");
-        for data in [b"\x00".as_slice(), b"\xff\x00\x01", &(0u8..=255).collect::<Vec<_>>()] {
+        for data in [
+            b"\x00".as_slice(),
+            b"\xff\x00\x01",
+            &(0u8..=255).collect::<Vec<_>>(),
+        ] {
             assert_eq!(base91_decode(&base91_encode(data)), data);
         }
     }

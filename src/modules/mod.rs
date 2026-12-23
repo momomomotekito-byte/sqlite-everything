@@ -28,14 +28,6 @@ pub mod blob_array;
 pub mod bson_codec;
 #[cfg(feature = "catalog")]
 pub mod catalog;
-#[cfg(feature = "json_schema")]
-pub mod json_schema;
-#[cfg(feature = "redact")]
-pub mod redact;
-#[cfg(feature = "original_extra")]
-pub mod original_codec;
-#[cfg(feature = "original_extra")]
-pub mod original_text;
 #[cfg(feature = "collations")]
 pub mod collations;
 #[cfg(feature = "color")]
@@ -70,6 +62,8 @@ pub mod define_macros;
 pub mod diff;
 #[cfg(feature = "diff_patch")]
 pub mod diff_patch;
+#[cfg(feature = "encryption")]
+pub mod enc_advanced;
 #[cfg(feature = "encryption")]
 pub mod enc_crypto;
 #[cfg(feature = "encryption")]
@@ -122,6 +116,8 @@ pub mod ipnet;
 pub mod json5;
 #[cfg(feature = "json_extra")]
 pub mod json_extra;
+#[cfg(feature = "json_schema")]
+pub mod json_schema;
 #[cfg(feature = "json")]
 pub mod jsonf;
 #[cfg(feature = "markdown_text")]
@@ -138,6 +134,10 @@ pub mod money_fmt;
 pub mod money_i18n;
 #[cfg(feature = "net_extra")]
 pub mod net_extra;
+#[cfg(feature = "original_extra")]
+pub mod original_codec;
+#[cfg(feature = "original_extra")]
+pub mod original_text;
 #[cfg(feature = "parse_extra")]
 pub mod parse_extra;
 #[cfg(feature = "path")]
@@ -146,6 +146,8 @@ pub mod pathf;
 pub mod quantile_sketch;
 #[cfg(feature = "random_extra")]
 pub mod random_extra;
+#[cfg(feature = "redact")]
+pub mod redact;
 #[cfg(feature = "regex_extra")]
 pub mod regex_extra;
 #[cfg(feature = "roman")]

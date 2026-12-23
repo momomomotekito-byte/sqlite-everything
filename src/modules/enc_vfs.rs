@@ -157,8 +157,7 @@ impl KeySource {
     ) -> [u8; enc_crypto::MASTER_KEY_LEN] {
         match self {
             KeySource::Passphrase(pass) => {
-                let (iterations, memory_kib) =
-                    clamp_kdf_params(kdf_id, iterations, memory_kib);
+                let (iterations, memory_kib) = clamp_kdf_params(kdf_id, iterations, memory_kib);
                 if kdf_id == KDF_ID_ARGON2ID {
                     enc_crypto::derive_key_argon2(pass, salt, memory_kib, iterations)
                 } else {

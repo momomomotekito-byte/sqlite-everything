@@ -159,7 +159,13 @@ fn validate<'a>(instance: &Value, schema: &'a Value, path: &str, depth: usize, c
 
 /// Runs a subschema only to learn whether it matches, discarding its errors
 /// (used by `anyOf`, `oneOf`, `not`, `contains` and `if`).
-fn probe<'a>(instance: &Value, schema: &'a Value, path: &str, depth: usize, cx: &mut Cx<'a>) -> bool {
+fn probe<'a>(
+    instance: &Value,
+    schema: &'a Value,
+    path: &str,
+    depth: usize,
+    cx: &mut Cx<'a>,
+) -> bool {
     let saved = std::mem::take(&mut cx.errors);
     validate(instance, schema, path, depth, cx);
     let matches = cx.errors.is_empty();
@@ -239,7 +245,8 @@ fn type_matches(instance: &Value, name: &str) -> bool {
             Value::Number(n) => {
                 n.as_i64().is_some()
                     || n.as_u64().is_some()
-                    || n.as_f64().map_or(false, |f| f.is_finite() && f.fract() == 0.0)
+                    || n.as_f64()
+                        .map_or(false, |f| f.is_finite() && f.fract() == 0.0)
             }
             _ => false,
         },

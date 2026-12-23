@@ -232,6 +232,8 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     #[cfg(feature = "encryption")]
     modules::enc_crypto::register(&db)?;
     #[cfg(feature = "encryption")]
+    modules::enc_advanced::register(&db)?;
+    #[cfg(feature = "encryption")]
     modules::enc_vfs::register(&db)?;
     #[cfg(feature = "encryption")]
     modules::comp_vfs::register(&db)?;

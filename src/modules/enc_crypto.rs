@@ -231,7 +231,7 @@ pub fn derive_key_argon2(
 
 /// Fills `out` from the OS CSPRNG. Returns `false` when no randomness source is
 /// available; callers must then refuse to produce output.
-fn fill_random(out: &mut [u8]) -> bool {
+pub(crate) fn fill_random(out: &mut [u8]) -> bool {
     if out.is_empty() {
         return true;
     }
@@ -667,7 +667,7 @@ fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
 ///
 /// The per-block intermediates `u` and `t` hold key material, so they are
 /// wrapped in [`Zeroizing`] and wiped when the block finishes.
-fn pbkdf2_hmac_sha256(passphrase: &[u8], salt: &[u8], iterations: u32, out: &mut [u8]) {
+pub(crate) fn pbkdf2_hmac_sha256(passphrase: &[u8], salt: &[u8], iterations: u32, out: &mut [u8]) {
     debug_assert!(iterations >= 1);
     for (block, chunk) in out.chunks_mut(32).enumerate() {
         let index = (block as u32) + 1;
