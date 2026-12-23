@@ -45,7 +45,7 @@ pub fn register(db: &Connection) -> Result<()> {
         let ok = match ctx.get::<Option<f64>>(0) {
             Ok(Some(x)) => x.fract() == 0.0 && (1.0..=65535.0).contains(&x),
             _ => match ctx.get::<Option<String>>(0) {
-                Ok(Some(text)) => text.trim().parse::<i64>().map_or(false, is_port),
+                Ok(Some(text)) => text.trim().parse::<i64>().is_ok_and(is_port),
                 _ => false,
             },
         };
@@ -138,10 +138,7 @@ pub fn is_url(t: &str) -> bool {
         return false;
     }
     // Authority ends at the first path, query or fragment delimiter.
-    let authority = rest
-        .split(|c| c == '/' || c == '?' || c == '#')
-        .next()
-        .unwrap_or(rest);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or(rest);
     if authority.is_empty() {
         return false;
     }
@@ -171,7 +168,7 @@ pub fn is_url(t: &str) -> bool {
         Some((h, p)) => (h, Some(p)),
         None => (host_port, None),
     };
-    if port.map_or(false, |p| !is_port_str(p)) {
+    if port.is_some_and(|p| !is_port_str(p)) {
         return false;
     }
     is_hostname(host)
@@ -182,7 +179,7 @@ fn is_port_str(t: &str) -> bool {
     !t.is_empty()
         && t.len() <= 5
         && t.chars().all(|c| c.is_ascii_digit())
-        && t.parse::<u16>().map_or(false, |n| n != 0)
+        && t.parse::<u16>().is_ok_and(|n| n != 0)
 }
 
 /// Any IPv4 or IPv6 address; IPv6 scope/zone suffixes (`fe80::1%eth0`) are
@@ -243,8 +240,8 @@ pub fn is_uuid(t: &str) -> bool {
 pub fn luhn(t: &str) -> bool {
     let t = t.trim();
     if t.is_empty()
-        || !t.as_bytes().first().map_or(false, u8::is_ascii_digit)
-        || !t.as_bytes().last().map_or(false, u8::is_ascii_digit)
+        || !t.as_bytes().first().is_some_and(u8::is_ascii_digit)
+        || !t.as_bytes().last().is_some_and(u8::is_ascii_digit)
     {
         return false;
     }
@@ -269,7 +266,7 @@ pub fn luhn(t: &str) -> bool {
             None => return false,
         }
     }
-    digits >= 2 && sum % 10 == 0
+    digits >= 2 && sum.is_multiple_of(10)
 }
 
 /// DNS domain name: at least two labels, each a valid host label, and an

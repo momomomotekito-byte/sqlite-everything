@@ -88,10 +88,7 @@ pub fn editdist_weighted(
 /// each distance computation stops as soon as it cannot beat the worst kept
 /// candidate, so large dictionaries stay cheap.
 pub fn spell_suggest(word: &str, dictionary: &str, max_results: i64) -> String {
-    let limit = match usize::try_from(max_results.clamp(1, 100)) {
-        Ok(limit) => limit,
-        Err(_) => 1,
-    };
+    let limit = usize::try_from(max_results.clamp(1, 100)).unwrap_or(1);
     let mut entries: Vec<&str> = dictionary
         .split(',')
         .map(str::trim)
@@ -318,9 +315,9 @@ fn caverphone_core(buf: &mut [u8], len: usize) -> usize {
             }
         }
         // prefix h->A, then h->2.
-        for i in 0..b.len() {
-            if b[i] == b'h' {
-                b[i] = if i == 0 { b'A' } else { b'2' };
+        for (i, ch) in b.iter_mut().enumerate() {
+            if *ch == b'h' {
+                *ch = if i == 0 { b'A' } else { b'2' };
             }
         }
         // r3->R3, suffix r->3, r->2 (sees the 3 produced by w).
@@ -544,7 +541,7 @@ pub fn metaphone(word: &str) -> String {
             }
             b'G' => {
                 let gh_silent = next == Some(b'H')
-                    && (n + 2 == letters.len() || after_next.map_or(true, |c| !is_vowel(c)));
+                    && (n + 2 == letters.len() || after_next.is_none_or(|c| !is_vowel(c)));
                 if gh_silent {
                     // Silent "GH".
                 } else if n > 0
@@ -559,7 +556,7 @@ pub fn metaphone(word: &str) -> String {
             }
             b'H' => {
                 if !at_end
-                    && previous.map_or(true, |c| !matches!(c, b'C' | b'S' | b'P' | b'T' | b'G'))
+                    && previous.is_none_or(|c| !matches!(c, b'C' | b'S' | b'P' | b'T' | b'G'))
                     && next.is_some_and(is_vowel)
                 {
                     code.push('H');
@@ -813,10 +810,7 @@ fn editdist_dp<T: PartialEq>(
     } else {
         (b, a, delete_cost, insert_cost)
     };
-    let len_a = match i64::try_from(a.len()) {
-        Ok(len) => len,
-        Err(_) => i64::MAX,
-    };
+    let len_a = i64::try_from(a.len()).unwrap_or(i64::MAX);
     if b.is_empty() {
         return del.saturating_mul(len_a);
     }

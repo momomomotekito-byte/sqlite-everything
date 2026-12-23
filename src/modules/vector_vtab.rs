@@ -182,13 +182,13 @@ impl VecIndexTab {
     fn migrate_legacy(&self, conn: &Connection) -> Result<bool> {
         let master = format!("{}.sqlite_master", quote_ident(&self.database));
         let exists = |name: &str| -> Result<bool> {
-            Ok(conn.query_row(
+            conn.query_row(
                 &format!(
                     "SELECT EXISTS(SELECT 1 FROM {master} WHERE type = 'table' AND name = ?1)"
                 ),
                 [name],
                 |row| row.get(0),
-            )?)
+            )
         };
         if !exists(LEGACY_SHADOW_TABLE)? {
             return Ok(false);
@@ -336,14 +336,14 @@ impl VecIndexTab {
 
     /// Whether `vec_id` already exists in this table's shadow table.
     fn row_exists(&self, conn: &Connection, vec_id: i64) -> Result<bool> {
-        Ok(conn.query_row(
+        conn.query_row(
             &format!(
                 "SELECT EXISTS(SELECT 1 FROM {} WHERE vec_id = ?1)",
                 self.shadow()
             ),
             [vec_id],
             |row| row.get(0),
-        )?)
+        )
     }
 }
 
@@ -673,7 +673,7 @@ unsafe impl VTabCursor for VecIndexCursor {
         }
         // Fetch the following chunk only when needed, so LIMIT stops the scan.
         let (last, lower, upper, chunk) = match self.scan.as_ref() {
-            Some(state) if !state.exhausted && self.rows.len() > 0 => {
+            Some(state) if !state.exhausted && !self.rows.is_empty() => {
                 let chunk = state
                     .remaining
                     .map_or(SCAN_CHUNK, |left| left.min(SCAN_CHUNK));

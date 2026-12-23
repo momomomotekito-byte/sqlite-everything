@@ -465,7 +465,7 @@ pub fn polygon_centroid(polygon: &str) -> Option<String> {
     let norm = (x * x + y * y + z * z).sqrt();
     // A NaN-free exact cancellation is the only way to get here with a
     // non-positive norm; the small epsilon also absorbs rounding.
-    if !(norm > 1e-12) {
+    if norm.is_nan() || norm <= 1e-12 {
         return None;
     }
     let lat = (z / norm).clamp(-1.0, 1.0).asin().to_degrees();
@@ -595,7 +595,7 @@ fn geohash_neighbors_bits(hash: &str, prec: usize) -> Option<String> {
     }
     // Longitude bits occupy the even interleave positions when the hash has
     // an odd number of bits, the odd ones otherwise.
-    let lon_shift = if total % 2 == 0 { 1 } else { 0 };
+    let lon_shift = if total.is_multiple_of(2) { 1 } else { 0 };
     let lat_shift = 1 - lon_shift;
     let lon_mask = (1u64 << lon_len) - 1;
     let lat_mask = (1u64 << lat_len) - 1;

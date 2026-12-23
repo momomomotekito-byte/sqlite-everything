@@ -137,16 +137,16 @@ fn from_sort_key(key: u64) -> f64 {
 /// branch or cmov, so a single chain becomes latency-bound).
 #[inline]
 fn max_key(v: &[u64]) -> Option<u64> {
-    let mut it = v.chunks_exact(4);
+    let (chunks, remainder) = v.as_chunks::<4>();
     let (mut a, mut b, mut c, mut d) = (0u64, 0u64, 0u64, 0u64);
-    for ch in &mut it {
+    for ch in chunks {
         a = a.max(ch[0]);
         b = b.max(ch[1]);
         c = c.max(ch[2]);
         d = d.max(ch[3]);
     }
     let mut m = a.max(b).max(c).max(d);
-    for &x in it.remainder() {
+    for &x in remainder {
         m = m.max(x);
     }
     if v.is_empty() {
@@ -159,16 +159,16 @@ fn max_key(v: &[u64]) -> Option<u64> {
 /// Minimum of a slice, or None when empty. Symmetric to `max_key`.
 #[inline]
 fn min_key(v: &[u64]) -> Option<u64> {
-    let mut it = v.chunks_exact(4);
+    let (chunks, remainder) = v.as_chunks::<4>();
     let (mut a, mut b, mut c, mut d) = (u64::MAX, u64::MAX, u64::MAX, u64::MAX);
-    for ch in &mut it {
+    for ch in chunks {
         a = a.min(ch[0]);
         b = b.min(ch[1]);
         c = c.min(ch[2]);
         d = d.min(ch[3]);
     }
     let mut m = a.min(b).min(c).min(d);
-    for &x in it.remainder() {
+    for &x in remainder {
         m = m.min(x);
     }
     if v.is_empty() {
@@ -306,6 +306,7 @@ fn mad_keys(v: &mut [u64]) -> Option<f64> {
 /// With GROUP BY producing many small groups, Vec allocation, growth and freeing
 /// dominate the per-aggregate cost. Up to `INLINE_KEYS` keys live in an array
 /// embedded in the aggregate state; beyond that it is promoted to a Vec.
+#[allow(clippy::large_enum_variant)] // The inline buffer is the point: it avoids a heap allocation for the common small-group case.
 enum KeyBuf {
     Inline { len: usize, buf: [u64; INLINE_KEYS] },
     Heap(Vec<u64>),
@@ -372,14 +373,10 @@ impl FxHasher {
 impl Hasher for FxHasher {
     #[inline]
     fn write(&mut self, bytes: &[u8]) {
-        let mut chunks = bytes.chunks_exact(8);
-        for chunk in &mut chunks {
-            // chunks_exact guarantees every chunk is exactly 8 bytes.
-            let mut word = [0u8; 8];
-            word.copy_from_slice(chunk);
-            self.add(u64::from_le_bytes(word));
+        let (chunks, rest) = bytes.as_chunks::<8>();
+        for chunk in chunks {
+            self.add(u64::from_le_bytes(*chunk));
         }
-        let rest = chunks.remainder();
         if !rest.is_empty() {
             let mut word = [0u8; 8];
             word[..rest.len()].copy_from_slice(rest);
@@ -735,7 +732,7 @@ impl Aggregate<MedianState, Option<f64>> for Median {
 
 impl WindowAggregate<MedianState, Option<f64>> for Median {
     fn value(&self, acc: Option<&mut MedianState>) -> Result<Option<f64>> {
-        Ok(acc.map(|a| a.result()).flatten())
+        Ok(acc.and_then(|a| a.result()))
     }
 
     fn inverse(&self, ctx: &mut Context<'_>, acc: &mut MedianState) -> Result<()> {
@@ -868,12 +865,10 @@ impl Aggregate<PercentileState, Option<f64>> for Percentile {
 
 impl WindowAggregate<PercentileState, Option<f64>> for Percentile {
     fn value(&self, acc: Option<&mut PercentileState>) -> Result<Option<f64>> {
-        Ok(acc
-            .map(|a| {
-                let p = a.window_p();
-                a.result(p)
-            })
-            .flatten())
+        Ok(acc.and_then(|a| {
+            let p = a.window_p();
+            a.result(p)
+        }))
     }
 
     fn inverse(&self, ctx: &mut Context<'_>, acc: &mut PercentileState) -> Result<()> {
@@ -903,7 +898,7 @@ const RECIP_MAX: usize = 2048;
 /// that cost was not negligible (a few cycles per table lookup, measured).
 /// Constant expressions containing floats can be evaluated since Rust 1.82, so
 /// the table is embedded at compile time and the check disappears. The data is 16 KiB read-only.
-const RECIP: [f64; RECIP_MAX + 1] = {
+static RECIP: [f64; RECIP_MAX + 1] = {
     let mut t = [0.0; RECIP_MAX + 1];
     let mut i = 1;
     while i <= RECIP_MAX {
@@ -1334,7 +1329,7 @@ impl CoMoment {
             return None;
         }
         let denom = (self.m2_x * self.m2_y).sqrt();
-        if !(denom > 0.0) || !denom.is_finite() {
+        if denom <= 0.0 || !denom.is_finite() {
             return None;
         }
         let r = self.co / denom;
@@ -1425,7 +1420,7 @@ impl Moments4 {
     /// Adjusted Fisher-Pearson skewness (same as Excel SKEW); None for n < 3.
     fn adjusted_skewness(&self) -> Option<f64> {
         let n = self.n as f64;
-        if self.n < 3 || !(self.m2 > 0.0) {
+        if self.n < 3 || self.m2.is_nan() || self.m2 <= 0.0 {
             return None;
         }
         let g1 = (n.sqrt() * self.m3) / self.m2.powf(1.5);
@@ -1440,7 +1435,7 @@ impl Moments4 {
     /// Adjusted Fisher excess kurtosis (same as Excel KURT); None for n < 4.
     fn adjusted_excess_kurtosis(&self) -> Option<f64> {
         let n = self.n as f64;
-        if self.n < 4 || !(self.m2 > 0.0) {
+        if self.n < 4 || self.m2.is_nan() || self.m2 <= 0.0 {
             return None;
         }
         let g2 = n * self.m4 / (self.m2 * self.m2) - 3.0;

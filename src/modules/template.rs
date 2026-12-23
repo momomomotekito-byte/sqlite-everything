@@ -116,7 +116,7 @@ pub fn template_missing(text: &str, vars_json: &str) -> Option<String> {
     let vars = parse_vars(vars_json)?;
     let missing = var_spans(text)
         .into_iter()
-        .filter(|(_, _, key)| lookup(&vars, *key).is_none())
+        .filter(|(_, _, key)| lookup(&vars, key).is_none())
         .map(|(_, _, key)| key);
     Some(unique_keys(missing).join("|"))
 }

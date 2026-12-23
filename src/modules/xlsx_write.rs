@@ -1016,7 +1016,7 @@ fn parse_iso_date(text: &str) -> Option<(i64, u32, u32)> {
     let year = i64::from(digits[0] * 1000 + digits[1] * 100 + digits[2] * 10 + digits[3]);
     let month = digits[4] * 10 + digits[5];
     let day = digits[6] * 10 + digits[7];
-    if !(1900..=9999).contains(&year) || month < 1 || month > 12 || day < 1 {
+    if !(1900..=9999).contains(&year) || !(1..=12).contains(&month) || day < 1 {
         return None;
     }
     if day > days_in_month(year, month) {

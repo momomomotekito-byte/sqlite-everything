@@ -146,16 +146,14 @@ fn int_arg(ctx: &Context<'_>, i: usize) -> Result<i64> {
 
 /// Converts a BLOB into u32 elements. The length must be a multiple of 4.
 fn blob_to_array(bytes: &[u8]) -> Result<Vec<u32>> {
-    if bytes.len() % 4 != 0 {
+    if !bytes.len().is_multiple_of(4) {
         return Err(err("blob length must be a multiple of 4 (u32 elements)"));
     }
     Ok(bytes
-        .chunks_exact(4)
-        .map(|chunk| match <[u8; 4]>::try_from(chunk) {
-            Ok(word) => u32::from_le_bytes(word),
-            // chunks_exact(4) always yields 4 bytes; this arm is unreachable.
-            Err(_) => 0,
-        })
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|chunk| u32::from_le_bytes(*chunk))
         .collect())
 }
 

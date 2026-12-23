@@ -295,34 +295,35 @@ fn url_join(base: &str, relative: &str) -> Option<String> {
             fragment: rel.fragment,
         }
     } else {
-        let path;
-        let query;
-        if rel.path.is_empty() {
-            path = base.path;
-            query = rel.query.or(base.query);
+        let (path, query) = if rel.path.is_empty() {
+            (base.path, rel.query.or(base.query))
         } else if rel.path.starts_with('/') {
-            path = if rel
-                .path
-                .split('/')
-                .any(|segment| segment == "." || segment == "..")
-            {
-                Cow::Owned(remove_dot_segments(&rel.path))
-            } else {
-                rel.path
-            };
-            query = rel.query;
+            (
+                if rel
+                    .path
+                    .split('/')
+                    .any(|segment| segment == "." || segment == "..")
+                {
+                    Cow::Owned(remove_dot_segments(&rel.path))
+                } else {
+                    rel.path
+                },
+                rel.query,
+            )
         } else {
             let merged = merge_paths(&base, &rel.path);
-            path = if merged
-                .split('/')
-                .any(|segment| segment == "." || segment == "..")
-            {
-                Cow::Owned(remove_dot_segments(&merged))
-            } else {
-                merged
-            };
-            query = rel.query;
-        }
+            (
+                if merged
+                    .split('/')
+                    .any(|segment| segment == "." || segment == "..")
+                {
+                    Cow::Owned(remove_dot_segments(&merged))
+                } else {
+                    merged
+                },
+                rel.query,
+            )
+        };
         Uri {
             scheme: base.scheme,
             authority: base.authority,
@@ -400,10 +401,7 @@ fn parse_uri<'a>(input: &'a str, allow_bare_authority: bool) -> Option<Uri<'a>> 
         // "localhost", when bare authorities are allowed.
         let host_port = allow_bare_authority
             && candidate.eq_ignore_ascii_case("localhost")
-            && after
-                .as_bytes()
-                .first()
-                .map_or(false, |b| b.is_ascii_digit());
+            && after.as_bytes().first().is_some_and(|b| b.is_ascii_digit());
         if !host_port {
             scheme = Some(if candidate.bytes().any(|b| b.is_ascii_uppercase()) {
                 Cow::Owned(candidate.to_ascii_lowercase())
@@ -525,14 +523,13 @@ fn parse_authority<'a>(text: &'a str) -> Option<Authority<'a>> {
         let after = &rest[end + 1..];
         let port = if after.is_empty() {
             None
-        } else if let Some(port_text) = after.strip_prefix(':') {
+        } else {
+            let port_text = after.strip_prefix(':')?;
             if port_text.is_empty() {
                 None
             } else {
                 Some(parse_port(port_text)?)
             }
-        } else {
-            return None;
         };
         (host, port)
     } else if host_port.bytes().filter(|&b| b == b':').count() > 1 {

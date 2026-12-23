@@ -582,7 +582,7 @@ fn scalar_value(token: &str) -> Option<Value> {
 /// one digit on each side, and an optional exponent.
 fn valid_float(text: &str) -> bool {
     let body = text.strip_prefix(|c| c == '+' || c == '-').unwrap_or(text);
-    let (mantissa, exponent) = match body.split_once(|c| c == 'e' || c == 'E') {
+    let (mantissa, exponent) = match body.split_once(['e', 'E']) {
         Some((m, e)) => (m, Some(e)),
         None => (body, None),
     };

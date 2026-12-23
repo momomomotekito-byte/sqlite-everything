@@ -147,7 +147,7 @@ fn parse_vec(text: &str) -> Option<Vec<f64>> {
 fn f32_encode(v: &[f64]) -> Option<Vec<u8>> {
     let len = v.len().checked_mul(4)?;
     let mut out = vec![0u8; len];
-    for (chunk, &x) in out.chunks_exact_mut(4).zip(v) {
+    for (chunk, &x) in out.as_chunks_mut::<4>().0.iter_mut().zip(v) {
         let y = x as f32;
         if !y.is_finite() {
             return None;
@@ -163,11 +163,11 @@ fn f32_encode(v: &[f64]) -> Option<Vec<u8>> {
 /// Each four-byte chunk is read with `from_le_bytes` and appended to a single
 /// output string, so there is no per-component `String` and no join copy.
 fn f32_decode(bytes: &[u8]) -> Option<String> {
-    if bytes.is_empty() || bytes.len() % 4 != 0 {
+    if bytes.is_empty() || !bytes.len().is_multiple_of(4) {
         return None;
     }
     let mut out = String::with_capacity(bytes.len() / 4 * 8);
-    for (i, chunk) in bytes.chunks_exact(4).enumerate() {
+    for (i, chunk) in bytes.as_chunks::<4>().0.iter().enumerate() {
         let x = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
         if !x.is_finite() {
             return None;
@@ -185,11 +185,11 @@ fn f32_decode(bytes: &[u8]) -> Option<String> {
 /// None for an empty BLOB, a length that is not a multiple of four, BLOBs of
 /// different length, a non-finite component or a non-finite result.
 fn f32_dot(a: &[u8], b: &[u8]) -> Option<f64> {
-    if a.is_empty() || a.len() % 4 != 0 || a.len() != b.len() {
+    if a.is_empty() || !a.len().is_multiple_of(4) || a.len() != b.len() {
         return None;
     }
     let mut sum = 0.0f64;
-    for (ca, cb) in a.chunks_exact(4).zip(b.chunks_exact(4)) {
+    for (ca, cb) in a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0) {
         let x = f32::from_le_bytes([ca[0], ca[1], ca[2], ca[3]]);
         let y = f32::from_le_bytes([cb[0], cb[1], cb[2], cb[3]]);
         if !x.is_finite() || !y.is_finite() {
@@ -265,9 +265,9 @@ fn int8_dot(a: &[u8], b: &[u8]) -> i64 {
     let a = &a[..len];
     let b = &b[..len];
     let mut total = 0i64;
-    let mut ca = a.chunks_exact(INT8_BLOCK);
-    let mut cb = b.chunks_exact(INT8_BLOCK);
-    for (ba, bb) in (&mut ca).zip(&mut cb) {
+    let (ca, rem_a) = a.as_chunks::<INT8_BLOCK>();
+    let (cb, rem_b) = b.as_chunks::<INT8_BLOCK>();
+    for (ba, bb) in ca.iter().zip(cb) {
         let mut acc = 0i32;
         for (&x, &y) in ba.iter().zip(bb) {
             acc += i32::from(x as i8) * i32::from(y as i8);
@@ -275,7 +275,7 @@ fn int8_dot(a: &[u8], b: &[u8]) -> i64 {
         total = total.saturating_add(i64::from(acc));
     }
     let mut acc = 0i32;
-    for (&x, &y) in ca.remainder().iter().zip(cb.remainder()) {
+    for (&x, &y) in rem_a.iter().zip(rem_b) {
         acc += i32::from(x as i8) * i32::from(y as i8);
     }
     total.saturating_add(i64::from(acc))
@@ -326,14 +326,14 @@ fn binary_hamming(a: &[u8], b: &[u8]) -> i64 {
     let a = &a[..len];
     let b = &b[..len];
     let mut total = 0u128;
-    let mut ca = a.chunks_exact(8);
-    let mut cb = b.chunks_exact(8);
-    for (wa, wb) in (&mut ca).zip(&mut cb) {
+    let (ca, rem_a) = a.as_chunks::<8>();
+    let (cb, rem_b) = b.as_chunks::<8>();
+    for (wa, wb) in ca.iter().zip(cb) {
         let xa = u64::from_le_bytes([wa[0], wa[1], wa[2], wa[3], wa[4], wa[5], wa[6], wa[7]]);
         let xb = u64::from_le_bytes([wb[0], wb[1], wb[2], wb[3], wb[4], wb[5], wb[6], wb[7]]);
         total += u128::from((xa ^ xb).count_ones());
     }
-    for (&x, &y) in ca.remainder().iter().zip(cb.remainder()) {
+    for (&x, &y) in rem_a.iter().zip(rem_b) {
         total += u128::from((x ^ y).count_ones());
     }
     i64::try_from(total).unwrap_or(i64::MAX)

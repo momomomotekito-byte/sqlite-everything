@@ -810,9 +810,9 @@ fn l2_sq_f32_scalar(a: &[f32], b: &[f32]) -> f32 {
     let mut acc1 = 0.0f32;
     let mut acc2 = 0.0f32;
     let mut acc3 = 0.0f32;
-    let mut chunks_a = a.chunks_exact(4);
-    let mut chunks_b = b.chunks_exact(4);
-    for (ca, cb) in chunks_a.by_ref().zip(chunks_b.by_ref()) {
+    let (chunks_a, rem_a) = a.as_chunks::<4>();
+    let (chunks_b, rem_b) = b.as_chunks::<4>();
+    for (ca, cb) in chunks_a.iter().zip(chunks_b.iter()) {
         let d0 = ca[0] - cb[0];
         let d1 = ca[1] - cb[1];
         let d2 = ca[2] - cb[2];
@@ -822,7 +822,7 @@ fn l2_sq_f32_scalar(a: &[f32], b: &[f32]) -> f32 {
         acc2 += d2 * d2;
         acc3 += d3 * d3;
     }
-    for (x, y) in chunks_a.remainder().iter().zip(chunks_b.remainder()) {
+    for (x, y) in rem_a.iter().zip(rem_b) {
         let d = x - y;
         acc0 += d * d;
     }
@@ -895,7 +895,7 @@ fn nearest(centroids: &[f32], dim: usize, point: &[f32]) -> usize {
 /// farthest from its centroid. Stops after MAX_ITER iterations or once the
 /// centroids stop changing.
 fn kmeans(points: &[f32], dim: usize, clusters: usize) -> Vec<f32> {
-    let n = if dim == 0 { 0 } else { points.len() / dim };
+    let n = points.len().checked_div(dim).unwrap_or(0);
     if n == 0 {
         return Vec::new();
     }
@@ -1062,7 +1062,7 @@ fn reseed_empty(
     centroids: &mut [f32],
     counts: &mut [usize],
 ) -> bool {
-    let n = if dim == 0 { 0 } else { points.len() / dim };
+    let n = points.len().checked_div(dim).unwrap_or(0);
     let mut used = vec![false; n];
     let mut changed = false;
     for j in 0..counts.len() {
@@ -1281,7 +1281,7 @@ impl ProbeHeap {
 fn default_probe(index: &ParsedIndex, k: usize) -> usize {
     let clusters = index.cluster_count;
     let by_k = k.saturating_mul(4);
-    let half = (clusters + 1) / 2;
+    let half = clusters.div_ceil(2);
     by_k.max(half).max(PROBE).min(clusters)
 }
 
@@ -1349,7 +1349,7 @@ unsafe fn scan_vectors_avx2(
 /// could enter the top-k is ever discarded.
 #[inline]
 fn bound_exceeds(lower: f32, threshold_sq: f32) -> bool {
-    if !(lower > 0.0) {
+    if lower.is_nan() || lower <= 0.0 {
         return false;
     }
     let kth = f64::from(threshold_sq).sqrt();

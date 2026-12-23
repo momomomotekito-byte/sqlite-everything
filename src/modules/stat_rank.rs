@@ -411,7 +411,7 @@ impl Tree {
         if parent == 0 {
             self.root = idx;
         } else {
-            let place_left = self.node(parent).map_or(false, |nd| key < nd.key);
+            let place_left = self.node(parent).is_some_and(|nd| key < nd.key);
             if let Some(nd) = self.node_mut(parent) {
                 if place_left {
                     nd.left = idx;
@@ -424,15 +424,11 @@ impl Tree {
             nd.parent = parent;
         }
         // Rotate the new node up while it outranks its parent (max-heap).
-        loop {
-            let p = match self.node(idx) {
-                Some(nd) => nd.parent,
-                None => break,
-            };
+        while let Some(p) = self.node(idx).map(|nd| nd.parent) {
             if p == 0 || self.prio_of(idx) <= self.prio_of(p) {
                 break;
             }
-            let is_left = self.node(p).map_or(false, |nd| nd.left == idx);
+            let is_left = self.node(p).is_some_and(|nd| nd.left == idx);
             if is_left {
                 self.rotate_right(p);
             } else {
@@ -834,22 +830,12 @@ const SMALL_MAX: usize = 256;
 /// found from the counts. Small frames live in a sorted buffer, larger ones
 /// in the treap; promotion happens once and never goes back, so a window
 /// that oscillates around `SMALL_MAX` cannot thrash.
+#[derive(Default)]
 struct Counts {
     small: SmallBuf,
     tree: Tree,
     in_tree: bool,
     n: u64,
-}
-
-impl Default for Counts {
-    fn default() -> Self {
-        Counts {
-            small: SmallBuf::default(),
-            tree: Tree::default(),
-            in_tree: false,
-            n: 0,
-        }
-    }
 }
 
 impl Counts {
@@ -1070,14 +1056,6 @@ struct RingHeap {
 
 impl RingHeap {
     #[inline]
-    fn at(&self, pos: usize) -> Option<f64> {
-        if pos >= self.len {
-            return None;
-        }
-        self.buf.get((self.head + pos) & self.mask).copied()
-    }
-
-    #[inline]
     fn push_back(&mut self, x: f64) {
         if self.len > self.mask {
             self.grow();
@@ -1087,20 +1065,6 @@ impl RingHeap {
             *slot = x;
         }
         self.len += 1;
-    }
-
-    #[inline]
-    fn drop_front(&mut self, k: usize) {
-        let k = k.min(self.len);
-        if k == 0 {
-            return;
-        }
-        self.len -= k;
-        if self.len == 0 {
-            self.head = 0;
-        } else {
-            self.head = (self.head + k) & self.mask;
-        }
     }
 
     #[cold]
@@ -1157,20 +1121,6 @@ impl Ring {
         self.len += 1;
     }
 
-    #[inline(always)]
-    fn drop_front(&mut self, k: usize) {
-        let k = k.min(self.len);
-        if k == 0 {
-            return;
-        }
-        self.len -= k;
-        if self.len == 0 {
-            self.head = 0;
-        } else {
-            self.head = (self.head + k) & (RING_INLINE - 1);
-        }
-    }
-
     fn clear(&mut self) {
         self.head = 0;
         self.len = 0;
@@ -1196,41 +1146,20 @@ impl Ring {
 ///
 /// A NULL is queued as NaN (real values are never NaN), which keeps the
 /// queue at 8 bytes per row instead of 16.
+#[derive(Default)]
 struct Stepped {
     rows: Ring,
     spill: Option<RingHeap>,
-    base: u64,
-    out: u64,
     last: Option<f64>,
-    /// Value of the most recently stepped row (None for NULL), cached so the
-    /// common "the current row is the newest queued row" lookup skips the ring.
-    newest: Option<f64>,
-}
-
-impl Default for Stepped {
-    fn default() -> Self {
-        Stepped {
-            rows: Ring::default(),
-            spill: None,
-            base: 0,
-            out: 0,
-            last: None,
-            newest: None,
-        }
-    }
 }
 
 impl Stepped {
     #[inline(always)]
     fn push(&mut self, v: Option<f64>) {
-        self.newest = v;
         if let Some(x) = v {
             self.last = Some(x);
         }
-        let x = match v {
-            Some(x) => x,
-            None => f64::NAN,
-        };
+        let x = v.unwrap_or(f64::NAN);
         if let Some(h) = &mut self.spill {
             h.push_back(x);
         } else if self.rows.len < RING_INLINE {
@@ -1257,59 +1186,6 @@ impl Stepped {
         heap.push_back(x);
         self.rows.clear();
         self.spill = Some(heap);
-    }
-
-    #[inline(always)]
-    fn next(&mut self) -> Option<f64> {
-        let i = self.out;
-        self.out = self.out.saturating_add(1);
-        let len = match &self.spill {
-            Some(h) => h.len,
-            None => self.rows.len,
-        };
-        let pos = i.saturating_sub(self.base) as usize;
-        let current = if i < self.base {
-            self.last
-        } else if pos + 1 == len {
-            // The row being returned is the newest stepped row: its value is
-            // already at hand, no ring lookup needed.
-            self.newest
-        } else {
-            let raw = if pos < len {
-                match &self.spill {
-                    Some(h) => h.at(pos),
-                    None => self.rows.at(pos),
-                }
-            } else {
-                None
-            };
-            match raw {
-                // The row is known: a NULL stays NULL, it must not inherit
-                // the value of an earlier row.
-                Some(v) if v.is_nan() => None,
-                Some(v) => Some(v),
-                // The row has not been stepped yet; there is no argument
-                // context here, so the last stepped value is the best guess.
-                None => self.last,
-            }
-        };
-        // Drop the rows up to the new output cursor, oldest first. Each row
-        // is dropped at most once over the whole partition, so this is O(1)
-        // amortized even though one call can drop several rows.
-        let want = self.out.saturating_sub(self.base);
-        match &mut self.spill {
-            Some(h) => {
-                let drop = want.min(h.len as u64) as usize;
-                h.drop_front(drop);
-                self.base = self.base.saturating_add(drop as u64);
-            }
-            None => {
-                let drop = want.min(self.rows.len as u64) as usize;
-                self.rows.drop_front(drop);
-                self.base = self.base.saturating_add(drop as u64);
-            }
-        }
-        current
     }
 }
 

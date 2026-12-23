@@ -174,7 +174,7 @@ fn sqlite_real_text(x: f64) -> String {
 
     // %g: fixed notation for exponents in [-4, 14], scientific otherwise.
     let mut out = String::from(sign);
-    if exp < -4 || exp >= 15 {
+    if !(-4..15).contains(&exp) {
         out.push_str(&text[..1]);
         out.push('.');
         if text.len() > 1 {
@@ -331,13 +331,13 @@ fn abs_date_full(abs: u64) -> (i32, i32, i32, i32) {
     }
     let mut month = (day / 31) as usize;
     let end = DAYS_BEFORE[month + 1] as i32;
-    let begin;
-    if day >= end {
+
+    let begin = if day >= end {
         month += 1;
-        begin = end;
+        end
     } else {
-        begin = DAYS_BEFORE[month] as i32;
-    }
+        DAYS_BEFORE[month] as i32
+    };
     month += 1;
     (year, month as i32, day - begin + 1, yday)
 }
@@ -395,6 +395,7 @@ fn time_date64(
     }
 }
 
+#[allow(clippy::too_many_arguments)] // Mirrors the SQL time_date() argument order one-to-one.
 fn time_date(
     year: i64,
     month: i64,

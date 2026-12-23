@@ -153,7 +153,7 @@ fn uuid4_entropy() -> [u8; 16] {
     let lo = splitmix64(hi ^ t);
     let mut out = [0u8; 16];
     // Two exactly-8-byte chunks, so `copy_from_slice` cannot panic.
-    for (dst, word) in out.chunks_exact_mut(8).zip([hi, lo]) {
+    for (dst, word) in out.as_chunks_mut::<8>().0.iter_mut().zip([hi, lo]) {
         dst.copy_from_slice(&word.to_le_bytes());
     }
     out
@@ -243,7 +243,7 @@ fn fmt_uuid(b: &[u8; 16]) -> String {
             pos += 1;
         }
         // Every byte value has a table entry; the fallback is unreachable.
-        let pair = HEX_PAIRS.get(*x as usize).copied().unwrap_or([b'0', b'0']);
+        let pair = HEX_PAIRS.get(*x as usize).copied().unwrap_or(*b"00");
         if let Some(dst) = buf.get_mut(pos..pos + 2) {
             dst.copy_from_slice(&pair);
         }

@@ -26,7 +26,7 @@ fn is_indent(c: char) -> bool {
 /// Numeric SQL argument as a count: NaN and negative values become 0.
 /// The `as usize` cast saturates, so huge values are harmless.
 fn count_arg(n: f64) -> usize {
-    if !(n > 0.0) {
+    if n.is_nan() || n <= 0.0 {
         return 0;
     }
     n as usize

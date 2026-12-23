@@ -76,13 +76,7 @@ fn rad(d: f64) -> f64 {
 /// than a panic.
 #[inline]
 fn clamp_lat(lat: f64) -> f64 {
-    if lat < -90.0 {
-        -90.0
-    } else if lat > 90.0 {
-        90.0
-    } else {
-        lat
-    }
+    lat.clamp(-90.0, 90.0)
 }
 
 /// Clamp a longitude to the valid range. Values outside it are still handled
@@ -90,13 +84,7 @@ fn clamp_lat(lat: f64) -> f64 {
 /// the inputs meaningful. NaN is preserved like in [`clamp_lat`].
 #[inline]
 fn clamp_lon(lon: f64) -> f64 {
-    if lon < -180.0 {
-        -180.0
-    } else if lon > 180.0 {
-        180.0
-    } else {
-        lon
-    }
+    lon.clamp(-180.0, 180.0)
 }
 
 /// Wrap a longitude into [-180, 180).
@@ -138,13 +126,7 @@ pub fn haversine(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     let cos_phi2 = rad(lat2).cos();
     let a = sin_dlat * sin_dlat + cos_phi1 * cos_phi2 * sin_dlon * sin_dlon;
     // Clamp to the asin domain; NaN passes through unchanged.
-    let a = if a < 0.0 {
-        0.0
-    } else if a > 1.0 {
-        1.0
-    } else {
-        a
-    };
+    let a = a.clamp(0.0, 1.0);
     TWO_R_EARTH * a.sqrt().asin()
 }
 
@@ -248,7 +230,7 @@ pub fn geohash(lat: f64, lon: f64, prec: usize) -> String {
     let lat = clamp_lat(lat);
     let lon = clamp_lon(lon);
     let bits = (prec * 5) as u32;
-    let lon_bits = (bits + 1) / 2;
+    let lon_bits = bits.div_ceil(2);
     let lat_bits = bits / 2;
     // Both indices are exact, so the interleaved code equals the bit-by-bit
     // search; the whole string is then a few shifts and table lookups
@@ -312,7 +294,7 @@ pub fn geohash_decode(hash: &str) -> Option<String> {
         code = (code << 5) | base32_index(b)? as u64;
     }
     let bits = 5 * fast as u32;
-    let lon_bits = (bits + 1) / 2;
+    let lon_bits = bits.div_ceil(2);
     let lat_bits = bits / 2;
     let (lon_shift, lat_shift) = if bits % 2 == 1 { (0, 1) } else { (1, 0) };
     let lon_step = 360.0 / (1u64 << lon_bits) as f64;
@@ -323,7 +305,7 @@ pub fn geohash_decode(hash: &str) -> Option<String> {
     let mut lat_max = lat_min + lat_step;
     // Slow path: extra characters keep halving the cell exactly like the
     // classic iterative decoder (all bounds stay dyadic and exact).
-    let mut even = bits % 2 == 0;
+    let mut even = bits.is_multiple_of(2);
     for &b in &bytes[fast..] {
         let idx = base32_index(b)?;
         for shift in (0..5).rev() {

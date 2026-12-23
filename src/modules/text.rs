@@ -674,7 +674,7 @@ pub fn register(db: &Connection) -> Result<()> {
         let pattern = text_arg(ctx, 1)?;
         let repl = text_arg(ctx, 2)?;
         if is_literal_pattern(&pattern) {
-            return Ok(text.replace(&*pattern, &*repl));
+            return Ok(text.replace(&*pattern, &repl));
         }
         Ok(
             with_cached_regex(&pattern, |r| r.replace_all(&text, &*repl).to_string())
@@ -952,7 +952,7 @@ fn repeat_checked(s: &str, n: i64) -> Result<String> {
         return Ok(String::new());
     }
     let n = n as usize;
-    let total = s.len().checked_mul(n).unwrap_or(usize::MAX);
+    let total = s.len().saturating_mul(n);
     if total > MAX_TEXT_BYTES {
         return Err(err("repeat result would be too large"));
     }

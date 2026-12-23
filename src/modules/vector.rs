@@ -198,8 +198,8 @@ fn scale_and_sum_sq(v: &[f64]) -> (f64, f64) {
 fn scale_and_sum_sq_scalar(v: &[f64]) -> (f64, f64) {
     let mut ss = [0.0f64; 4];
     let mut mx = [0.0f64; 4];
-    let mut chunks = v.chunks_exact(4);
-    for c in chunks.by_ref() {
+    let (chunks, remainder) = v.as_chunks::<4>();
+    for c in chunks {
         for i in 0..4 {
             ss[i] += c[i] * c[i];
             mx[i] = mx[i].max(c[i].abs());
@@ -207,7 +207,7 @@ fn scale_and_sum_sq_scalar(v: &[f64]) -> (f64, f64) {
     }
     let mut scale = mx[0].max(mx[1]).max(mx[2].max(mx[3]));
     let mut total = (ss[0] + ss[1]) + (ss[2] + ss[3]);
-    for &x in chunks.remainder() {
+    for &x in remainder {
         total += x * x;
         scale = scale.max(x.abs());
     }
@@ -332,16 +332,16 @@ fn dot_scalar(a: &[f64], b: &[f64]) -> f64 {
     let n = a.len().min(b.len());
     let (a, b) = (&a[..n], &b[..n]);
     let mut acc = [0.0f64; 4];
-    let mut ca = a.chunks_exact(4);
-    let mut cb = b.chunks_exact(4);
-    for (x, y) in ca.by_ref().zip(cb.by_ref()) {
+    let (ca, rem_a) = a.as_chunks::<4>();
+    let (cb, rem_b) = b.as_chunks::<4>();
+    for (x, y) in ca.iter().zip(cb) {
         acc[0] += x[0] * y[0];
         acc[1] += x[1] * y[1];
         acc[2] += x[2] * y[2];
         acc[3] += x[3] * y[3];
     }
     let mut total = (acc[0] + acc[1]) + (acc[2] + acc[3]);
-    for (x, y) in ca.remainder().iter().zip(cb.remainder()) {
+    for (x, y) in rem_a.iter().zip(rem_b) {
         total += x * y;
     }
     total
@@ -507,9 +507,9 @@ fn cosine_scalar(a: &[f64], b: &[f64]) -> Option<f64> {
         return None;
     }
     let (mut d, mut na, mut nb) = ([0.0f64; 4], [0.0f64; 4], [0.0f64; 4]);
-    let mut ca = a.chunks_exact(4);
-    let mut cb = b.chunks_exact(4);
-    for (x, y) in ca.by_ref().zip(cb.by_ref()) {
+    let (ca, rem_a) = a.as_chunks::<4>();
+    let (cb, rem_b) = b.as_chunks::<4>();
+    for (x, y) in ca.iter().zip(cb) {
         for i in 0..4 {
             d[i] += x[i] * y[i];
             na[i] += x[i] * x[i];
@@ -519,7 +519,7 @@ fn cosine_scalar(a: &[f64], b: &[f64]) -> Option<f64> {
     let mut dd = (d[0] + d[1]) + (d[2] + d[3]);
     let mut sa = (na[0] + na[1]) + (na[2] + na[3]);
     let mut sb = (nb[0] + nb[1]) + (nb[2] + nb[3]);
-    for (x, y) in ca.remainder().iter().zip(cb.remainder()) {
+    for (x, y) in rem_a.iter().zip(rem_b) {
         dd += x * y;
         sa += x * x;
         sb += y * y;
@@ -654,9 +654,9 @@ fn l2_scalar(a: &[f64], b: &[f64]) -> f64 {
     let n = a.len().min(b.len());
     let (a, b) = (&a[..n], &b[..n]);
     let mut acc = [0.0f64; 4];
-    let mut ca = a.chunks_exact(4);
-    let mut cb = b.chunks_exact(4);
-    for (x, y) in ca.by_ref().zip(cb.by_ref()) {
+    let (ca, rem_a) = a.as_chunks::<4>();
+    let (cb, rem_b) = b.as_chunks::<4>();
+    for (x, y) in ca.iter().zip(cb) {
         let d0 = x[0] - y[0];
         let d1 = x[1] - y[1];
         let d2 = x[2] - y[2];
@@ -667,7 +667,7 @@ fn l2_scalar(a: &[f64], b: &[f64]) -> f64 {
         acc[3] += d3 * d3;
     }
     let mut ss = (acc[0] + acc[1]) + (acc[2] + acc[3]);
-    for (x, y) in ca.remainder().iter().zip(cb.remainder()) {
+    for (x, y) in rem_a.iter().zip(rem_b) {
         let d = x - y;
         ss += d * d;
     }
@@ -757,16 +757,16 @@ fn manhattan(a: &[f64], b: &[f64]) -> f64 {
     let n = a.len().min(b.len());
     let (a, b) = (&a[..n], &b[..n]);
     let mut acc = [0.0f64; 4];
-    let mut ca = a.chunks_exact(4);
-    let mut cb = b.chunks_exact(4);
-    for (x, y) in ca.by_ref().zip(cb.by_ref()) {
+    let (ca, rem_a) = a.as_chunks::<4>();
+    let (cb, rem_b) = b.as_chunks::<4>();
+    for (x, y) in ca.iter().zip(cb) {
         acc[0] += (x[0] - y[0]).abs();
         acc[1] += (x[1] - y[1]).abs();
         acc[2] += (x[2] - y[2]).abs();
         acc[3] += (x[3] - y[3]).abs();
     }
     let mut total = (acc[0] + acc[1]) + (acc[2] + acc[3]);
-    for (x, y) in ca.remainder().iter().zip(cb.remainder()) {
+    for (x, y) in rem_a.iter().zip(rem_b) {
         total += (x - y).abs();
     }
     total

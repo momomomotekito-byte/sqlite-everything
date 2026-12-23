@@ -398,11 +398,9 @@ fn filter_tag<'a>(expr: &'a str, vars: &Value, out: &mut String, parts: &mut Vec
                     .map(Value::String);
             }
             "len" => value = value.map(|v| Value::Number(json_len(&v).into())),
-            "default" => {
-                if value.as_ref().map_or(true, |v| v.is_null()) {
-                    if let Some(arg) = arg {
-                        value = Some(Value::String(filter_arg(arg)));
-                    }
+            "default" if value.as_ref().is_none_or(|v| v.is_null()) => {
+                if let Some(arg) = arg {
+                    value = Some(Value::String(filter_arg(arg)));
                 }
             }
             _ => {}
@@ -860,7 +858,7 @@ fn normalize_tag_inner(inner: &str, out: &mut String) {
         }
         let syntax = is_tag_syntax(ch);
         if pending_space && out.len() > start {
-            let after_syntax = last.map_or(true, is_tag_syntax);
+            let after_syntax = last.is_none_or(is_tag_syntax);
             if !syntax && !after_syntax {
                 out.push(' ');
             }

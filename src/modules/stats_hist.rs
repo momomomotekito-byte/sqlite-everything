@@ -326,7 +326,7 @@ impl Aggregate<Vec<f64>, Option<f64>> for Gini {
             total += xs;
             weight += 2.0;
         }
-        if !(total > 0.0) {
+        if total.is_nan() || total <= 0.0 {
             return Ok(None);
         }
         let g = weighted / (n * total);
@@ -550,7 +550,7 @@ impl Aggregate<Vec<f64>, Option<String>> for SkewKurt {
         // Scale to the largest magnitude first: the moment ratios below are
         // scale-invariant, and this avoids overflow.
         let scale = values.iter().fold(0.0f64, |acc, x| acc.max(x.abs()));
-        if !(scale > 0.0) || !scale.is_finite() {
+        if scale <= 0.0 || !scale.is_finite() {
             return Ok(None);
         }
         // Scale in place; the original values are not needed any more.
@@ -571,7 +571,7 @@ impl Aggregate<Vec<f64>, Option<String>> for SkewKurt {
             m3 += d2 * d;
             m4 += d2 * d2;
         }
-        if !(m2 > 0.0) || !m2.is_finite() || !m3.is_finite() || !m4.is_finite() {
+        if m2 <= 0.0 || !m2.is_finite() || !m3.is_finite() || !m4.is_finite() {
             return Ok(None);
         }
         let n = n_usize as f64;

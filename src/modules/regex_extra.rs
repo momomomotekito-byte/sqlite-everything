@@ -123,7 +123,7 @@ impl CachedRegex {
             // anchored patterns).
             Some(literal) => literal.is_present(text),
             None => match self.dfa() {
-                Some(dfa) => dfa_is_match(dfa, text).map_or(true, |matched| matched),
+                Some(dfa) => dfa_is_match(dfa, text).unwrap_or(true),
                 None => true,
             },
         }
@@ -212,8 +212,7 @@ fn is_literal_pattern(pattern: &str) -> bool {
                             i += 1;
                         } else {
                             let mut digits = 0;
-                            while digits < 2
-                                && bytes.get(i).map_or(false, |b| b.is_ascii_hexdigit())
+                            while digits < 2 && bytes.get(i).is_some_and(|b| b.is_ascii_hexdigit())
                             {
                                 i += 1;
                                 digits += 1;
@@ -369,7 +368,7 @@ impl<'a> LiteralScan<'a> {
                 },
                 Piece::Consumed(required) => {
                     flush_run(&mut run, &mut best);
-                    if repeat.map_or(true, |repeat| repeat.min >= 1) {
+                    if repeat.is_none_or(|repeat| repeat.min >= 1) {
                         consider(&mut best, required);
                     }
                 }
@@ -463,7 +462,7 @@ impl<'a> LiteralScan<'a> {
             return None;
         }
         if self.eat(b',') {
-            while self.peek().map_or(false, |byte| byte.is_ascii_digit()) {
+            while self.peek().is_some_and(|byte| byte.is_ascii_digit()) {
                 self.pos += 1;
             }
         }
@@ -695,7 +694,7 @@ impl<'a> LiteralScan<'a> {
                     self.skip_until(b'}');
                 } else {
                     for _ in 0..2 {
-                        if self.peek().map_or(false, |byte| byte.is_ascii_hexdigit()) {
+                        if self.peek().is_some_and(|byte| byte.is_ascii_hexdigit()) {
                             self.pos += 1;
                         } else {
                             self.bail = true;
@@ -840,7 +839,7 @@ fn consider(best: &mut Option<String>, candidate: Option<String>) {
         if !candidate.is_empty()
             && best
                 .as_ref()
-                .map_or(true, |current| candidate.len() > current.len())
+                .is_none_or(|current| candidate.len() > current.len())
         {
             *best = Some(candidate);
         }
@@ -944,7 +943,7 @@ fn full_match(re: &Regex, text: &str) -> bool {
     match re.find(text) {
         Some(m) if m.start() == 0 && m.end() == text.len() => true,
         Some(m) if m.start() == 0 => {
-            anchored_regex(re.as_str()).map_or(false, |anchored| anchored.re.is_match(text))
+            anchored_regex(re.as_str()).is_some_and(|anchored| anchored.re.is_match(text))
         }
         _ => false,
     }
@@ -960,7 +959,7 @@ fn full_match_fast(entry: &CachedRegex, text: &str) -> bool {
         return entry
             .literal
             .as_ref()
-            .map_or(false, |literal| text == literal.needle.as_ref());
+            .is_some_and(|literal| text == literal.needle.as_ref());
     }
     if let Some(literal) = &entry.literal {
         if !literal.is_present(text) {
@@ -1217,7 +1216,7 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
         Ok(cached_regex(&pattern).map(|entry| {
             if entry.may_match(&text) {
                 let count = entry.re().find_iter(&text).count();
-                i64::try_from(count).map_or(i64::MAX, |n| n)
+                i64::try_from(count).unwrap_or(i64::MAX)
             } else {
                 0
             }

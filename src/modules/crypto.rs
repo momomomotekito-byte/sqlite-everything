@@ -303,8 +303,8 @@ fn pbkdf2_sha256(password: &[u8], salt: &[u8], iterations: u32) -> Result<[u8; 3
     // U and T stay in the native word domain; bytes are only produced where
     // `compress256` consumes a block.
     let mut u = [0u32; 8];
-    for (word, chunk) in u.iter_mut().zip(u1.chunks_exact(4)) {
-        *word = u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+    for (word, chunk) in u.iter_mut().zip(u1.as_chunks::<4>().0) {
+        *word = u32::from_be_bytes(*chunk);
     }
     let mut t = u;
 
@@ -335,12 +335,17 @@ fn pbkdf2_sha256(password: &[u8], salt: &[u8], iterations: u32) -> Result<[u8; 3
         block[32] = 0x80;
         block[56..].copy_from_slice(&768u64.to_be_bytes());
         for _ in 1..iterations {
-            for (chunk, word) in block[..32].chunks_exact_mut(4).zip(u.iter()) {
+            for (chunk, word) in block[..32].as_chunks_mut::<4>().0.iter_mut().zip(u.iter()) {
                 chunk.copy_from_slice(&word.to_be_bytes());
             }
             let mut state = inner;
             compress256(&mut state, &[block]);
-            for (chunk, word) in block[..32].chunks_exact_mut(4).zip(state.iter()) {
+            for (chunk, word) in block[..32]
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(state.iter())
+            {
                 chunk.copy_from_slice(&word.to_be_bytes());
             }
             let mut state = outer;
@@ -352,7 +357,7 @@ fn pbkdf2_sha256(password: &[u8], salt: &[u8], iterations: u32) -> Result<[u8; 3
         }
     }
     let mut out = [0u8; 32];
-    for (chunk, word) in out.chunks_exact_mut(4).zip(t.iter()) {
+    for (chunk, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(t.iter()) {
         chunk.copy_from_slice(&word.to_be_bytes());
     }
     Ok(out)
@@ -374,10 +379,8 @@ fn pbkdf2_sha512(password: &[u8], salt: &[u8], iterations: u32) -> Result<[u8; 6
     let u1: [u8; 64] = mac.finalize().into_bytes().into();
     // Same word-domain scheme as `pbkdf2_sha256`.
     let mut u = [0u64; 8];
-    for (word, chunk) in u.iter_mut().zip(u1.chunks_exact(8)) {
-        *word = u64::from_be_bytes([
-            chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7],
-        ]);
+    for (word, chunk) in u.iter_mut().zip(u1.as_chunks::<8>().0) {
+        *word = u64::from_be_bytes(*chunk);
     }
     let mut t = u;
 
@@ -408,12 +411,17 @@ fn pbkdf2_sha512(password: &[u8], salt: &[u8], iterations: u32) -> Result<[u8; 6
         block[64] = 0x80;
         block[120..].copy_from_slice(&1536u64.to_be_bytes());
         for _ in 1..iterations {
-            for (chunk, word) in block[..64].chunks_exact_mut(8).zip(u.iter()) {
+            for (chunk, word) in block[..64].as_chunks_mut::<8>().0.iter_mut().zip(u.iter()) {
                 chunk.copy_from_slice(&word.to_be_bytes());
             }
             let mut state = inner;
             compress512(&mut state, &[block]);
-            for (chunk, word) in block[..64].chunks_exact_mut(8).zip(state.iter()) {
+            for (chunk, word) in block[..64]
+                .as_chunks_mut::<8>()
+                .0
+                .iter_mut()
+                .zip(state.iter())
+            {
                 chunk.copy_from_slice(&word.to_be_bytes());
             }
             let mut state = outer;
@@ -425,7 +433,7 @@ fn pbkdf2_sha512(password: &[u8], salt: &[u8], iterations: u32) -> Result<[u8; 6
         }
     }
     let mut out = [0u8; 64];
-    for (chunk, word) in out.chunks_exact_mut(8).zip(t.iter()) {
+    for (chunk, word) in out.as_chunks_mut::<8>().0.iter_mut().zip(t.iter()) {
         chunk.copy_from_slice(&word.to_be_bytes());
     }
     Ok(out)
@@ -457,16 +465,15 @@ pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
         return diff == 0;
     }
     let mut diff = 0u64;
-    let mut a_chunks = a.chunks_exact(8);
-    let mut b_chunks = b.chunks_exact(8);
-    for (x, y) in a_chunks.by_ref().zip(b_chunks.by_ref()) {
-        // chunks_exact(8) always yields 8 bytes; the default is unreachable.
-        let x = u64::from_ne_bytes(x.try_into().unwrap_or_default());
-        let y = u64::from_ne_bytes(y.try_into().unwrap_or_default());
+    let (a_chunks, rem_a) = a.as_chunks::<8>();
+    let (b_chunks, rem_b) = b.as_chunks::<8>();
+    for (x, y) in a_chunks.iter().zip(b_chunks) {
+        let x = u64::from_ne_bytes(*x);
+        let y = u64::from_ne_bytes(*y);
         diff |= x ^ y;
     }
     let mut rest = 0u8;
-    for (x, y) in a_chunks.remainder().iter().zip(b_chunks.remainder()) {
+    for (x, y) in rem_a.iter().zip(rem_b) {
         rest |= x ^ y;
     }
     diff == 0 && rest == 0
@@ -620,15 +627,15 @@ const B64_URL_SAFE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrst
 #[cfg(target_arch = "x86_64")]
 fn push_base64_tail(out: &mut String, tail: &[u8], url_safe: bool) {
     let table = if url_safe { B64_URL_SAFE } else { B64_STANDARD };
-    let mut groups = tail.chunks_exact(3);
-    for g in &mut groups {
+    let (groups, remainder) = tail.as_chunks::<3>();
+    for g in groups {
         let n = u32::from(g[0]) << 16 | u32::from(g[1]) << 8 | u32::from(g[2]);
         out.push(table[(n >> 18) as usize & 0x3f] as char);
         out.push(table[(n >> 12) as usize & 0x3f] as char);
         out.push(table[(n >> 6) as usize & 0x3f] as char);
         out.push(table[n as usize & 0x3f] as char);
     }
-    match groups.remainder() {
+    match remainder {
         [a] => {
             let n = u32::from(*a) << 16;
             out.push(table[(n >> 18) as usize & 0x3f] as char);

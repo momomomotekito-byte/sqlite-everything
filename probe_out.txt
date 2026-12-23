@@ -1,0 +1,22 @@
+[hnsw probe] inserts=0 search=0.000s prune=0.000s write=0.000s alloc=0.000s pops=0 dists=0
+[hnsw probe] inserts=5000 search=0.281s prune=0.051s write=0.269s alloc=0.003s pops=530473 dists=4465562
+[hnsw probe] inserts=0 search=0.000s prune=0.000s write=0.000s alloc=0.000s pops=0 dists=0
+[hnsw probe] inserts=10000 search=0.667s prune=0.118s write=0.499s alloc=0.009s pops=1067704 dists=11027691
+[hnsw probe] inserts=0 search=0.000s prune=0.000s write=0.000s alloc=0.000s pops=0 dists=0
+[hnsw probe] inserts=20000 search=1.748s prune=0.283s write=1.048s alloc=0.031s pops=2144627 dists=25861292
+[hnsw probe] inserts=0 search=0.000s prune=0.000s write=0.000s alloc=0.000s pops=0 dists=0
+[hnsw probe] inserts=40000 search=4.614s prune=0.691s write=2.183s alloc=0.109s pops=4308642 dists=58495591
+[hnsw probe] inserts=0 search=0.000s prune=0.000s write=0.000s alloc=0.000s pops=0 dists=0
+[hnsw probe] inserts=80000 search=13.103s prune=1.708s write=4.654s alloc=0.421s pops=8628125 dists=128796563
+DLL   : C:\Users\Administrator\AppData\Local\Temp\opencode\wasm-sub-hnswbulk-target\release\sqlite_everything.dll
+dim   : 16   runs/n: 1 (中央値)
+
+      n |  median s |   us/row |     時間比 |    行数比 |    指数
+---------------------------------------------------------
+   5000 |     0.634 |   126.84 |         |        |      
+  10000 |     1.355 |   135.50 |   x2.14 |     x2 | 1.095
+  20000 |     3.238 |   161.92 |   x2.39 |     x2 | 1.257
+  40000 |     7.869 |   196.73 |   x2.43 |     x2 | 1.281
+  80000 |    20.490 |   256.12 |   x2.60 |     x2 | 1.381
+
+総合指数 (5000 -> 80000): 1.253 (時間 32.31x, 行数 16x)

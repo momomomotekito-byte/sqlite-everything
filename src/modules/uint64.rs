@@ -68,11 +68,7 @@ pub fn register(db: &Connection) -> Result<()> {
     db.create_scalar_function("uint64_div", 2, flags(), |ctx| {
         let a = u64_arg(ctx, 0)?;
         let b = u64_arg(ctx, 1)?;
-        Ok(if b == 0 {
-            None
-        } else {
-            Some((a / b).to_be_bytes().to_vec())
-        })
+        Ok(a.checked_div(b).map(|q| q.to_be_bytes().to_vec()))
     })?;
     Ok(())
 }

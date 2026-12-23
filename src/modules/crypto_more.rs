@@ -65,13 +65,10 @@ fn arg<'a>(ctx: &'a Context<'_>, i: usize) -> rusqlite::Result<&'a [u8]> {
 /// MD5 stores the length little-endian, SHA-1 big-endian. The message itself
 /// is never copied: only the padded tail lives in a 128-byte stack buffer.
 fn md_blocks<F: FnMut(&[u8; 64])>(data: &[u8], little_endian_length: bool, mut compress: F) {
-    let mut chunks = data.chunks_exact(64);
-    for block in &mut chunks {
-        if let Ok(block) = <&[u8; 64]>::try_from(block) {
-            compress(block);
-        }
+    let (blocks, remainder) = data.as_chunks::<64>();
+    for block in blocks {
+        compress(block);
     }
-    let remainder = chunks.remainder();
     let mut tail = [0u8; 128];
     tail[..remainder.len()].copy_from_slice(remainder);
     tail[remainder.len()] = 0x80;
@@ -84,10 +81,8 @@ fn md_blocks<F: FnMut(&[u8; 64])>(data: &[u8], little_endian_length: bool, mut c
         bit_len.to_be_bytes()
     };
     tail[tail_len - 8..tail_len].copy_from_slice(&length_bytes);
-    for block in tail[..tail_len].chunks_exact(64) {
-        if let Ok(block) = <&[u8; 64]>::try_from(block) {
-            compress(block);
-        }
+    for block in tail[..tail_len].as_chunks::<64>().0 {
+        compress(block);
     }
 }
 
@@ -176,8 +171,8 @@ const MD5_M_ORDER: [usize; 64] = [
 /// constant and no branch is evaluated per step.
 fn md5_compress(h: &mut [u32; 4], block: &[u8; 64]) {
     let mut m = [0u32; 16];
-    for (word, chunk) in m.iter_mut().zip(block.chunks_exact(4)) {
-        *word = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+    for (word, chunk) in m.iter_mut().zip(block.as_chunks::<4>().0) {
+        *word = u32::from_le_bytes(*chunk);
     }
     // Each step is `a = b + rol(a + K[i] + m[order[i]] + f(b, c, d), s)`.
     // `a`, `K[i]` and the message word are ready long before `f` is, so they
@@ -307,7 +302,7 @@ pub(crate) fn md5(data: &[u8]) -> [u8; 16] {
     let mut h: [u32; 4] = [0x6745_2301, 0xefcd_ab89, 0x98ba_dcfe, 0x1032_5476];
     md_blocks(data, true, |block| md5_compress(&mut h, block));
     let mut out = [0u8; 16];
-    for (chunk, word) in out.chunks_exact_mut(4).zip(h.iter()) {
+    for (chunk, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(h.iter()) {
         chunk.copy_from_slice(&word.to_le_bytes());
     }
     out
@@ -356,13 +351,10 @@ impl Sha1 {
             sha1_compress(&mut self.h, &self.buf);
             self.fill = 0;
         }
-        let mut chunks = data.chunks_exact(64);
-        for block in &mut chunks {
-            if let Ok(block) = <&[u8; 64]>::try_from(block) {
-                sha1_compress(&mut self.h, block);
-            }
+        let (blocks, remainder) = data.as_chunks::<64>();
+        for block in blocks {
+            sha1_compress(&mut self.h, block);
         }
-        let remainder = chunks.remainder();
         self.buf[..remainder.len()].copy_from_slice(remainder);
         self.fill = remainder.len();
     }
@@ -384,7 +376,7 @@ impl Sha1 {
         self.buf[56..].copy_from_slice(&bit_len.to_be_bytes());
         sha1_compress(&mut self.h, &self.buf);
         let mut out = [0u8; 20];
-        for (chunk, word) in out.chunks_exact_mut(4).zip(self.h.iter()) {
+        for (chunk, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(self.h.iter()) {
             chunk.copy_from_slice(&word.to_be_bytes());
         }
         out
@@ -401,10 +393,13 @@ pub(crate) fn sha1(data: &[u8]) -> [u8; 20] {
 /// One SHA-1 block: 80 unrolled rounds. The message schedule is computed one
 /// round (16 words) ahead, so its xor/rotate latency overlaps the current
 /// round instead of stalling it.
+// The unrolled macro always prepares the next schedule word, including the
+// final round whose value is never read again.
+#[allow(unused_assignments)]
 fn sha1_compress(h: &mut [u32; 5], block: &[u8; 64]) {
     let mut w = [0u32; 16];
-    for (word, chunk) in w.iter_mut().zip(block.chunks_exact(4)) {
-        *word = u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+    for (word, chunk) in w.iter_mut().zip(block.as_chunks::<4>().0) {
+        *word = u32::from_be_bytes(*chunk);
     }
     let mut a = h[0];
     let mut b = h[1];
@@ -636,11 +631,9 @@ fn keccak_absorb(state: &mut [u64; 25], block: &[u8]) {
     for (lane, chunk) in state
         .iter_mut()
         .take(KECCAK_RATE / 8)
-        .zip(block.chunks_exact(8))
+        .zip(block.as_chunks::<8>().0)
     {
-        *lane ^= u64::from_le_bytes([
-            chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7],
-        ]);
+        *lane ^= u64::from_le_bytes(*chunk);
     }
 }
 
@@ -649,13 +642,12 @@ fn keccak_absorb(state: &mut [u64; 25], block: &[u8]) {
 /// the original Keccak used by Ethereum.
 fn keccak_256(data: &[u8], domain: u8) -> [u8; 32] {
     let mut state = [0u64; 25];
-    let mut chunks = data.chunks_exact(KECCAK_RATE);
-    for block in &mut chunks {
+    let (blocks, remainder) = data.as_chunks::<KECCAK_RATE>();
+    for block in blocks {
         keccak_absorb(&mut state, block);
         keccak_f1600(&mut state);
     }
     // pad10*1 in a single stack block: domain byte, zeros, final 0x80 bit.
-    let remainder = chunks.remainder();
     let mut tail = [0u8; KECCAK_RATE];
     tail[..remainder.len()].copy_from_slice(remainder);
     tail[remainder.len()] = domain;
@@ -663,7 +655,7 @@ fn keccak_256(data: &[u8], domain: u8) -> [u8; 32] {
     keccak_absorb(&mut state, &tail);
     keccak_f1600(&mut state);
     let mut out = [0u8; 32];
-    for (chunk, lane) in out.chunks_exact_mut(8).zip(state.iter()) {
+    for (chunk, lane) in out.as_chunks_mut::<8>().0.iter_mut().zip(state.iter()) {
         chunk.copy_from_slice(&lane.to_le_bytes());
     }
     out
@@ -716,10 +708,8 @@ fn blake2b_mix(v: &mut [u64; 16], a: usize, b: usize, c: usize, d: usize, x: u64
 /// processed so far (including this block); `last` marks the final block.
 fn blake2b_compress(h: &mut [u64; 8], block: &[u8; 128], t: u128, last: bool) {
     let mut m = [0u64; 16];
-    for (word, chunk) in m.iter_mut().zip(block.chunks_exact(8)) {
-        *word = u64::from_le_bytes([
-            chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7],
-        ]);
+    for (word, chunk) in m.iter_mut().zip(block.as_chunks::<8>().0) {
+        *word = u64::from_le_bytes(*chunk);
     }
     let mut v = [0u64; 16];
     v[..8].copy_from_slice(&h[..]);
@@ -767,7 +757,7 @@ fn blake2b_256(data: &[u8]) -> [u8; 32] {
     block[..remainder.len()].copy_from_slice(remainder);
     blake2b_compress(&mut h, &block, counter, true);
     let mut out = [0u8; 32];
-    for (i, chunk) in out.chunks_exact_mut(8).enumerate() {
+    for (i, chunk) in out.as_chunks_mut::<8>().0.iter_mut().enumerate() {
         chunk.copy_from_slice(&h[i].to_le_bytes());
     }
     out

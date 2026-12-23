@@ -275,10 +275,7 @@ fn find_close_tag(html: &str, from: usize, name: &str) -> Option<usize> {
     let needle = format!("</{}", name);
     let mut from = from;
     while let Some(rest) = html.get(from..) {
-        let rel = match find_ci(rest, &needle) {
-            Some(rel) => rel,
-            None => return None,
-        };
+        let rel = find_ci(rest, &needle)?;
         let at = from + rel + needle.len();
         match html.get(at..).and_then(|tail| tail.chars().next()) {
             Some(c) if c == '>' || c == '/' || c.is_whitespace() => return Some(from + rel),

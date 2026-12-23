@@ -107,7 +107,7 @@ fn resolve_sgr(requested: &str) -> Option<String> {
         return Some(requested.to_string());
     }
     let mut codes = Vec::new();
-    for part in requested.split(|c: char| c == ';' || c == ',' || c == ' ') {
+    for part in requested.split([';', ',', ' ']) {
         if part.is_empty() {
             continue;
         }
@@ -190,7 +190,7 @@ pub fn ansi_clean(text: &str) -> String {
             // CSI: ESC '[' parameters/intermediates, final byte 0x40..=0x7e.
             Some('[') => {
                 chars.next();
-                while let Some(next) = chars.next() {
+                for next in chars.by_ref() {
                     if ('\u{40}'..='\u{7e}').contains(&next) {
                         break;
                     }
@@ -569,7 +569,7 @@ impl<'a> JsonParser<'a> {
                         } else {
                             hi
                         };
-                        out.push(char::from_u32(cp).map_or('\u{FFFD}', |c| c));
+                        out.push(char::from_u32(cp).unwrap_or('\u{FFFD}'));
                     }
                     _ => return Err(crate::util::err("invalid escape in JSON string")),
                 },
@@ -738,15 +738,12 @@ pub fn sparkline(numbers: &str) -> String {
 /// finite number are skipped.
 fn parse_labeled_numbers(raw: &str) -> Vec<(String, f64)> {
     let mut out = Vec::new();
-    for (position, entry) in raw
-        .split(|c: char| c == ',' || c == ';' || c == '\n')
-        .enumerate()
-    {
+    for (position, entry) in raw.split([',', ';', '\n']).enumerate() {
         let entry = entry.trim();
         if entry.is_empty() {
             continue;
         }
-        let (label, value_text) = match entry.find(|c: char| c == '=' || c == ':') {
+        let (label, value_text) = match entry.find(['=', ':']) {
             Some(at) => (entry[..at].trim().to_string(), entry[at + 1..].trim()),
             None => (format!("#{}", position + 1), entry),
         };

@@ -353,10 +353,7 @@ pub fn sentence_count(text: &str) -> i64 {
 /// decimal form with a `th` suffix (`1000000th`).
 pub fn ordinal_words(n: i64) -> String {
     let words = number_to_words(n);
-    let split = words
-        .rfind(|c: char| c == ' ' || c == '-')
-        .map(|i| i + 1)
-        .unwrap_or(0);
+    let split = words.rfind([' ', '-']).map(|i| i + 1).unwrap_or(0);
     let (head, last) = words.split_at(split);
     let mut out = String::with_capacity(words.len() + 3);
     out.push_str(head);
@@ -394,7 +391,7 @@ pub fn acronym(text: &str) -> String {
     let mut out = String::new();
     for word in text.split_whitespace() {
         let word = word.trim_matches(|c: char| !c.is_alphanumeric());
-        if word.is_empty() || STOPWORDS.iter().any(|w| word.eq_ignore_ascii_case(*w)) {
+        if word.is_empty() || STOPWORDS.iter().any(|w| word.eq_ignore_ascii_case(w)) {
             continue;
         }
         if let Some(first) = word.chars().next() {
@@ -412,7 +409,7 @@ pub fn remove_stopwords(text: &str) -> String {
     text.split_whitespace()
         .filter(|word| {
             let cleaned = word.trim_matches(|c: char| !c.is_alphanumeric());
-            !cleaned.is_empty() && !STOPWORDS.iter().any(|w| cleaned.eq_ignore_ascii_case(*w))
+            !cleaned.is_empty() && !STOPWORDS.iter().any(|w| cleaned.eq_ignore_ascii_case(w))
         })
         .collect::<Vec<_>>()
         .join(" ")

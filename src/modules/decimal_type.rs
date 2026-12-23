@@ -221,10 +221,7 @@ impl Decimal {
                     Some(e) => e,
                     None => t.len(),
                 };
-                match u32::try_from(end.saturating_sub(p + 1)) {
-                    Ok(v) => v,
-                    Err(_) => u32::MAX,
-                }
+                u32::try_from(end.saturating_sub(p + 1)).unwrap_or(u32::MAX)
             }
             None => 0,
         };
@@ -248,10 +245,7 @@ impl Decimal {
 
         // Fold the exponent into the scale, keeping the value unchanged.
         if exp >= 0 {
-            let shift = match u32::try_from(exp) {
-                Ok(v) => v,
-                Err(_) => u32::MAX,
-            };
+            let shift = u32::try_from(exp).unwrap_or(u32::MAX);
             if scale >= shift {
                 scale -= shift;
             } else {
@@ -262,10 +256,7 @@ impl Decimal {
                 scale = 0;
             }
         } else {
-            let shift = match u32::try_from(exp.unsigned_abs()) {
-                Ok(v) => v,
-                Err(_) => u32::MAX,
-            };
+            let shift = u32::try_from(exp.unsigned_abs()).unwrap_or(u32::MAX);
             scale = scale.saturating_add(shift);
         }
 
@@ -404,7 +395,7 @@ impl Decimal {
     }
 
     /// Truncate toward zero, or `None` when the result does not fit i64.
-    fn to_int(&self) -> Option<i64> {
+    fn to_int(self) -> Option<i64> {
         let value = if self.scale == 0 {
             self.mantissa
         } else {
@@ -421,10 +412,7 @@ impl Decimal {
     fn precision(&self) -> i64 {
         let mut buf = [0u8; DIGITS_MAX];
         let digits = dec_digits(&mut buf, self.mantissa.unsigned_abs()).len();
-        match i64::try_from(digits) {
-            Ok(v) => v,
-            Err(_) => i64::MAX,
-        }
+        i64::try_from(digits).unwrap_or(i64::MAX)
     }
 
     /// Compare two values numerically, returning -1, 0 or 1.

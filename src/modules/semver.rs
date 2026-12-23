@@ -594,9 +594,9 @@ fn max_satisfying(list: &str, range: &str) -> Option<String> {
             if comparators
                 .iter()
                 .all(|comparator| comparator.matches(&candidate))
-                && best.as_ref().map_or(true, |current| {
-                    compare(&candidate, current) == Ordering::Greater
-                })
+                && best
+                    .as_ref()
+                    .is_none_or(|current| compare(&candidate, current) == Ordering::Greater)
             {
                 best = Some(candidate);
             }

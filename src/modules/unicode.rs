@@ -99,7 +99,7 @@ pub fn codepoint(s: &str) -> i64 {
 /// Character for a code point; `None` (SQL NULL) when the value is invalid
 /// (negative, beyond U+10FFFF, or a lone surrogate).
 pub fn from_codepoint(n: i64) -> Option<String> {
-    if n < 0 || n > 0x10FFFF {
+    if !(0..=0x10FFFF).contains(&n) {
         return None;
     }
     // The range check above makes the cast lossless; from_u32 rejects the
@@ -196,7 +196,7 @@ pub fn reverse_graphemes(s: &str) -> String {
     for (i, c) in s.char_indices() {
         let next = i + c.len_utf8();
         let pairs_with_flag = is_regional_indicator(c)
-            && clusters.last().map_or(false, |&(start, end)| {
+            && clusters.last().is_some_and(|&(start, end)| {
                 let mut it = s[start..end].chars();
                 match (it.next(), it.next()) {
                     (Some(first), None) => is_regional_indicator(first),
@@ -327,7 +327,7 @@ fn utf8_char_len(lead: u8) -> usize {
 /// outside the Unicode range or a surrogate.
 fn offset_char(c: char, delta: i32) -> char {
     let n = c as i64 + delta as i64;
-    if n < 0 || n > 0x10FFFF {
+    if !(0..=0x10FFFF).contains(&n) {
         return c;
     }
     match char::from_u32(n as u32) {

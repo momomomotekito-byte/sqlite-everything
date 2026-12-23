@@ -283,8 +283,8 @@ unsafe fn sha256_compress_ni(state: &mut [u32; 8], block: &[u8]) {
 #[target_feature(enable = "sha,sse2,ssse3,sse4.1")]
 unsafe fn sha256_digest_ni(data: &[u8]) -> [u8; 32] {
     let mut state = SHA256_INIT;
-    let mut blocks = data.chunks_exact(64);
-    for block in &mut blocks {
+    let (blocks, rem) = data.as_chunks::<64>();
+    for block in blocks {
         // SAFETY: this function has the required features enabled and `block`
         // is exactly 64 bytes.
         unsafe { sha256_compress_ni(&mut state, block) };
@@ -292,14 +292,13 @@ unsafe fn sha256_digest_ni(data: &[u8]) -> [u8; 32] {
 
     // Padding: 0x80, zeros, then the 64-bit big-endian bit length. One or two
     // extra blocks are enough because the remainder is at most 63 bytes.
-    let rem = blocks.remainder();
     let mut tail = [0u8; 128];
     tail[..rem.len()].copy_from_slice(rem);
     tail[rem.len()] = 0x80;
     let bit_len = (data.len() as u64).wrapping_mul(8);
     let total = if rem.len() < 56 { 64 } else { 128 };
     tail[total - 8..total].copy_from_slice(&bit_len.to_be_bytes());
-    for block in tail[..total].chunks_exact(64) {
+    for block in tail[..total].as_chunks::<64>().0 {
         // SAFETY: same as above (`block` is exactly 64 bytes).
         unsafe { sha256_compress_ni(&mut state, block) };
     }
@@ -346,10 +345,9 @@ fn sha1_digest(data: &[u8]) -> [u8; 20] {
     padded.extend_from_slice(&bit_len.to_be_bytes());
 
     let mut w = [0u32; 80];
-    for block in padded.chunks_exact(64) {
-        for i in 0..16 {
-            let j = i * 4;
-            w[i] = u32::from_be_bytes([block[j], block[j + 1], block[j + 2], block[j + 3]]);
+    for block in padded.as_chunks::<64>().0 {
+        for (wi, chunk) in w.iter_mut().take(16).zip(block.as_chunks::<4>().0) {
+            *wi = u32::from_be_bytes(*chunk);
         }
         for i in 16..80 {
             w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);

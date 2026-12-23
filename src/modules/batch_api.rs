@@ -1430,7 +1430,7 @@ const BASE64_DIGITS: &[u8; 64] =
 
 /// Appends the base64 encoding of `data` (with `=` padding) to `out`.
 fn base64_encode_into(data: &[u8], out: &mut String) {
-    out.reserve((data.len() + 2) / 3 * 4);
+    out.reserve(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
         let Some(&b0) = chunk.first() else {
             continue;
@@ -1511,10 +1511,8 @@ const SHA256_K: [u32; 64] = [
 /// Compresses one 64-byte block into the state `h`.
 fn sha256_block(h: &mut [u32; 8], w: &mut [u32; 64], block: &[u8]) {
     // Message schedule: the first 16 words are the block itself.
-    for (slot, word) in w.iter_mut().zip(block.chunks_exact(4)) {
-        if let [b0, b1, b2, b3] = word {
-            *slot = u32::from_be_bytes([*b0, *b1, *b2, *b3]);
-        }
+    for (slot, word) in w.iter_mut().zip(block.as_chunks::<4>().0) {
+        *slot = u32::from_be_bytes(*word);
     }
     for i in 16..64 {
         let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
@@ -1568,11 +1566,10 @@ fn sha256_into(data: &[u8], out: &mut String) {
         0x5be0cd19,
     ];
     let mut w = [0u32; 64];
-    let mut blocks = data.chunks_exact(64);
-    for block in &mut blocks {
+    let (blocks, rem) = data.as_chunks::<64>();
+    for block in blocks {
         sha256_block(&mut h, &mut w, block);
     }
-    let rem = blocks.remainder();
     // Pad to a multiple of 64 bytes: 0x80, zeros, then the bit length as a
     // 64-bit big-endian integer (one extra block when it does not fit).
     let bit_len = (data.len() as u64).wrapping_mul(8);
@@ -1588,7 +1585,7 @@ fn sha256_into(data: &[u8], out: &mut String) {
         slot.copy_from_slice(&bit_len.to_be_bytes());
     }
     if let Some(padded) = tail.get(..tail_len) {
-        for block in padded.chunks_exact(64) {
+        for block in padded.as_chunks::<64>().0 {
             sha256_block(&mut h, &mut w, block);
         }
     }

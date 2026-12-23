@@ -72,7 +72,7 @@ fn ean13_checksum_ok(t: &str) -> bool {
         };
         sum += if i % 2 == 0 { d } else { d * 3 };
     }
-    sum % 10 == 0
+    sum.is_multiple_of(10)
 }
 
 /// ISBN-10: 9 digits plus a check digit that may be `X` (value 10).
@@ -384,7 +384,7 @@ fn fixed_digits(s: &str, width: usize) -> Option<u32> {
 }
 
 fn is_leap_year(y: u32) -> bool {
-    (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+    (y.is_multiple_of(4) && !y.is_multiple_of(100)) || y.is_multiple_of(400)
 }
 
 /// Proleptic Gregorian calendar check (year 0000 is allowed by ISO 8601).
@@ -425,7 +425,7 @@ fn is_iso8601(s: &str) -> bool {
     if t.is_empty() {
         return false;
     }
-    match t.find(|c: char| c == 'T' || c == 't') {
+    match t.find(['T', 't']) {
         Some(i) => is_iso_date(&t[..i]) && is_iso_time(&t[i + 1..]),
         None => is_iso_date(t) || is_iso_time(t),
     }
@@ -437,7 +437,7 @@ fn is_iso_time(s: &str) -> bool {
     let last = s.as_bytes().last().copied();
     if last == Some(b'Z') || last == Some(b'z') {
         body = &s[..s.len() - 1];
-    } else if let Some(i) = s.rfind(|c: char| c == '+' || c == '-') {
+    } else if let Some(i) = s.rfind(['+', '-']) {
         if !is_tz_offset(&s[i..]) {
             return false;
         }
@@ -474,7 +474,7 @@ fn is_tz_offset(s: &str) -> bool {
 
 /// `hh:mm[:ss][.fraction]` (comma also accepted as the decimal separator).
 fn is_iso_time_body(s: &str) -> bool {
-    let (hms, fraction) = match s.find(|c: char| c == '.' || c == ',') {
+    let (hms, fraction) = match s.find(['.', ',']) {
         Some(i) => (&s[..i], Some(&s[i + 1..])),
         None => (s, None),
     };
@@ -503,7 +503,7 @@ fn is_iso_time_body(s: &str) -> bool {
         },
         None => None,
     };
-    h <= 23 && m <= 59 && sec.map_or(true, |v| v <= 59)
+    h <= 23 && m <= 59 && sec.is_none_or(|v| v <= 59)
 }
 
 /// ISO 8601 duration: `[-]P[nY][nM][nW][nD][T[nH][nM][nS]]` with at least one

@@ -98,13 +98,10 @@ impl Hasher for FastHasher {
 
     #[inline]
     fn write(&mut self, bytes: &[u8]) {
-        let mut chunks = bytes.chunks_exact(8);
-        for chunk in &mut chunks {
-            if let Ok(word) = <[u8; 8]>::try_from(chunk) {
-                self.add(u64::from_le_bytes(word));
-            }
+        let (chunks, rest) = bytes.as_chunks::<8>();
+        for chunk in chunks {
+            self.add(u64::from_le_bytes(*chunk));
         }
-        let rest = chunks.remainder();
         if !rest.is_empty() {
             // `word` is wider than `rest`, so the slice lengths match.
             let mut word = [0u8; 8];
@@ -717,7 +714,7 @@ fn edit_distance_myers<T: Copy + Eq + Hash>(pattern: &[T], text: &[T]) -> usize 
     if m == 0 {
         return text.len();
     }
-    let words = (m + 63) / 64;
+    let words = m.div_ceil(64);
     // Eq masks: one bitvector per distinct pattern scalar, packed flat so a
     // single allocation backs all of them.
     let mut slot_of: FastMap<T, usize> =

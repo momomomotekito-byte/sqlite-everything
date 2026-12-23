@@ -103,7 +103,7 @@ fn to_json(map: Map<String, Value>) -> Option<String> {
 /// keys keep the last value. Returns NULL when nothing could be parsed.
 fn parse_kv(text: &str) -> Option<String> {
     let mut map = Map::new();
-    for entry in text.split(|c| c == ';' || c == '&') {
+    for entry in text.split([';', '&']) {
         let entry = entry.trim();
         if entry.is_empty() {
             continue;
@@ -681,7 +681,7 @@ fn parse_argv(text: &str) -> Option<String> {
 /// including empty ones; a trailing CR/LF is ignored and empty input yields
 /// "[]".
 fn parse_tsv(line: &str) -> Option<String> {
-    let line = line.trim_end_matches(|c| c == '\r' || c == '\n');
+    let line = line.trim_end_matches(['\r', '\n']);
     if line.is_empty() {
         return Some("[]".to_string());
     }

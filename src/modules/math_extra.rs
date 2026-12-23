@@ -347,7 +347,7 @@ fn is_prime_u64(n: u64) -> bool {
         return false;
     }
     for &p in &WITNESSES {
-        if n % p == 0 {
+        if n.is_multiple_of(p) {
             return n == p;
         }
     }
@@ -402,10 +402,10 @@ fn rho_step(x: u64, c: u64, n: u64) -> u64 {
 /// composite `n`, or `n` itself when every attempt failed (the caller then
 /// falls back to trial division).
 fn pollard_rho(n: u64) -> u64 {
-    if n % 2 == 0 {
+    if n.is_multiple_of(2) {
         return 2;
     }
-    if n % 3 == 0 {
+    if n.is_multiple_of(3) {
         return 3;
     }
     let mut seed = n;
@@ -483,7 +483,7 @@ fn trial_into(mut n: u64, limit: u64, out: &mut Vec<(u64, u32)>) -> u64 {
     let mut d = 7u64;
     let mut w = 0usize;
     while d <= n / d && d <= limit {
-        while n % d == 0 {
+        while n.is_multiple_of(d) {
             push_factor(out, d);
             n /= d;
         }
@@ -501,7 +501,7 @@ fn factor_into(mut n: u64, out: &mut Vec<(u64, u32)>) -> bool {
         return false;
     }
     for p in [2u64, 3, 5] {
-        while n % p == 0 {
+        while n.is_multiple_of(p) {
             push_factor(out, p);
             n /= p;
         }

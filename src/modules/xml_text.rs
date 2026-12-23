@@ -184,10 +184,7 @@ pub fn xml_attr(xml: &str, attr: &str) -> Option<String> {
                 continue;
             }
         };
-        let body = match xml.get(lt + 1..lt + 1 + gt) {
-            Some(b) => b,
-            None => return None,
-        };
+        let body = xml.get(lt + 1..lt + 1 + gt)?;
         if let Some(value) = attr_in_tag(body, attr) {
             return Some(value);
         }
@@ -229,10 +226,7 @@ fn attr_in_tag(body: &str, attr: &str) -> Option<String> {
             _ => continue,
         };
         rest = rest.get(quote.len_utf8()..)?;
-        let end = match rest.find(quote) {
-            Some(i) => i,
-            None => return None,
-        };
+        let end = rest.find(quote)?;
         let value = rest.get(..end)?;
         if name == attr {
             return Some(value.to_string());
@@ -587,8 +581,8 @@ fn skip_special(xml: &str, lt: usize) -> Option<usize> {
             None => xml.len(),
         });
     }
-    if after.starts_with('!') {
-        return Some(match skip_declaration(&after[1..]) {
+    if let Some(rest) = after.strip_prefix('!') {
+        return Some(match skip_declaration(rest) {
             Some(end) => lt + 2 + end,
             None => xml.len(),
         });

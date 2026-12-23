@@ -164,13 +164,8 @@ static CRC32_TABLES: [[u32; 256]; 8] = {
 /// CRC-32 (IEEE 802.3, reflected polynomial 0xEDB88320).
 fn crc32(data: &[u8]) -> u32 {
     let mut crc: u32 = 0xFFFF_FFFF;
-    let mut chunks = data.chunks_exact(8);
-    for chunk in &mut chunks {
-        // chunks_exact(8) yields exactly 8 bytes; the Err arm is unreachable.
-        let bytes = match <[u8; 8]>::try_from(chunk) {
-            Ok(bytes) => bytes,
-            Err(_) => continue,
-        };
+    let (chunks, remainder) = data.as_chunks::<8>();
+    for bytes in chunks {
         // Fold the first four bytes into the running CRC, then let the
         // eight tables mix all eight bytes at once.
         let word = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) ^ crc;
@@ -183,7 +178,7 @@ fn crc32(data: &[u8]) -> u32 {
             ^ CRC32_TABLES[1][bytes[6] as usize]
             ^ CRC32_TABLES[0][bytes[7] as usize];
     }
-    for &byte in chunks.remainder() {
+    for &byte in remainder {
         // Masked to 0..=255, so the lookup is always in bounds.
         let index = ((crc ^ u32::from(byte)) & 0xFF) as usize;
         crc = (crc >> 8) ^ CRC32_TABLES[0][index];
@@ -299,14 +294,9 @@ fn murmur3_32(data: &[u8]) -> u32 {
 
     let mut hash: u32 = 0;
 
-    let mut blocks = data.chunks_exact(4);
-    for block in blocks.by_ref() {
-        // chunks_exact(4) yields exactly 4 bytes; try_from avoids indexing.
-        let bytes = match <[u8; 4]>::try_from(block) {
-            Ok(bytes) => bytes,
-            Err(_) => continue, // unreachable
-        };
-        let mut k = u32::from_le_bytes(bytes);
+    let (blocks, tail) = data.as_chunks::<4>();
+    for block in blocks {
+        let mut k = u32::from_le_bytes(*block);
         k = k.wrapping_mul(C1);
         k = k.rotate_left(15);
         k = k.wrapping_mul(C2);
@@ -317,7 +307,6 @@ fn murmur3_32(data: &[u8]) -> u32 {
 
     // Tail: 0..=3 bytes, assembled little-endian by folding in reverse so the
     // shift amount is always the constant 8 (no shift-overflow path).
-    let tail = blocks.remainder();
     if !tail.is_empty() {
         let mut k = 0u32;
         for &byte in tail.iter().rev() {
@@ -370,12 +359,9 @@ fn xxhash32(data: &[u8]) -> u32 {
         let mut v2 = PRIME2;
         let mut v3 = 0u32;
         let mut v4 = 0u32.wrapping_sub(PRIME1);
-        let mut stripes = data.chunks_exact(16);
-        for stripe in &mut stripes {
-            let bytes = match <[u8; 16]>::try_from(stripe) {
-                Ok(bytes) => bytes,
-                Err(_) => continue, // unreachable
-            };
+        let (stripes, rem) = data.as_chunks::<16>();
+        for stripe in stripes {
+            let bytes = *stripe;
             v1 = round(
                 v1,
                 u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
@@ -398,23 +384,19 @@ fn xxhash32(data: &[u8]) -> u32 {
             .wrapping_add(v2.rotate_left(7))
             .wrapping_add(v3.rotate_left(12))
             .wrapping_add(v4.rotate_left(18));
-        rest = stripes.remainder();
+        rest = rem;
     } else {
         hash = PRIME5;
         rest = data;
     }
     hash = hash.wrapping_add(data.len() as u32);
 
-    let mut words = rest.chunks_exact(4);
-    for word in &mut words {
-        let bytes = match <[u8; 4]>::try_from(word) {
-            Ok(bytes) => bytes,
-            Err(_) => continue, // unreachable
-        };
-        hash = hash.wrapping_add(u32::from_le_bytes(bytes).wrapping_mul(PRIME3));
+    let (words, word_bytes) = rest.as_chunks::<4>();
+    for word in words {
+        hash = hash.wrapping_add(u32::from_le_bytes(*word).wrapping_mul(PRIME3));
         hash = hash.rotate_left(17).wrapping_mul(PRIME4);
     }
-    for &byte in words.remainder() {
+    for &byte in word_bytes {
         hash = hash.wrapping_add(u32::from(byte).wrapping_mul(PRIME5));
         hash = hash.rotate_left(11).wrapping_mul(PRIME1);
     }
@@ -497,15 +479,11 @@ fn crc8(data: &[u8]) -> u32 {
 /// time through a u64 accumulator, then its bytes are XORed together.
 fn checksum_xor(data: &[u8]) -> u32 {
     let mut acc: u64 = 0;
-    let mut chunks = data.chunks_exact(8);
-    for chunk in &mut chunks {
-        let bytes = match <[u8; 8]>::try_from(chunk) {
-            Ok(bytes) => bytes,
-            Err(_) => continue, // unreachable
-        };
-        acc ^= u64::from_le_bytes(bytes);
+    let (chunks, remainder) = data.as_chunks::<8>();
+    for chunk in chunks {
+        acc ^= u64::from_le_bytes(*chunk);
     }
-    for &byte in chunks.remainder() {
+    for &byte in remainder {
         acc ^= u64::from(byte);
     }
     let mut folded = acc;

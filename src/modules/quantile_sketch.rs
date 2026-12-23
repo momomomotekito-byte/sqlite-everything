@@ -228,8 +228,6 @@ struct Sketch {
     n: u64,
     /// Percentile latched for `qsketch_exact`, or `NO_PERCENT`.
     p: f64,
-    /// Tuple budget derived from `eps` (see `capacity_limit`).
-    limit: usize,
     /// Tuples sorted by value.
     entries: Vec<Entry>,
     /// Values ingested but not yet merged into `entries`.
@@ -246,18 +244,9 @@ impl Sketch {
             eps,
             n: 0,
             p: NO_PERCENT,
-            // The GK space bound is O((1/eps) log(eps n)); `4/eps` keeps it
-            // comfortably small. Cached because `add` checks it per value.
-            limit: ((4.0 / eps).ceil() as usize).max(16),
             entries: Vec::new(),
             buffer: Vec::new(),
         }
-    }
-
-    /// Tuple budget before a compression pass. The GK space bound is
-    /// O((1/eps) log(eps n)); `4/eps` keeps it comfortably small.
-    fn capacity_limit(&self) -> usize {
-        self.limit
     }
 
     /// Inserts one value. NaN is ignored. Deterministic.
@@ -640,17 +629,6 @@ impl Sketch {
 }
 
 /// Uncertainty of `sketch`'s rank for a value strictly between tuples
-/// `j - 1` and `j`: `rmax(j) - rmin(j - 1) = g(j) + delta(j)`.
-///
-/// Zero when there is no predecessor (the value is below the minimum) or no
-/// successor (above the maximum), because the rank is exact there.
-fn successor_gap(sketch: &Sketch, j: usize) -> u64 {
-    match sketch.entries.get(j) {
-        Some(w) if j > 0 => w.g.saturating_add(w.delta),
-        _ => 0,
-    }
-}
-
 /// Reads a little-endian u64 and advances the cursor.
 fn read_u64(bytes: &[u8], at: &mut usize) -> Result<u64> {
     let end = at

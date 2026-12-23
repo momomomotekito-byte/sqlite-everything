@@ -250,7 +250,7 @@ fn parse_field(spec: &str, min: u32, max: u32) -> Option<u64> {
             // "N/step" means N..max; a bare "N" means just N.
             (a, if step.is_some() { max } else { a })
         };
-        let step = step.map_or(1, |value| value);
+        let step = step.unwrap_or(1);
         let mut v = lo;
         loop {
             if v < 64 {
@@ -289,7 +289,7 @@ thread_local! {
     /// pure function of the expression text, so the cache can never change
     /// results; it exists because a table scan calls cron_matches with the
     /// same expression on every row.
-    static PARSE_CACHE: RefCell<Vec<(String, Cron)>> = RefCell::new(Vec::new());
+    static PARSE_CACHE: RefCell<Vec<(String, Cron)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Parse `expr`, reusing a recently parsed identical expression when possible.

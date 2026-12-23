@@ -84,13 +84,13 @@ pub fn sql2_select_columns(sql: &str) -> String {
                 items.push((start, j));
                 start = j + 1;
             }
-            SpTok::Word(word) if d == depth => {
-                if SP_SELECT_BOUNDARY
-                    .iter()
-                    .any(|kw| kw.eq_ignore_ascii_case(word))
-                {
-                    break;
-                }
+            SpTok::Word(word)
+                if d == depth
+                    && SP_SELECT_BOUNDARY
+                        .iter()
+                        .any(|kw| kw.eq_ignore_ascii_case(word)) =>
+            {
+                break;
             }
             _ => {}
         }
@@ -164,10 +164,10 @@ pub fn sql2_where_columns(sql: &str) -> String {
                 continue;
             }
             SpTok::Punct(';') if d == depth => break,
-            SpTok::Word(word) if d == depth => {
-                if SP_WHERE_STOP.iter().any(|kw| kw.eq_ignore_ascii_case(word)) {
-                    break;
-                }
+            SpTok::Word(word)
+                if d == depth && SP_WHERE_STOP.iter().any(|kw| kw.eq_ignore_ascii_case(word)) =>
+            {
+                break;
             }
             _ => {}
         }
@@ -198,7 +198,7 @@ pub fn sql2_param_names(sql: &str) -> String {
 /// `EXPLAIN SELECT` or a parenthesized SELECT), 0 otherwise.
 pub fn sql2_is_select(sql: &str) -> i64 {
     let toks = sp_tokenize(sql);
-    sp_main_verb(&toks).map_or(false, |verb| verb.eq_ignore_ascii_case("SELECT")) as i64
+    sp_main_verb(&toks).is_some_and(|verb| verb.eq_ignore_ascii_case("SELECT")) as i64
 }
 
 /// Returns 1 for INSERT, UPDATE and DELETE statements (also `WITH ... INSERT`
@@ -297,11 +297,11 @@ pub fn sql2_limit_value(sql: &str) -> Option<i64> {
     let mut j = pos + 1;
     let mut sign = 1i64;
     match toks.get(j).copied() {
-        Some(SpTok::Op(op)) if op == "-" => {
+        Some(SpTok::Op("-")) => {
             sign = -1;
             j += 1;
         }
-        Some(SpTok::Op(op)) if op == "+" => j += 1,
+        Some(SpTok::Op("+")) => j += 1,
         _ => {}
     }
     let word = match toks.get(j).copied() {
@@ -435,7 +435,7 @@ fn sp_tokenize(sql: &str) -> Vec<SpTok<'_>> {
             && sql[i + c.len_utf8()..]
                 .chars()
                 .next()
-                .map_or(false, sp_word_char)
+                .is_some_and(sp_word_char)
         {
             let mut j = i + c.len_utf8();
             while j < len {
@@ -545,7 +545,7 @@ fn sp_is_keyword(word: &str) -> bool {
 
 /// A word that starts with a digit is treated as a numeric literal.
 fn sp_is_number(word: &str) -> bool {
-    word.chars().next().map_or(false, |c| c.is_ascii_digit())
+    word.chars().next().is_some_and(|c| c.is_ascii_digit())
 }
 
 fn sp_push_unique(names: &mut Vec<String>, name: &str) {
@@ -652,13 +652,13 @@ fn sp_main_verb<'a>(toks: &[SpTok<'a>]) -> Option<&'a str> {
             match *tok {
                 SpTok::Punct('(') => depth += 1,
                 SpTok::Punct(')') => depth -= 1,
-                SpTok::Word(word) if depth == 0 => {
-                    if ["SELECT", "INSERT", "UPDATE", "DELETE", "VALUES", "REPLACE"]
-                        .iter()
-                        .any(|kw| word.eq_ignore_ascii_case(kw))
-                    {
-                        return Some(word);
-                    }
+                SpTok::Word(word)
+                    if depth == 0
+                        && ["SELECT", "INSERT", "UPDATE", "DELETE", "VALUES", "REPLACE"]
+                            .iter()
+                            .any(|kw| word.eq_ignore_ascii_case(kw)) =>
+                {
+                    return Some(word);
                 }
                 _ => {}
             }

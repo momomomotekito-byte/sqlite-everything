@@ -287,6 +287,14 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     Ok(false)
 }
 
+/// Entry point called by SQLite when the extension is loaded.
+///
+/// # Safety
+///
+/// `db` must be a valid, open `sqlite3` connection, `pz_err_msg` a valid
+/// pointer to an error-message slot (or null), and `p_api` the SQLite API
+/// routine table passed by the loader. SQLite upholds these when it calls the
+/// entry point; callers must not invoke it with other pointers.
 #[cfg(feature = "loadable")]
 #[no_mangle]
 pub unsafe extern "C" fn sqlite3_extension_init(

@@ -730,7 +730,7 @@ fn is_prime(n: i64) -> bool {
         if n == p {
             return true;
         }
-        if n % p == 0 {
+        if n.is_multiple_of(p) {
             return false;
         }
     }

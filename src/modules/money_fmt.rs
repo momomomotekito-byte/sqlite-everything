@@ -520,7 +520,7 @@ fn push_grouped(out: &mut String, value: u64) {
         if remaining == 0 {
             break;
         }
-        if remaining % 3 == 0 {
+        if remaining.is_multiple_of(3) {
             buf[pos] = b',';
             pos += 1;
         }

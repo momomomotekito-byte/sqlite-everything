@@ -272,17 +272,18 @@ fn decode_xml(bytes: Vec<u8>) -> Option<String> {
 }
 
 fn utf16_to_string(bytes: &[u8], little_endian: bool) -> Option<String> {
-    if bytes.len() % 2 != 0 {
+    if !bytes.len().is_multiple_of(2) {
         return None;
     }
     let units: Vec<u16> = bytes
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| {
-            let arr: [u8; 2] = pair.try_into().unwrap_or([0, 0]);
             if little_endian {
-                u16::from_le_bytes(arr)
+                u16::from_le_bytes(*pair)
             } else {
-                u16::from_be_bytes(arr)
+                u16::from_be_bytes(*pair)
             }
         })
         .collect();
@@ -748,7 +749,7 @@ fn resolve_shared_formulas(data: &mut SheetData) {
             Some(si) => si,
             None => continue,
         };
-        if cell.formula.as_deref().map_or(true, str::is_empty) {
+        if cell.formula.as_deref().is_none_or(str::is_empty) {
             if let Some((base_row, base_col, master)) = masters.get(&si) {
                 cell.formula = Some(translate_formula(
                     master,
@@ -1453,30 +1454,30 @@ fn next_tag<'a>(xml: &'a str, from: usize) -> Option<Tag<'a>> {
         let lt = pos + rest.find('<')?;
         let after = xml.get(lt + 1..)?;
         if after.starts_with("!--") {
-            pos = match after.find("-->") {
-                Some(i) => lt + 1 + i + 3,
-                None => return None,
+            pos = {
+                let i = after.find("-->")?;
+                lt + 1 + i + 3
             };
             continue;
         }
         if after.starts_with("![CDATA[") {
-            pos = match after.find("]]>") {
-                Some(i) => lt + 1 + i + 3,
-                None => return None,
+            pos = {
+                let i = after.find("]]>")?;
+                lt + 1 + i + 3
             };
             continue;
         }
         if after.starts_with('?') {
-            pos = match after.find("?>") {
-                Some(i) => lt + 1 + i + 2,
-                None => return None,
+            pos = {
+                let i = after.find("?>")?;
+                lt + 1 + i + 2
             };
             continue;
         }
         if after.starts_with('!') {
-            pos = match skip_declaration(after.get(1..)?) {
-                Some(end) => lt + 2 + end,
-                None => return None,
+            pos = {
+                let end = skip_declaration(after.get(1..)?)?;
+                lt + 2 + end
             };
             continue;
         }

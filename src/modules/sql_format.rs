@@ -301,7 +301,7 @@ pub fn sql_indent(sql: &str) -> String {
                 ')' => {
                     out.push(')');
                     depth -= 1;
-                    while select_depths.last().map_or(false, |d| *d > depth) {
+                    while select_depths.last().is_some_and(|d| *d > depth) {
                         select_depths.pop();
                     }
                     no_space = false;
@@ -396,7 +396,7 @@ pub fn sql_table_names(sql: &str) -> String {
             Tok::Punct('(') => depth += 1,
             Tok::Punct(')') => {
                 depth -= 1;
-                while from_depths.last().map_or(false, |d| *d > depth) {
+                while from_depths.last().is_some_and(|d| *d > depth) {
                     from_depths.pop();
                 }
             }
@@ -498,7 +498,7 @@ pub fn sql_placeholder_count(sql: &str) -> i64 {
                     }
                 }
                 '$' => {
-                    let starts = prev.map_or(true, |p| !is_word_char(p));
+                    let starts = prev.is_none_or(|p| !is_word_char(p));
                     if starts && matches!(chars.peek(), Some(&n) if is_word_char(n)) {
                         count += 1;
                         while matches!(chars.peek(), Some(&n) if is_word_char(n)) {
@@ -532,11 +532,7 @@ pub fn sql_cte_names(sql: &str) -> String {
         if matches!(toks.get(j), Some(Tok::Word(word)) if word.eq_ignore_ascii_case("RECURSIVE")) {
             j += 1;
         }
-        loop {
-            let name = match toks.get(j).and_then(table_name) {
-                Some(name) => name,
-                None => break,
-            };
+        while let Some(name) = toks.get(j).and_then(table_name) {
             push_unique(&mut names, name);
             j += 1;
             // optional column list: name(a, b) AS (...)
@@ -608,7 +604,7 @@ pub fn sql_alias_list(sql: &str) -> String {
             Tok::Punct('(') => depth += 1,
             Tok::Punct(')') => {
                 depth -= 1;
-                while cast_depths.last().map_or(false, |d| *d > depth) {
+                while cast_depths.last().is_some_and(|d| *d > depth) {
                     cast_depths.pop();
                 }
             }
@@ -1008,7 +1004,7 @@ fn keyword_lookup(word: &str) -> Option<&'static str> {
         Some(&b) if b.is_ascii_alphabetic() => b.to_ascii_uppercase(),
         _ => return None,
     };
-    let lo = KEYWORDS.partition_point(|k| k.as_bytes().first().map_or(false, |b| *b < first));
+    let lo = KEYWORDS.partition_point(|k| k.as_bytes().first().is_some_and(|b| *b < first));
     KEYWORDS[lo..]
         .iter()
         .take_while(|k| k.as_bytes().first() == Some(&first))

@@ -39,24 +39,19 @@ const fn reverse_lut(alphabet: &[u8]) -> [u8; 256] {
 /// Every encoder in this module only ever writes ASCII alphabet bytes, so the
 /// UTF-8 check always succeeds; the fallback keeps the helper panic-free.
 fn ascii_to_string(bytes: Vec<u8>) -> String {
-    match String::from_utf8(bytes) {
-        Ok(text) => text,
-        Err(_) => String::new(),
-    }
+    String::from_utf8(bytes).unwrap_or_default()
 }
 
 /// Register every `base_extra` scalar function on `db`.
 pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("base36_encode", 1, flags(), |ctx| {
-        let text = s(ctx, 0)?;
-        Ok(radix_encode(text.as_bytes(), BASE36_ALPHABET))
+        Ok(base36_encode(&s(ctx, 0)?))
     })?;
     db.create_scalar_function("base36_decode", 1, flags(), |ctx| {
         Ok(base36_decode(&s(ctx, 0)?))
     })?;
     db.create_scalar_function("base62_encode", 1, flags(), |ctx| {
-        let text = s(ctx, 0)?;
-        Ok(radix_encode(text.as_bytes(), BASE62_ALPHABET))
+        Ok(base62_encode(&s(ctx, 0)?))
     })?;
     db.create_scalar_function("base62_decode", 1, flags(), |ctx| {
         Ok(base62_decode(&s(ctx, 0)?))
@@ -203,7 +198,7 @@ fn radix_encode(data: &[u8], alphabet: &[u8]) -> String {
     }
     let zeros = data.iter().take_while(|&&b| b == 0).count();
     if zeros == data.len() {
-        return std::iter::repeat(alphabet[0] as char).take(zeros).collect();
+        return std::iter::repeat_n(alphabet[0] as char, zeros).collect();
     }
     let body = &data[zeros..];
     let mut limbs: Vec<u32> = Vec::with_capacity(body.len() / 4 + 1);
@@ -215,7 +210,7 @@ fn radix_encode(data: &[u8], alphabet: &[u8]) -> String {
         }
         limbs.push(value);
     }
-    for chunk in body[head..].chunks_exact(4) {
+    for chunk in body[head..].as_chunks::<4>().0 {
         limbs.push(u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
     }
     let (group, place) = radix_group(radix);
@@ -371,11 +366,11 @@ const Z85_LUT: [u8; 256] = reverse_lut(Z85_ALPHABET);
 /// pre-sized `Vec<u8>`.
 pub fn z85_encode(input: &str) -> Option<String> {
     let data = input.as_bytes();
-    if data.len() % 4 != 0 {
+    if !data.len().is_multiple_of(4) {
         return None;
     }
     let mut out: Vec<u8> = Vec::with_capacity(data.len().saturating_div(4).saturating_mul(5));
-    for chunk in data.chunks_exact(4) {
+    for chunk in data.as_chunks::<4>().0 {
         let mut value = u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
         let d4 = (value % 85) as usize;
         value /= 85;
@@ -404,11 +399,11 @@ pub fn z85_encode(input: &str) -> Option<String> {
 /// bytes are not valid UTF-8.
 pub fn z85_decode(input: &str) -> Option<String> {
     let text = input.trim();
-    if text.len() % 5 != 0 {
+    if !text.len().is_multiple_of(5) {
         return None;
     }
     let mut out = Vec::with_capacity(text.len() / 5 * 4);
-    for chunk in text.as_bytes().chunks_exact(5) {
+    for chunk in text.as_bytes().as_chunks::<5>().0 {
         // Five digits are below 85^5 < 2^33, so the u64 accumulator cannot
         // overflow; the final range check rejects values above u32::MAX.
         let mut value: u64 = 0;
@@ -442,14 +437,14 @@ pub fn base45_encode(input: &str) -> String {
     let data = input.as_bytes();
     let mut out: Vec<u8> =
         Vec::with_capacity((data.len() / 2).saturating_mul(3) + (data.len() % 2) * 2);
-    let mut pairs = data.chunks_exact(2);
-    for pair in &mut pairs {
+    let (pairs, remainder) = data.as_chunks::<2>();
+    for pair in pairs {
         let n = (u16::from(pair[0]) << 8) | u16::from(pair[1]);
         out.push(BASE45_ALPHABET[usize::from(n % 45)]);
         out.push(BASE45_ALPHABET[usize::from(n / 45 % 45)]);
         out.push(BASE45_ALPHABET[usize::from(n / 2025)]);
     }
-    if let [last] = pairs.remainder() {
+    if let [last] = remainder {
         let n = u16::from(*last);
         out.push(BASE45_ALPHABET[usize::from(n % 45)]);
         out.push(BASE45_ALPHABET[usize::from(n / 45)]);
@@ -467,8 +462,8 @@ pub fn base45_encode(input: &str) -> String {
 pub fn base45_decode(input: &str) -> Option<String> {
     let bytes = input.as_bytes();
     let mut out = Vec::with_capacity(bytes.len() / 3 * 2 + 1);
-    let mut groups = bytes.chunks_exact(3);
-    for group in &mut groups {
+    let (groups, remainder) = bytes.as_chunks::<3>();
+    for group in groups {
         let c = BASE45_LUT[usize::from(group[0])];
         let d = BASE45_LUT[usize::from(group[1])];
         let e = BASE45_LUT[usize::from(group[2])];
@@ -484,7 +479,7 @@ pub fn base45_decode(input: &str) -> Option<String> {
         out.push((n >> 8) as u8);
         out.push((n & 0xFF) as u8);
     }
-    match groups.remainder() {
+    match remainder {
         [] => {}
         [c, d] => {
             let c = BASE45_LUT[usize::from(*c)];

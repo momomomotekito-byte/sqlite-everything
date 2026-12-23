@@ -43,7 +43,7 @@ fn dekker_mul2(x: &mut [f64; 2], y: f64, yy: f64) {
     let q = hx * ty + tx * hy;
     let c = p + q;
     let mut cc = p - c + q + tx * ty;
-    cc = x[0] * yy + x[1] * y + cc;
+    cc += x[0] * yy + x[1] * y;
     x[0] = c + cc;
     x[1] = c - x[0];
     x[1] += cc;
@@ -66,29 +66,29 @@ fn fp_decode(r_in: f64, i_round_in: i32, mx_round: i32) -> (char, Vec<u8>, i32) 
     // Scale r into [1e17, 1e19) with a double-double computation.
     let mut rr = [r, 0.0];
     let mut exp: i32 = 0;
-    if rr[0] > 9.223_372_036_854_774_784e18 {
-        while rr[0] > 9.223_372_036_854_774_784e118 {
+    if rr[0] > 9.223_372_036_854_775e18 {
+        while rr[0] > 9.223_372_036_854_774e118 {
             exp += 100;
-            dekker_mul2(&mut rr, 1.0e-100, -1.999_189_980_260_288_361_96e-117);
+            dekker_mul2(&mut rr, 1.0e-100, -1.999_189_980_260_288_3e-117);
         }
-        while rr[0] > 9.223_372_036_854_774_784e28 {
+        while rr[0] > 9.223_372_036_854_774e28 {
             exp += 10;
-            dekker_mul2(&mut rr, 1.0e-10, -3.643_219_731_549_774_157_9e-27);
+            dekker_mul2(&mut rr, 1.0e-10, -3.643_219_731_549_774e-27);
         }
-        while rr[0] > 9.223_372_036_854_774_784e18 {
+        while rr[0] > 9.223_372_036_854_775e18 {
             exp += 1;
-            dekker_mul2(&mut rr, 1.0e-01, -5.551_115_123_125_782_702_1e-18);
+            dekker_mul2(&mut rr, 1.0e-01, -5.551_115_123_125_783e-18);
         }
     } else {
-        while rr[0] < 9.223_372_036_854_774_784e-83 {
+        while rr[0] < 9.223_372_036_854_775e-83 {
             exp -= 100;
-            dekker_mul2(&mut rr, 1.0e+100, -1.590_289_110_975_991_804_6e+83);
+            dekker_mul2(&mut rr, 1.0e+100, -1.590_289_110_975_991_8e83);
         }
-        while rr[0] < 9.223_372_036_854_774_784e7 {
+        while rr[0] < 9.223_372_036_854_775e7 {
             exp -= 10;
             dekker_mul2(&mut rr, 1.0e+10, 0.0);
         }
-        while rr[0] < 9.223_372_036_854_774_778e17 {
+        while rr[0] < 9.223_372_036_854_775e17 {
             exp -= 1;
             dekker_mul2(&mut rr, 1.0e+01, 0.0);
         }
@@ -166,7 +166,7 @@ fn real_text(value: f64) -> String {
         out.push('-');
     }
     let exp = i_dp - 1;
-    if exp < -4 || exp > 14 {
+    if !(-4..=14).contains(&exp) {
         // Exponential notation with at least one fractional digit.
         out.push(digits[0] as char);
         out.push('.');

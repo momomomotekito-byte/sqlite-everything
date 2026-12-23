@@ -658,7 +658,7 @@ fn truncate_logical(inner: &Inner, state: &mut State, size: u64) -> c_int {
     }
     if size < old {
         state.map.retain(|page, _| page * (PAGE as u64) < size);
-        if size % PAGE as u64 != 0 {
+        if !size.is_multiple_of(PAGE as u64) {
             // The new last page is partial: rewrite it so its header records
             // the shorter length.
             let page_index = size / PAGE as u64;

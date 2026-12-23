@@ -403,7 +403,7 @@ fn belongs_to_table(row: ElementRef<'_>, table: ElementRef<'_>) -> bool {
     row.ancestors()
         .filter_map(ElementRef::wrap)
         .find(|element| element.value().name() == "table")
-        .map_or(false, |element| element == table)
+        == Some(table)
 }
 
 // ---------------------------------------------------------------------------
@@ -465,7 +465,7 @@ enum Walk<'a> {
 fn push_children<'a>(stack: &mut Vec<Walk<'a>>, element: ElementRef<'a>) {
     for child in element.children().rev() {
         match child.value() {
-            Node::Text(text) => stack.push(Walk::Text(&**text)),
+            Node::Text(text) => stack.push(Walk::Text(text)),
             Node::Element(_) => {
                 if let Some(element) = ElementRef::wrap(child) {
                     stack.push(Walk::Element(element));

@@ -67,11 +67,7 @@ struct CsvData {
 impl CsvData {
     /// Number of data rows (the header record is not included).
     fn row_count(&self) -> usize {
-        if self.n_col == 0 {
-            0
-        } else {
-            self.fields.len() / self.n_col
-        }
+        self.fields.len().checked_div(self.n_col).unwrap_or(0)
     }
 
     /// The decoded text of column `col` in row `row`, if it exists.
@@ -197,8 +193,6 @@ struct CsvFileCursor {
     end: usize,
 }
 
-/// `idxNum` for a forward full-table scan.
-const PLAN_FULL_SCAN: c_int = 0;
 /// `idxNum` for a `rowid = ?` point lookup.
 const PLAN_SEEK: c_int = 1;
 /// Column number SQLite reports for the rowid pseudo-column.
@@ -383,6 +377,7 @@ impl FieldSink<'_> {
     /// `quoted` is the original parser's "this field has been quoted" flag,
     /// `open` is the index just after the opening quote and, once `closed`,
     /// `close` is the index of the closing quote.
+    #[allow(clippy::too_many_arguments)] // A span needs all of its bounds at once; bundling them would add noise.
     fn push(
         &mut self,
         record: &mut Vec<Span>,
@@ -507,7 +502,7 @@ fn parse_document(text: &str, header_only: bool) -> ParsedCsv {
                     i += 1;
                 }
             } else {
-                let next = scan_special(bytes, i + 1, [b'"']);
+                let next = scan_special(bytes, i + 1, *b"\"");
                 field_len += next - i;
                 i = next;
             }
@@ -574,7 +569,7 @@ fn parse_document(text: &str, header_only: bool) -> ParsedCsv {
                 field_start = i;
             }
             _ => {
-                let next = scan_special(bytes, i + 1, [b'"', b',', b'\r', b'\n']);
+                let next = scan_special(bytes, i + 1, *b"\",\r\n");
                 field_len += next - i;
                 i = next;
             }

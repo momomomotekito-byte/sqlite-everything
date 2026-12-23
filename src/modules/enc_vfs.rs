@@ -214,7 +214,7 @@ fn lookup_in_ring(ring: &KeyRing, path: &str) -> Option<KeySource> {
         if !is_key_suffix(rest) {
             continue;
         }
-        if best.map_or(true, |(current, _)| name.len() > current.len()) {
+        if best.is_none_or(|(current, _)| name.len() > current.len()) {
             best = Some((name, source));
         }
     }
@@ -857,7 +857,7 @@ fn empty_db_page() -> [u8; PAGE_SIZE] {
 }
 
 fn truncate_main(inner: &Inner, state: &mut State, size: u64) -> c_int {
-    if size % PAGE_SIZE as u64 != 0 {
+    if !size.is_multiple_of(PAGE_SIZE as u64) {
         return ffi::SQLITE_IOERR_TRUNCATE;
     }
     // Growing would append bytes that carry no page MAC, which could never be
@@ -885,7 +885,7 @@ fn truncate_main(inner: &Inner, state: &mut State, size: u64) -> c_int {
 // ---------------------------------------------------------------------------
 
 fn stream_state(state: &mut State) -> &mut StreamState {
-    state.stream.get_or_insert_with(|| StreamState {
+    state.stream.get_or_insert(StreamState {
         nonce: [0u8; STREAM_NONCE_LEN],
         prefix_ready: false,
         written_end: 0,
@@ -2119,8 +2119,7 @@ unsafe extern "C" fn enc_open(
         if flags & ffi::SQLITE_OPEN_URI != 0 && !name.is_null() {
             // SAFETY: for URI database filenames SQLite guarantees the
             // double-NUL terminated parameter list that this function walks.
-            let value =
-                unsafe { ffi::sqlite3_uri_parameter(name, b"key\0".as_ptr() as *const c_char) };
+            let value = unsafe { ffi::sqlite3_uri_parameter(name, c"key".as_ptr()) };
             if !value.is_null() {
                 // SAFETY: parameter value is a valid C string.
                 text = Some(
@@ -2478,7 +2477,7 @@ pub unsafe extern "C" fn sqlite_everything_enc_test_multipage_write(
 
     // SAFETY: `vfs` is the live VFS instance registered by this module.
     let vfs_ref = unsafe { &*vfs };
-    let words = (vfs_ref.szOsFile as usize + 7) / 8;
+    let words = (vfs_ref.szOsFile as usize).div_ceil(8);
     let storage = vec![0u64; words.max(1)];
     let file = storage.as_ptr() as *mut sqlite3_file;
     let mut out_flags: c_int = 0;
@@ -2595,7 +2594,7 @@ pub unsafe extern "C" fn sqlite_everything_enc_test_stream_rekey(
     let flags =
         ffi::SQLITE_OPEN_READWRITE | ffi::SQLITE_OPEN_CREATE | ffi::SQLITE_OPEN_TEMP_JOURNAL;
 
-    let words = (vfs_ref.szOsFile as usize + 7) / 8;
+    let words = (vfs_ref.szOsFile as usize).div_ceil(8);
     let storage = vec![0u64; words.max(1)];
     let file = storage.as_ptr() as *mut sqlite3_file;
     let mut out_flags: c_int = 0;
@@ -2714,7 +2713,7 @@ pub unsafe extern "C" fn sqlite_everything_enc_test_stream_shrink_extend(
     let vfs_ref = unsafe { &*vfs };
     let flags =
         ffi::SQLITE_OPEN_READWRITE | ffi::SQLITE_OPEN_CREATE | ffi::SQLITE_OPEN_TEMP_JOURNAL;
-    let words = (vfs_ref.szOsFile as usize + 7) / 8;
+    let words = (vfs_ref.szOsFile as usize).div_ceil(8);
     let storage = vec![0u64; words.max(1)];
     let file = storage.as_ptr() as *mut sqlite3_file;
     let mut out_flags: c_int = 0;
@@ -2790,7 +2789,7 @@ pub unsafe extern "C" fn sqlite_everything_enc_test_open_journal(path: *const c_
     // SAFETY: `vfs` is the live VFS instance registered by this module.
     let vfs_ref = unsafe { &*vfs };
     let flags = ffi::SQLITE_OPEN_READWRITE | ffi::SQLITE_OPEN_MAIN_JOURNAL;
-    let words = (vfs_ref.szOsFile as usize + 7) / 8;
+    let words = (vfs_ref.szOsFile as usize).div_ceil(8);
     let storage = vec![0u64; words.max(1)];
     let file = storage.as_ptr() as *mut sqlite3_file;
     let mut out_flags: c_int = 0;

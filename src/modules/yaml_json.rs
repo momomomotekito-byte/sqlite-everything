@@ -161,7 +161,7 @@ fn yaml_lines(input: &str) -> Option<Vec<Line<'_>>> {
         if content.is_empty() || content.starts_with('#') {
             continue;
         }
-        if indent % 2 != 0 {
+        if !indent.is_multiple_of(2) {
             return None; // indentation must be a multiple of two spaces
         }
         if indent == 0 {
@@ -578,14 +578,11 @@ fn yaml_scalar_type(text: &str) -> &'static str {
         _ => match text.as_bytes().first() {
             // Only these bytes can start a number; words stop right here.
             Some(&b)
-                if b.is_ascii_digit()
-                    || matches!(b, b'+' | b'-' | b'.' | b'i' | b'I' | b'n' | b'N') =>
+                if (b.is_ascii_digit()
+                    || matches!(b, b'+' | b'-' | b'.' | b'i' | b'I' | b'n' | b'N'))
+                    && number(text).is_some() =>
             {
-                if number(text).is_some() {
-                    "number"
-                } else {
-                    "string"
-                }
+                "number"
             }
             _ => "string",
         },
@@ -1636,17 +1633,15 @@ fn json_to_ini(input: &str) -> Option<String> {
 
 /// True when `name` can be written as an INI section name and read back.
 fn ini_section_name(name: &str) -> bool {
-    name == name.trim()
-        && !name.is_empty()
-        && !name.contains(|c| matches!(c, '[' | ']' | '\n' | '\r'))
+    name == name.trim() && !name.is_empty() && !name.contains(['[', ']', '\n', '\r'])
 }
 
 /// True when `key` can be written as an INI key and read back.
 fn ini_key(key: &str) -> bool {
     key == key.trim()
         && !key.is_empty()
-        && !key.starts_with(|c| matches!(c, '[' | ';' | '#'))
-        && !key.contains(|c| matches!(c, '=' | '\n' | '\r'))
+        && !key.starts_with(['[', ';', '#'])
+        && !key.contains(['=', '\n', '\r'])
 }
 
 /// Renders a JSON value as an INI value. Strings are written verbatim except

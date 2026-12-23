@@ -311,9 +311,9 @@ fn parse_record(line: &str) -> Vec<Cow<'_, str>> {
             _ => {
                 i += 1;
                 i = if quoted {
-                    scan_special(bytes, i, [b'"'])
+                    scan_special(bytes, i, *b"\"")
                 } else {
-                    scan_special(bytes, i, [b'"', b','])
+                    scan_special(bytes, i, *b"\",")
                 };
             }
         }
@@ -340,7 +340,7 @@ fn parse_records(text: &str) -> Vec<Vec<Cow<'_, str>>> {
 
     // Fast path: without quotes every record is one line and every field is
     // a comma-separated slice.
-    if scan_special(bytes, 0, [b'"']) == bytes.len() {
+    if scan_special(bytes, 0, *b"\"") == bytes.len() {
         let mut records: Vec<Vec<Cow<'_, str>>> = Vec::new();
         let mut start = 0usize;
         let mut i = 0usize;
@@ -355,7 +355,7 @@ fn parse_records(text: &str) -> Vec<Vec<Cow<'_, str>>> {
                 i += 1;
                 start = i;
             } else {
-                i = scan_special(bytes, i, [b'\n', b'\r']);
+                i = scan_special(bytes, i, *b"\n\r");
             }
         }
         if start < bytes.len() {
@@ -457,9 +457,9 @@ fn parse_records(text: &str) -> Vec<Vec<Cow<'_, str>>> {
                 started = true;
                 i += 1;
                 i = if quoted {
-                    scan_special(bytes, i, [b'"'])
+                    scan_special(bytes, i, *b"\"")
                 } else {
-                    scan_special(bytes, i, [b'"', b',', b'\n', b'\r'])
+                    scan_special(bytes, i, *b"\",\n\r")
                 };
             }
         }
@@ -483,7 +483,7 @@ fn parse_records(text: &str) -> Vec<Vec<Cow<'_, str>>> {
 /// Returns the input untouched (borrowed) when there is nothing to quote.
 pub fn csv_escape(field: &str) -> Cow<'_, str> {
     let bytes = field.as_bytes();
-    let first_special = scan_special(bytes, 0, [b'"', b',', b'\n', b'\r']);
+    let first_special = scan_special(bytes, 0, *b"\",\n\r");
     if first_special == bytes.len() {
         return Cow::Borrowed(field);
     }
@@ -595,9 +595,9 @@ pub fn csv_row_count(text: &str) -> i64 {
                 open_record = true;
                 i += 1;
                 i = if quoted {
-                    scan_special(bytes, i, [b'"'])
+                    scan_special(bytes, i, *b"\"")
                 } else {
-                    scan_special(bytes, i, [b'"', b'\n', b'\r'])
+                    scan_special(bytes, i, *b"\"\n\r")
                 };
             }
         }
@@ -830,9 +830,9 @@ pub fn csv_columns_count(csv_text: &str) -> String {
                 started = true;
                 i += 1;
                 i = if quoted {
-                    scan_special(bytes, i, [b'"'])
+                    scan_special(bytes, i, *b"\"")
                 } else {
-                    scan_special(bytes, i, [b'"', b',', b'\n', b'\r'])
+                    scan_special(bytes, i, *b"\",\n\r")
                 };
             }
         }
@@ -861,7 +861,7 @@ pub fn tsv_escape(field: &str) -> String {
     }
     let mut out = String::with_capacity(field.len());
     let mut rest = field;
-    while let Some(pos) = rest.find(|c| matches!(c, '\t' | '\n' | '\r')) {
+    while let Some(pos) = rest.find(['\t', '\n', '\r']) {
         out.push_str(&rest[..pos]);
         out.push(' ');
         rest = &rest[pos + 1..];

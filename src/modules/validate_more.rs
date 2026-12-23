@@ -216,7 +216,7 @@ fn days_in_month(year: u32, month: u32) -> u32 {
 }
 
 fn leap_year(year: u32) -> bool {
-    (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+    (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400)
 }
 
 /// ISO 8601 date-time in extended format: `YYYY-MM-DDThh:mm:ss` with an
@@ -225,7 +225,7 @@ fn leap_year(year: u32) -> bool {
 /// leap second (`ss` = 60) is accepted.
 pub fn is_iso8601_datetime(t: &str) -> bool {
     let t = t.trim();
-    let (date, rest) = match t.split_once(|c: char| c == 'T' || c == 't') {
+    let (date, rest) = match t.split_once(['T', 't']) {
         Some(parts) => parts,
         None => return false,
     };
@@ -233,14 +233,14 @@ pub fn is_iso8601_datetime(t: &str) -> bool {
         return false;
     }
     let (body, zone) = split_zone(rest);
-    if zone.map_or(false, |z| !iso_zone_ok(z)) {
+    if zone.is_some_and(|z| !iso_zone_ok(z)) {
         return false;
     }
-    let (hms, fraction) = match body.find(|c: char| c == '.' || c == ',') {
+    let (hms, fraction) = match body.find(['.', ',']) {
         Some(i) => (&body[..i], Some(&body[i + 1..])),
         None => (body, None),
     };
-    fraction.map_or(true, fraction_ok) && parse_hms(hms)
+    fraction.is_none_or(fraction_ok) && parse_hms(hms)
 }
 
 /// RFC 3339 date-time: `YYYY-MM-DDThh:mm:ss[.frac](Z|±hh:mm)`. The date must
@@ -248,7 +248,7 @@ pub fn is_iso8601_datetime(t: &str) -> bool {
 /// may only use a dot, and a leap second (`ss` = 60) is accepted.
 pub fn is_rfc3339(t: &str) -> bool {
     let t = t.trim();
-    let (date, rest) = match t.split_once(|c: char| c == 'T' || c == 't') {
+    let (date, rest) = match t.split_once(['T', 't']) {
         Some(parts) => parts,
         None => return false,
     };
@@ -267,7 +267,7 @@ pub fn is_rfc3339(t: &str) -> bool {
         Some((hms, f)) => (hms, Some(f)),
         None => (body, None),
     };
-    fraction.map_or(true, fraction_ok) && parse_hms(hms)
+    fraction.is_none_or(fraction_ok) && parse_hms(hms)
 }
 
 /// Splits a trailing zone designator off a time string. The designator is
@@ -275,12 +275,12 @@ pub fn is_rfc3339(t: &str) -> bool {
 fn split_zone(s: &str) -> (&str, Option<&str>) {
     if s.as_bytes()
         .last()
-        .map_or(false, |b| *b == b'Z' || *b == b'z')
+        .is_some_and(|b| *b == b'Z' || *b == b'z')
     {
         // The last byte is ASCII, so both slices end on character boundaries.
         return (&s[..s.len() - 1], Some(&s[s.len() - 1..]));
     }
-    match s.rfind(|c: char| c == '+' || c == '-') {
+    match s.rfind(['+', '-']) {
         Some(i) => (&s[..i], Some(&s[i..])),
         None => (s, None),
     }
@@ -441,7 +441,7 @@ fn luhn_valid(digits: &str) -> bool {
         count += 1;
         double = !double;
     }
-    count >= 2 && sum % 10 == 0
+    count >= 2 && sum.is_multiple_of(10)
 }
 
 /// Japanese My Number (national ID number): 12 digits whose final digit matches the

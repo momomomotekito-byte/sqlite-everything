@@ -245,11 +245,7 @@ pub fn register(db: &Connection) -> Result<()> {
         };
         match requested {
             Some(n) => {
-                let beam = match usize::try_from(n) {
-                    Ok(value) => value,
-                    Err(_) => 1,
-                }
-                .clamp(1, EF_SEARCH_MAX);
+                let beam = usize::try_from(n).unwrap_or(1).clamp(1, EF_SEARCH_MAX);
                 set_ef_search(db, beam);
                 Ok(Some(beam as i64))
             }
@@ -278,11 +274,11 @@ fn quote_ident(name: &str) -> String {
 
 /// Decode a little-endian `f32` BLOB. Empty or misaligned blobs are `None`.
 fn blob_to_f32(bytes: &[u8]) -> Option<Vec<f32>> {
-    if bytes.is_empty() || bytes.len() % 4 != 0 {
+    if bytes.is_empty() || !bytes.len().is_multiple_of(4) {
         return None;
     }
     let mut values = Vec::with_capacity(bytes.len() / 4);
-    for chunk in bytes.chunks_exact(4) {
+    for chunk in bytes.as_chunks::<4>().0 {
         values.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
     }
     Some(values)
@@ -384,12 +380,12 @@ fn parse_text_vector(text: &str) -> Result<Vec<f32>> {
 /// ignored.
 fn l2_sq(a: &[f32], b: &[f32]) -> f32 {
     let n = a.len().min(b.len());
-    let mut ca = a[..n].chunks_exact(4);
-    let mut cb = b[..n].chunks_exact(4);
+    let (ca, ra) = a[..n].as_chunks::<4>();
+    let (cb, rb) = b[..n].as_chunks::<4>();
     // Four independent scalar accumulators let the compiler keep the lanes in
     // SSE registers; indexing an `[f32; 4]` would add bounds checks.
     let (mut s0, mut s1, mut s2, mut s3) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
-    for (x, y) in ca.by_ref().zip(cb.by_ref()) {
+    for (x, y) in ca.iter().zip(cb.iter()) {
         let d0 = x[0] - y[0];
         let d1 = x[1] - y[1];
         let d2 = x[2] - y[2];
@@ -401,7 +397,7 @@ fn l2_sq(a: &[f32], b: &[f32]) -> f32 {
     }
     // Same summation order as before, so results are bit-identical.
     let mut total = (s0 + s1) + (s2 + s3);
-    for (x, y) in ca.remainder().iter().zip(cb.remainder()) {
+    for (x, y) in ra.iter().zip(rb) {
         let d = x - y;
         total += d * d;
     }
@@ -1021,13 +1017,14 @@ impl Hnsw {
         }
 
         // One visited-mark array for every layer of this insertion: each
-        // layer only bumps the generation, so nothing is cleared or
-        // reallocated between the `ef_construction` searches.
+        // layer only bumps the generation.
         //
-        // Reusing the thread-local array here was implemented and measured
-        // (n=4000 build: 630 ms -> 603 ms, same 2.50x per doubling), so the
-        // per-insert O(slots) allocation is not the bottleneck and the change
-        // was reverted.
+        // Reusing a thread-local array was measured (dim=16): the zero-fill
+        // alone was 0.003 s at n=5k, 0.109 s at 40k and 0.421 s at 80k, yet
+        // overall insert time barely moved in that window (~1.03x, within
+        // noise, below the 1.3x bar) because the search dominates. It was
+        // reverted to keep the bar; the quadratic term returns with a fresh
+        // array per row.
         let mut visited = Visited::new();
         let slots = self.slot_count;
         let mut entry_points = vec![current];
@@ -1436,11 +1433,11 @@ impl HnswTab {
     /// the old names in that case is transparent to every read and write.
     fn migrate_legacy(&self, conn: &Connection) -> Result<bool> {
         let exists = |name: &str| -> Result<bool> {
-            Ok(conn.query_row(
+            conn.query_row(
                 "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
                 [name],
                 |row| row.get(0),
-            )?)
+            )
         };
         if !exists(LEGACY_NODES_TABLE)? {
             return Ok(false);
@@ -1646,8 +1643,8 @@ impl HnswTab {
         }
         let conn = self.connection()?;
         let taken = self.graph_cache.borrow_mut().take();
-        match taken {
-            Some(cached) => match Arc::try_unwrap(cached) {
+        if let Some(cached) = taken {
+            match Arc::try_unwrap(cached) {
                 Ok(mut graph) => {
                     let removed = std::mem::take(&mut graph.removed);
                     let old_dirty = graph.take_dirty();
@@ -1687,8 +1684,7 @@ impl HnswTab {
                     self.write_meta(&conn, &arc)?;
                     *self.graph_cache.borrow_mut() = Some(arc);
                 }
-            },
-            None => {}
+            }
         }
         Ok(())
     }

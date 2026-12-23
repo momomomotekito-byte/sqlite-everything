@@ -85,18 +85,14 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("list_contains", 2, flags(), |ctx| {
         let list = text_arg(ctx, 0)?;
         let value = text_arg(ctx, 1)?;
-        let found = split_list(&list, DEFAULT_SEP)
-            .iter()
-            .any(|item| *item == value.as_str());
+        let found = split_list(&list, DEFAULT_SEP).contains(&value.as_str());
         Ok(if found { 1 } else { 0 })
     })?;
     db.create_scalar_function("list_contains", 3, flags(), |ctx| {
         let list = text_arg(ctx, 0)?;
         let sep = text_arg(ctx, 1)?;
         let value = text_arg(ctx, 2)?;
-        let found = split_list(&list, &sep)
-            .iter()
-            .any(|item| *item == value.as_str());
+        let found = split_list(&list, &sep).contains(&value.as_str());
         Ok(if found { 1 } else { 0 })
     })?;
 

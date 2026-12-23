@@ -447,14 +447,6 @@ impl ParsedIndex {
         std::str::from_utf8(self.id_bytes(entry)).unwrap_or("")
     }
 
-    /// Components of a centroid (empty when out of range).
-    fn centroid(&self, cluster: usize) -> &[f32] {
-        let start = cluster.saturating_mul(self.dim);
-        self.centroids
-            .get(start..start.saturating_add(self.dim))
-            .unwrap_or(&[])
-    }
-
     /// Entry range of a cluster.
     fn cluster_range(&self, cluster: usize) -> (usize, usize) {
         let start = self.offsets.get(cluster).copied().unwrap_or(0) as usize;
@@ -721,9 +713,9 @@ fn l2_sq_scalar(a: &[f32], b: &[f32]) -> f32 {
     let mut acc1 = 0.0f32;
     let mut acc2 = 0.0f32;
     let mut acc3 = 0.0f32;
-    let mut chunks_a = a.chunks_exact(4);
-    let mut chunks_b = b.chunks_exact(4);
-    for (ca, cb) in chunks_a.by_ref().zip(chunks_b.by_ref()) {
+    let (chunks_a, rem_a) = a.as_chunks::<4>();
+    let (chunks_b, rem_b) = b.as_chunks::<4>();
+    for (ca, cb) in chunks_a.iter().zip(chunks_b.iter()) {
         let d0 = ca[0] - cb[0];
         let d1 = ca[1] - cb[1];
         let d2 = ca[2] - cb[2];
@@ -733,7 +725,7 @@ fn l2_sq_scalar(a: &[f32], b: &[f32]) -> f32 {
         acc2 += d2 * d2;
         acc3 += d3 * d3;
     }
-    for (x, y) in chunks_a.remainder().iter().zip(chunks_b.remainder()) {
+    for (x, y) in rem_a.iter().zip(rem_b) {
         let d = x - y;
         acc0 += d * d;
     }
@@ -749,9 +741,9 @@ unsafe fn l2_sq_sse2(a: &[f32], b: &[f32]) -> f32 {
         __m128, _mm_add_ps, _mm_loadu_ps, _mm_mul_ps, _mm_setzero_ps, _mm_storeu_ps, _mm_sub_ps,
     };
     let mut acc: __m128 = _mm_setzero_ps();
-    let mut chunks_a = a.chunks_exact(4);
-    let mut chunks_b = b.chunks_exact(4);
-    for (ca, cb) in chunks_a.by_ref().zip(chunks_b.by_ref()) {
+    let (chunks_a, rem_a) = a.as_chunks::<4>();
+    let (chunks_b, rem_b) = b.as_chunks::<4>();
+    for (ca, cb) in chunks_a.iter().zip(chunks_b.iter()) {
         let va = _mm_loadu_ps(ca.as_ptr());
         let vb = _mm_loadu_ps(cb.as_ptr());
         let d = _mm_sub_ps(va, vb);
@@ -760,7 +752,7 @@ unsafe fn l2_sq_sse2(a: &[f32], b: &[f32]) -> f32 {
     let mut lanes = [0.0f32; 4];
     _mm_storeu_ps(lanes.as_mut_ptr(), acc);
     // The scalar reference folds the remainder into lane 0.
-    for (x, y) in chunks_a.remainder().iter().zip(chunks_b.remainder()) {
+    for (x, y) in rem_a.iter().zip(rem_b) {
         let d = x - y;
         lanes[0] += d * d;
     }
@@ -876,7 +868,7 @@ fn nearest(centroids: &[f32], dim: usize, point: &[f32]) -> usize {
 /// points, and the adaptive query does not depend on the clustering being
 /// identical to produce exact top-k results.
 fn kmeans(points: &[f32], dim: usize, clusters: usize) -> Vec<f32> {
-    let n = if dim == 0 { 0 } else { points.len() / dim };
+    let n = points.len().checked_div(dim).unwrap_or(0);
     if n == 0 {
         return Vec::new();
     }

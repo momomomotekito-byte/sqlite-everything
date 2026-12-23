@@ -247,14 +247,14 @@ impl ColStoreTab {
     /// table in the schema; otherwise the legacy tables are left untouched.
     fn migrate_legacy(&self, conn: &Connection) -> Result<bool> {
         let exists = |name: &str| -> Result<bool> {
-            Ok(conn.query_row(
+            conn.query_row(
                 &format!(
                     "SELECT EXISTS(SELECT 1 FROM {}.sqlite_master WHERE type = 'table' AND name = ?1)",
                     quote_ident(&self.database)
                 ),
                 [name],
                 |row| row.get(0),
-            )?)
+            )
         };
         if !exists(LEGACY_META_TABLE)? {
             return Ok(false);

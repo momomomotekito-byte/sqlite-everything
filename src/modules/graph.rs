@@ -351,7 +351,7 @@ fn dijkstra(edges: &str, start: &str, end: &str) -> Option<String> {
                 continue;
             }
             let candidate = d + weight;
-            if dist[nb as usize].map_or(true, |cur| candidate < cur) {
+            if dist[nb as usize].is_none_or(|cur| candidate < cur) {
                 dist[nb as usize] = Some(candidate);
                 parent[nb as usize] = node;
                 heap.push(Reverse((candidate.to_bits(), nb)));

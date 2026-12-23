@@ -157,7 +157,7 @@ fn sample_percentile(values: &mut [f64], p: f64) -> Option<f64> {
         }
     });
     // p is clamped to 0..=100 (it is a fixed constant here, always valid).
-    let p = if !(p >= 0.0) {
+    let p = if p.is_nan() || p < 0.0 {
         0.0
     } else if p > 100.0 {
         100.0

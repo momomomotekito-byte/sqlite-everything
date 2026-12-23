@@ -194,7 +194,7 @@ enum Codec {
 }
 
 fn groups_size(len: usize, group_len: usize, group_size: usize) -> usize {
-    let groups = len / group_len + usize::from(len % group_len != 0);
+    let groups = len / group_len + usize::from(!len.is_multiple_of(group_len));
     groups.saturating_mul(group_size)
 }
 
@@ -326,7 +326,7 @@ fn base64_value(c: u8) -> Option<u8> {
 }
 
 fn base64_decode(src: &[u8]) -> Option<Vec<u8>> {
-    if src.len() % 4 != 0 {
+    if !src.len().is_multiple_of(4) {
         return None;
     }
     let mut padding = 0usize;
@@ -385,7 +385,7 @@ fn base32_encode(src: &[u8]) -> Vec<u8> {
         dst.push(BASE32_CHARS[(((o3 & 0x03) << 3) | (o4 >> 5)) as usize]);
         dst.push(BASE32_CHARS[(o4 & 0x1F) as usize]);
     }
-    if src.len() % 5 != 0 {
+    if !src.len().is_multiple_of(5) {
         let padding = 7 - (src.len() % 5) * 8 / 5;
         let n = dst.len();
         for k in 0..padding {
@@ -444,11 +444,11 @@ fn hex_digit(c: u8) -> Option<u8> {
 }
 
 fn hex_decode(src: &[u8]) -> Option<Vec<u8>> {
-    if src.len() % 2 != 0 {
+    if !src.len().is_multiple_of(2) {
         return None;
     }
     let mut dst = Vec::with_capacity(src.len() / 2);
-    for pair in src.chunks_exact(2) {
+    for pair in src.as_chunks::<2>().0 {
         let hi = hex_digit(pair[0])?;
         let lo = hex_digit(pair[1])?;
         dst.push((hi << 4) | lo);
@@ -603,7 +603,7 @@ fn utf8_decode(s: &[u8]) -> (u32, usize) {
     }
     c = (c << 6) | (s[1] as u32 & 0x3F);
     for &byte in &s[2..size] {
-        if byte < 0x80 || byte > 0xBF {
+        if !(0x80..=0xBF).contains(&byte) {
             return (RUNE_ERROR, 1);
         }
         c = (c << 6) | (byte as u32 & 0x3F);
@@ -713,8 +713,8 @@ fn osa_distance(a: &[u32], b: &[u32]) -> usize {
     let (na, nb) = (a.len(), b.len());
     let cols = nb + 1;
     let mut m = vec![0usize; 3 * cols];
-    for j in 0..=nb {
-        m[j] = j;
+    for (j, slot) in m.iter_mut().enumerate().take(cols) {
+        *slot = j;
     }
     for i in 1..=na {
         m[(i % 3) * cols] = i;
@@ -743,7 +743,7 @@ fn jaro(a: &[u32], b: &[u32]) -> f64 {
 
     let mut matches = 0usize;
     for i in 0..na {
-        let lo = if i > max_dist { i - max_dist } else { 0 };
+        let lo = i.saturating_sub(max_dist);
         let hi = min2(nb, i + max_dist + 1);
         for j in lo..hi {
             if a[i] == b[j] && !bmatch[j] {
@@ -965,9 +965,9 @@ fn edit_distance_spellfix(a_in: &[u8], b_in: &[u8]) -> Option<i64> {
 
     if ca == b'*' {
         let mut best = m[1];
-        for xb in 1..=nb {
-            if m[xb] < best {
-                best = m[xb];
+        for &val in m.iter().take(nb + 1).skip(1) {
+            if val < best {
+                best = val;
             }
         }
         res = best;
@@ -1180,7 +1180,7 @@ fn file_mode_string(mode: u32) -> String {
         0o140000 => b's',
         _ => b'?',
     };
-    let letters = [b'r', b'w', b'x'];
+    let letters = *b"rwx";
     for i in 0..9 {
         let bit = 1u32 << (8 - i);
         buf[1 + i] = if mode & bit != 0 {

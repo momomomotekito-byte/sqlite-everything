@@ -601,7 +601,7 @@ impl<'a> Parser<'a> {
 /// requires around a bare decimal point (`-.5` -> `-0.5`, `5.` -> `5.0`,
 /// `5.e2` -> `5.0e2`).
 fn normalize_number(raw: &str, negative: bool) -> String {
-    let (mantissa, exponent) = match raw.find(|c| c == 'e' || c == 'E') {
+    let (mantissa, exponent) = match raw.find(['e', 'E']) {
         Some(i) => (&raw[..i], &raw[i..]),
         None => (raw, ""),
     };

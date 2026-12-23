@@ -113,7 +113,7 @@ fn split_lines(text: &str) -> Vec<&str> {
 
 /// Number of `u64` words needed to hold `len` bits.
 fn words(len: usize) -> usize {
-    len / 64 + usize::from(len % 64 != 0)
+    len / 64 + usize::from(!len.is_multiple_of(64))
 }
 
 /// One bit-parallel LCS step, `v = (v + u) | (v - u)` with `u = v & mask`,

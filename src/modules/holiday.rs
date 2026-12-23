@@ -335,7 +335,9 @@ fn us_holidays(year: i64) -> Vec<(i64, &'static str)> {
 /// The Chinese lunar calendar cannot be derived from the Gregorian one, so
 /// these festivals are tabulated. Outside this table they are omitted from
 /// `holiday_cn`.
-const CN_LUNAR: &[(i64, (u32, u32), (u32, u32), (u32, u32))] = &[
+type CnLunarEntry = (i64, (u32, u32), (u32, u32), (u32, u32));
+
+const CN_LUNAR: &[CnLunarEntry] = &[
     (2000, (2, 5), (6, 6), (9, 12)),
     (2001, (1, 24), (6, 25), (10, 1)),
     (2002, (2, 12), (6, 15), (9, 21)),
@@ -370,7 +372,9 @@ const CN_LUNAR: &[(i64, (u32, u32), (u32, u32), (u32, u32))] = &[
 ];
 
 /// Tabulated lunar festivals of a year, when available.
-fn cn_lunar(year: i64) -> Option<((i64, i64), (i64, i64), (i64, i64))> {
+type LunarFestivals = ((i64, i64), (i64, i64), (i64, i64));
+
+fn cn_lunar(year: i64) -> Option<LunarFestivals> {
     // The table is sorted by year, so a binary search is enough.
     CN_LUNAR
         .binary_search_by_key(&year, |entry| entry.0)

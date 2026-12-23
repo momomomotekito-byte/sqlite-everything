@@ -423,7 +423,7 @@ pub fn ansi_strip(s: &str) -> String {
 
 /// Number of characters left after removing ANSI escape sequences.
 pub fn ansi_len(s: &str) -> i64 {
-    i64::try_from(ansi_strip(s).chars().count()).map_or(i64::MAX, |n| n)
+    i64::try_from(ansi_strip(s).chars().count()).unwrap_or(i64::MAX)
 }
 
 /// Index just past an ANSI escape sequence starting at `start` (which must

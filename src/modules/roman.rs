@@ -137,7 +137,7 @@ pub fn from_roman(text: &str) -> Option<i64> {
 pub fn is_roman(text: &str) -> bool {
     from_roman(text)
         .and_then(to_roman)
-        .map_or(false, |canonical| canonical == text)
+        .is_some_and(|canonical| canonical == text)
 }
 
 /// Adds two Roman numerals, e.g. `IV + VI = X`.

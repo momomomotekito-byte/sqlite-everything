@@ -140,7 +140,7 @@ fn parse_cashflows(text: &str) -> Option<Vec<f64>> {
         // Only pay for an allocation when a unicode minus must be rewritten;
         // ASCII fields parse straight from the borrowed slice.
         let cleaned: Cow<'_, str> = if field.contains('\u{2212}') || field.contains('\u{2011}') {
-            Cow::Owned(field.replace('\u{2212}', "-").replace('\u{2011}', "-"))
+            Cow::Owned(field.replace(['\u{2212}', '\u{2011}'], "-"))
         } else {
             Cow::Borrowed(field)
         };
@@ -255,7 +255,8 @@ pub fn loan_payment(principal: f64, annual_rate_pct: f64, years: f64) -> f64 {
         return f64::NAN;
     }
     let months = years * 12.0;
-    if !(months > 0.0) {
+    // `years` is finite (checked above), so this is exactly "months <= 0".
+    if months <= 0.0 {
         return f64::NAN;
     }
     let monthly_rate = annual_rate_pct / 100.0 / 12.0;
