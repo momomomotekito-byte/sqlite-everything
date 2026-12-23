@@ -917,6 +917,15 @@ impl Hnsw {
             let Some(neighbours) = node.links.get(level) else {
                 continue;
             };
+            // Software prefetch of the next neighbour's vector (and Node) was
+            // implemented and measured here, ahead = 1 and 2, toggled by
+            // HNSW_NO_PREFETCH / HNSW_PREFETCH on one DLL, n = 40k bulk insert,
+            // 7 alternating rounds (test/hnsw_prefetch_ab.py):
+            //   ahead 1: 0.980x median, 1.010x median of per-round ratios
+            //   ahead 2: 1.017x median, 1.011x median of per-round ratios
+            // Both are far below the 1.3x adoption bar, so the prefetch and
+            // its environment switch were removed again; the extra id lookup
+            // needed to locate the vector cancels the cache win.
             for &other in neighbours {
                 // One id lookup serves both the visited mark (by dense slot)
                 // and the distance, while the old code hashed the id once for
