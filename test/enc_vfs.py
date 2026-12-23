@@ -1232,6 +1232,49 @@ def test_wal_concurrent_processes(tmp):
         conn.close()
 
 
+def test_wal_crash_recovery(tmp):
+    """Killing a writer mid-WAL must leave a database that reopens cleanly."""
+    import time
+
+    path = make_file(tmp, "wal_crash.db")
+    key = "crash-key"
+    conn = connect(path, key)
+    try:
+        assert conn.execute("pragma journal_mode=WAL").fetchone()[0] == "wal"
+        conn.execute("create table t(id integer primary key, v text)")
+        conn.execute("insert into t(v) values ('seed')")
+        conn.commit()
+    finally:
+        conn.close()
+    script = os.path.join(tmp, "wal_crash_writer.py")
+    with open(script, "w", encoding="utf-8") as fh:
+        fh.write(_WRITER)
+    proc = subprocess.Popen(
+        [sys.executable, script, DLL, uri(path, key), "crash", "100000"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    time.sleep(1.5)
+    proc.kill()
+    proc.wait(timeout=60)
+    conn = connect(path, key)
+    try:
+        assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
+        seen = conn.execute("select count(*) from t").fetchone()[0]
+        assert seen >= 1, seen
+        # A crashed WAL must still accept new writes.
+        conn.execute("insert into t(v) values ('after-crash')")
+        conn.commit()
+        assert (
+            conn.execute("select count(*) from t where v='after-crash'").fetchone()[0]
+            == 1
+        )
+        assert conn.execute("pragma wal_checkpoint(TRUNCATE)").fetchone()[0] == 0
+        assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
+    finally:
+        conn.close()
+
+
 def test_backup_roundtrip(tmp):
     """A backup A->B opens only with B, keeps every row, and leaves A usable."""
     src = make_file(tmp, "backup_src.db")
@@ -1387,6 +1430,7 @@ def main():
             ("env_ignored_when_keyring_nonempty", test_env_ignored_when_keyring_nonempty),
             ("wal_mode", test_wal_mode),
             ("wal_concurrent_processes", test_wal_concurrent_processes),
+            ("wal_crash_recovery", test_wal_crash_recovery),
         ]
         for name, fn in tests:
             check(name, lambda fn=fn: fn(tmp))
