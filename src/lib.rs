@@ -72,6 +72,8 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     #[cfg(feature = "text")]
     modules::text::register(&db)?;
     #[cfg(feature = "text")]
+    modules::string_algo::register(&db)?;
+    #[cfg(feature = "text")]
     modules::jp_text::register(&db)?;
     #[cfg(feature = "crypto")]
     modules::crypto::register(&db)?;
@@ -81,8 +83,18 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     modules::mathf::register(&db)?;
     #[cfg(feature = "geo")]
     modules::geo::register(&db)?;
+    #[cfg(feature = "geo")]
+    modules::geometry_advanced::register(&db)?;
     #[cfg(feature = "stats")]
     modules::stats::register(&db)?;
+    #[cfg(feature = "stats")]
+    modules::distance_metrics::register(&db)?;
+    #[cfg(feature = "stats")]
+    modules::distributions::register(&db)?;
+    #[cfg(feature = "stats")]
+    modules::sketch::register(&db)?;
+    #[cfg(feature = "stats")]
+    modules::time_series::register(&db)?;
     #[cfg(feature = "stats")]
     modules::stats_tests::register(&db)?;
     #[cfg(feature = "ids")]
@@ -121,6 +133,8 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     modules::math_extra::register(&db)?;
     #[cfg(feature = "math")]
     modules::matrix::register(&db)?;
+    #[cfg(feature = "math")]
+    modules::number_theory::register(&db)?;
     #[cfg(feature = "math")]
     modules::unit_convert::register(&db)?;
     #[cfg(feature = "random_extra")]
@@ -281,6 +295,8 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     modules::stat_rank::register(&db)?;
     #[cfg(feature = "graph")]
     modules::graph::register(&db)?;
+    #[cfg(feature = "graph")]
+    modules::graph_advanced::register(&db)?;
     #[cfg(feature = "ann_index")]
     modules::ann_index::register(&db)?;
     #[cfg(feature = "column_store")]

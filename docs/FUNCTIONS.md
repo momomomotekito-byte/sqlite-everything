@@ -1,7 +1,7 @@
 # Function reference
 
 Auto-generated from `sqlite_everything.dll` by `tools/gen_functions_doc.py`.
-Total custom functions: **1119**.
+Total custom functions: **1220**.
 
 ## acronym (1)
 
@@ -23,6 +23,10 @@ Total custom functions: **1119**.
 
 `amortization_interest`
 
+## anagram (1)
+
+`anagram_signature`
+
 ## ann (16)
 
 `ann_build`, `ann_centroids`, `ann_close`, `ann_dim`, `ann_handle_valid`, `ann_is_valid`, `ann_open`, `ann_open_blob`, `ann_query`, `ann_query_handle`, `ann_query_n`, `ann_recall`, `ann_registry_size`, `ann_registry_stats`, `ann_size`, `ann_stats`
@@ -38,6 +42,10 @@ Total custom functions: **1119**.
 ## ascii85 (2)
 
 `ascii85_decode`, `ascii85_encode`
+
+## autocorrelation (1)
+
+`autocorrelation`
 
 ## bar (1)
 
@@ -107,6 +115,14 @@ Total custom functions: **1119**.
 
 `best_text_color`
 
+## beta (2)
+
+`beta_cdf`, `beta_quantile`
+
+## bhattacharyya (1)
+
+`bhattacharyya`
+
 ## bidi (1)
 
 `bidi_strip`
@@ -143,9 +159,21 @@ Total custom functions: **1119**.
 
 `blob_concat`, `blob_each`, `blob_from_list`, `blob_get`, `blob_len`, `blob_new`, `blob_push`, `blob_set`, `blob_slice`, `blob_to_list`
 
+## bloom (4)
+
+`bloom_add`, `bloom_contains`, `bloom_create`, `bloom_union`
+
 ## bonferroni (1)
 
 `bonferroni`
+
+## boyer (1)
+
+`boyer_moore_find`
+
+## bray (1)
+
+`bray_curtis`
 
 ## break (1)
 
@@ -163,6 +191,10 @@ Total custom functions: **1119**.
 
 `business_date_add_months`, `business_days_between`, `business_days_in_month`
 
+## bwt (2)
+
+`bwt`, `bwt_inverse`
+
 ## byte (1)
 
 `byte_len`
@@ -179,6 +211,10 @@ Total custom functions: **1119**.
 
 `camel_case`
 
+## canberra (1)
+
+`canberra_distance`
+
 ## capitalize (1)
 
 `capitalize_words`
@@ -186,6 +222,10 @@ Total custom functions: **1119**.
 ## casefold (1)
 
 `casefold`
+
+## cauchy (1)
+
+`cauchy_pdf`
 
 ## caverphone (1)
 
@@ -199,6 +239,10 @@ Total custom functions: **1119**.
 
 `center_text`
 
+## changepoint (1)
+
+`changepoint_mean`
+
 ## char (3)
 
 `char_at`, `char_count`, `char_frequency`
@@ -207,17 +251,29 @@ Total custom functions: **1119**.
 
 `checksum_xor`
 
-## chi (1)
+## chi (2)
 
-`chi_square_test`
+`chi_square_distance`, `chi_square_test`
+
+## chi2 (1)
+
+`chi2_cdf`
 
 ## cidr (8)
 
 `cidr_broadcast`, `cidr_contains`, `cidr_is_subnet`, `cidr_network`, `cidr_overlaps`, `cidr_size`, `cidr_split`, `cidr_to_range`
 
+## circle (1)
+
+`circle_from_three_points`
+
 ## clamp (1)
 
 `clamp`
+
+## closest (1)
+
+`closest_pair`
 
 ## cmyk (1)
 
@@ -271,6 +327,10 @@ Total custom functions: **1119**.
 
 `convert_offset`
 
+## convex (1)
+
+`convex_hull`
+
 ## corporate (1)
 
 `corporate_number_valid`
@@ -279,9 +339,13 @@ Total custom functions: **1119**.
 
 `corr`
 
-## cosine (1)
+## cosine (2)
 
-`cosine_tokens`
+`cosine_distance`, `cosine_tokens`
+
+## count (3)
+
+`count_min_add`, `count_min_create`, `count_min_estimate`
 
 ## covar (1)
 
@@ -307,6 +371,14 @@ Total custom functions: **1119**.
 
 `cron_describe`, `cron_expand`, `cron_fields`, `cron_matches`, `cron_matches_day`, `cron_next`, `cron_next_day`, `cron_next_n`, `cron_prev`, `cron_prev_n`, `cron_valid`
 
+## cross (1)
+
+`cross_correlation`
+
+## crt (1)
+
+`crt`
+
 ## crypto (14)
 
 `crypto_blake3_agg`, `crypto_md5_agg`, `crypto_sha1_agg`, `crypto_sha256_agg`, `crypto_sha384_agg`, `crypto_sha512_agg`, `crypto_xxh32`, `crypto_xxh32_agg`, `crypto_xxh3_128`, `crypto_xxh3_128_agg`, `crypto_xxh3_64`, `crypto_xxh3_64_agg`, `crypto_xxh64`, `crypto_xxh64_agg`
@@ -322,6 +394,10 @@ Total custom functions: **1119**.
 ## cume (1)
 
 `cume_dist_x`
+
+## cumulative (1)
+
+`cumulative_sum`
 
 ## currency (2)
 
@@ -379,6 +455,10 @@ Total custom functions: **1119**.
 
 `destination_point`
 
+## detrend (1)
+
+`detrend`
+
 ## dice (2)
 
 `dice`, `dice_coefficient`
@@ -411,6 +491,10 @@ Total custom functions: **1119**.
 
 `divisor_count`, `divisor_sum`
 
+## divisors (1)
+
+`divisors`
+
 ## djb2 (2)
 
 `djb2`, `djb2_xor`
@@ -422,6 +506,10 @@ Total custom functions: **1119**.
 ## dms (1)
 
 `dms_to_decimal`
+
+## dtw (1)
+
+`dtw_distance`
 
 ## duration (2)
 
@@ -495,9 +583,21 @@ Total custom functions: **1119**.
 
 `ewma`
 
+## exponential (2)
+
+`exponential_cdf`, `exponential_pdf`
+
+## f (1)
+
+`f_cdf`
+
 ## factorial (1)
 
 `factorial`
+
+## factorize (1)
+
+`factorize`
 
 ## fdr (1)
 
@@ -543,6 +643,10 @@ Total custom functions: **1119**.
 
 `fuzzy_ratio`
 
+## gamma (1)
+
+`gamma_cdf`
+
 ## gcd (1)
 
 `gcd`
@@ -559,9 +663,9 @@ Total custom functions: **1119**.
 
 `gini`
 
-## graph (11)
+## graph (24)
 
-`graph_bfs`, `graph_components`, `graph_degree`, `graph_dfs`, `graph_dijkstra`, `graph_has_cycle`, `graph_is_dag`, `graph_pagerank`, `graph_shortest_path`, `graph_topo_sort`, `graph_undirected`
+`graph_articulation_points`, `graph_bellman_ford`, `graph_betweenness`, `graph_bfs`, `graph_bipartite_match`, `graph_bridges`, `graph_closeness`, `graph_coloring`, `graph_components`, `graph_degree`, `graph_dfs`, `graph_diameter`, `graph_dijkstra`, `graph_floyd_warshall`, `graph_has_cycle`, `graph_is_dag`, `graph_max_flow`, `graph_mst`, `graph_pagerank`, `graph_scc`, `graph_shortest_path`, `graph_topo_sort`, `graph_transitive_closure`, `graph_undirected`
 
 ## grapheme (3)
 
@@ -590,6 +694,10 @@ Total custom functions: **1119**.
 ## haversine (2)
 
 `haversine`, `haversine_km`
+
+## hellinger (1)
+
+`hellinger_distance`
 
 ## hex (5)
 
@@ -643,6 +751,14 @@ Total custom functions: **1119**.
 
 `human_bytes`, `human_count`
 
+## hurst (1)
+
+`hurst_exponent`
+
+## hyperloglog (3)
+
+`hyperloglog_add`, `hyperloglog_create`, `hyperloglog_estimate`
+
 ## i64 (1)
 
 `i64_to_uint64`
@@ -695,9 +811,9 @@ Total custom functions: **1119**.
 
 `irr`
 
-## is (49)
+## is (51)
 
-`is_ascii_text`, `is_bic`, `is_business_day`, `is_cjk`, `is_color_hex`, `is_control`, `is_credit_card_number`, `is_domain`, `is_domain_name`, `is_duration_iso8601`, `is_ean13`, `is_email`, `is_email_rfc`, `is_hex`, `is_hex_color`, `is_holiday`, `is_iban`, `is_imei`, `is_ip`, `is_ipv4`, `is_ipv4_cidr`, `is_ipv4_mapped_ipv6`, `is_ipv6`, `is_isbn10`, `is_isbn13`, `is_iso3166_country`, `is_iso639_language`, `is_iso8601`, `is_iso8601_date`, `is_iso8601_datetime`, `is_japanese_phone`, `is_json`, `is_jwt`, `is_leap_year_ts`, `is_mac`, `is_my_number_jp`, `is_port`, `is_postal_code_jp`, `is_pow2`, `is_prime`, `is_rfc3339`, `is_roman`, `is_rtl`, `is_slug`, `is_url`, `is_uuid`, `is_uuid_urn`, `is_vin`, `is_weekend`
+`is_anagram`, `is_ascii_text`, `is_bic`, `is_business_day`, `is_cjk`, `is_color_hex`, `is_control`, `is_credit_card_number`, `is_domain`, `is_domain_name`, `is_duration_iso8601`, `is_ean13`, `is_email`, `is_email_rfc`, `is_hex`, `is_hex_color`, `is_holiday`, `is_iban`, `is_imei`, `is_ip`, `is_ipv4`, `is_ipv4_cidr`, `is_ipv4_mapped_ipv6`, `is_ipv6`, `is_isbn10`, `is_isbn13`, `is_iso3166_country`, `is_iso639_language`, `is_iso8601`, `is_iso8601_date`, `is_iso8601_datetime`, `is_japanese_phone`, `is_json`, `is_jwt`, `is_leap_year_ts`, `is_mac`, `is_my_number_jp`, `is_port`, `is_postal_code_jp`, `is_pow2`, `is_prime`, `is_prime_mr`, `is_rfc3339`, `is_roman`, `is_rtl`, `is_slug`, `is_url`, `is_uuid`, `is_uuid_urn`, `is_vin`, `is_weekend`
 
 ## isbn10 (2)
 
@@ -715,9 +831,13 @@ Total custom functions: **1119**.
 
 `isqrt`
 
-## jaccard (1)
+## jaccard (2)
 
-`jaccard_tokens`
+`jaccard_distance`, `jaccard_tokens`
+
+## jacobi (1)
+
+`jacobi_symbol`
 
 ## jaro (2)
 
@@ -726,6 +846,10 @@ Total custom functions: **1119**.
 ## jp (1)
 
 `jp_postal_normalize`
+
+## js (1)
+
+`js_divergence`
 
 ## json (30)
 
@@ -755,9 +879,17 @@ Total custom functions: **1119**.
 
 `kendall_tau`
 
+## kl (1)
+
+`kl_divergence`
+
 ## kmeans (1)
 
 `kmeans_1d`
+
+## kmp (2)
+
+`kmp_find`, `kmp_find_all`
 
 ## ksuid (1)
 
@@ -775,6 +907,10 @@ Total custom functions: **1119**.
 
 `lcm`
 
+## lcp (1)
+
+`lcp_array`
+
 ## lcs (1)
 
 `lcs_length`
@@ -783,6 +919,10 @@ Total custom functions: **1119**.
 
 `left`
 
+## legendre (1)
+
+`legendre_symbol`
+
 ## levenshtein (2)
 
 `levenshtein`, `levenshtein_ratio`
@@ -790,6 +930,10 @@ Total custom functions: **1119**.
 ## lighten (1)
 
 `lighten`
+
+## line (1)
+
+`line_intersection`
 
 ## linear (1)
 
@@ -802,6 +946,14 @@ Total custom functions: **1119**.
 ## loan (1)
 
 `loan_payment`
+
+## lognormal (1)
+
+`lognormal_pdf`
+
+## longest (1)
+
+`longest_palindromic_substring`
 
 ## lpad (1)
 
@@ -859,13 +1011,17 @@ Total custom functions: **1119**.
 
 `mime_type`
 
-## minhash (1)
+## minhash (2)
 
-`minhash_signature`
+`minhash_jaccard`, `minhash_signature`
 
 ## mix (1)
 
 `mix_color`
+
+## mobius (1)
+
+`mobius`
 
 ## mode (1)
 
@@ -887,6 +1043,10 @@ Total custom functions: **1119**.
 
 `month_name`
 
+## moving (1)
+
+`moving_average`
+
 ## msgpack (1)
 
 `msgpack_to_json`
@@ -903,9 +1063,9 @@ Total custom functions: **1119**.
 
 `nanoid`
 
-## next (4)
+## next (5)
 
-`next_business_day`, `next_holiday`, `next_n_business_days`, `next_pow2`
+`next_business_day`, `next_holiday`, `next_n_business_days`, `next_pow2`, `next_prime`
 
 ## normal (3)
 
@@ -922,6 +1082,10 @@ Total custom functions: **1119**.
 ## npv (1)
 
 `npv`
+
+## nth (1)
+
+`nth_prime`
 
 ## ntile (1)
 
@@ -975,6 +1139,10 @@ Total custom functions: **1119**.
 
 `pct`
 
+## peak (1)
+
+`peak_detect`
+
 ## percent (1)
 
 `percent_rank_x`
@@ -999,21 +1167,25 @@ Total custom functions: **1119**.
 
 `pluralize`
 
-## point (1)
+## point (2)
 
-`point_in_polygon`
+`point_in_polygon`, `point_line_distance`
 
-## polygon (2)
+## poisson (2)
 
-`polygon_area`, `polygon_centroid`
+`poisson_cdf`, `poisson_pmf`
+
+## polygon (6)
+
+`polygon_area`, `polygon_centroid`, `polygon_centroid_weighted`, `polygon_contains_point`, `polygon_is_convex`, `polygon_signed_area`
 
 ## present (1)
 
 `present_value`
 
-## prime (1)
+## prime (2)
 
-`prime_factors`
+`prime_count`, `prime_factors`
 
 ## product (1)
 
@@ -1083,6 +1255,10 @@ Total custom functions: **1119**.
 
 `repeat`
 
+## reservoir (1)
+
+`reservoir_sample`
+
 ## reverse (2)
 
 `reverse`, `reverse_graphemes`
@@ -1099,6 +1275,10 @@ Total custom functions: **1119**.
 
 `right`
 
+## rle (2)
+
+`rle_decode`, `rle_encode`
+
 ## roman (7)
 
 `roman_add`, `roman_compare`, `roman_length`, `roman_max`, `roman_min`, `roman_mul`, `roman_sub`
@@ -1110,6 +1290,10 @@ Total custom functions: **1119**.
 ## rot47 (1)
 
 `rot47`
+
+## rotate (1)
+
+`rotate_point`
 
 ## rpad (1)
 
@@ -1135,9 +1319,9 @@ Total custom functions: **1119**.
 
 `safe_div`
 
-## sample (1)
+## sample (2)
 
-`sample`
+`sample`, `sample_entropy`
 
 ## script (2)
 
@@ -1147,9 +1331,17 @@ Total custom functions: **1119**.
 
 `sdbm`
 
+## seasonal (1)
+
+`seasonal_decompose`
+
 ## seconds (1)
 
 `seconds_between`
+
+## segments (1)
+
+`segments_intersect`
 
 ## semver (12)
 
@@ -1178,6 +1370,10 @@ Total custom functions: **1119**.
 ## sha512 (2)
 
 `sha512`, `sha512_agg`
+
+## sigma (1)
+
+`sigma_divisors`
 
 ## signum (1)
 
@@ -1271,6 +1467,10 @@ Total custom functions: **1119**.
 
 `strpos`
 
+## suffix (1)
+
+`suffix_array`
+
 ## sx (4)
 
 `sx_count_functions`, `sx_find`, `sx_help`, `sx_version`
@@ -1291,13 +1491,17 @@ Total custom functions: **1119**.
 
 `template`, `template_compile`, `template_default`, `template_escape`, `template_escape_html`, `template_filter`, `template_has_var`, `template_if`, `template_invert`, `template_loop`, `template_missing`, `template_partial`, `template_render_strict`, `template_section`, `template_strip`, `template_vars`
 
+## term (1)
+
+`term_frequency`
+
 ## text (1)
 
 `text_entropy`
 
-## tf (1)
+## tf (2)
 
-`tf_most_common`
+`tf_idf`, `tf_most_common`
 
 ## time (3)
 
@@ -1323,6 +1527,14 @@ Total custom functions: **1119**.
 
 `toml_array_len`, `toml_get`, `toml_keys`, `toml_sections`, `toml_to_json`
 
+## total (1)
+
+`total_variation`
+
+## totient (1)
+
+`totient`
+
 ## translate (1)
 
 `translate`
@@ -1330,6 +1542,10 @@ Total custom functions: **1119**.
 ## translit (1)
 
 `translit`
+
+## triangle (1)
+
+`triangle_area`
 
 ## trimmed (1)
 
@@ -1366,6 +1582,10 @@ Total custom functions: **1119**.
 ## unified (1)
 
 `unified_diff`
+
+## uniform (2)
+
+`uniform_cdf`, `uniform_pdf`
 
 ## unique (1)
 
@@ -1427,6 +1647,10 @@ Total custom functions: **1119**.
 
 `visible_width`
 
+## wasserstein (1)
+
+`wasserstein_1d`
+
 ## week (1)
 
 `week_number`
@@ -1434,6 +1658,10 @@ Total custom functions: **1119**.
 ## weekday (1)
 
 `weekday_name`
+
+## weibull (1)
+
+`weibull_pdf`
 
 ## weighted (1)
 
@@ -1487,6 +1715,10 @@ Total custom functions: **1119**.
 
 `year_to_era`
 
+## z (1)
+
+`z_function`
+
 ## z85 (2)
 
 `z85_decode`, `z85_encode`
@@ -1495,9 +1727,9 @@ Total custom functions: **1119**.
 
 `zenkaku_to_hankaku`
 
-## zero (1)
+## zero (2)
 
-`zero_width_strip`
+`zero_crossings`, `zero_width_strip`
 
 ## zip (14)
 

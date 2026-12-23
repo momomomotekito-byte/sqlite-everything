@@ -62,6 +62,10 @@ pub mod define_macros;
 pub mod diff;
 #[cfg(feature = "diff_patch")]
 pub mod diff_patch;
+#[cfg(feature = "stats")]
+pub mod distance_metrics;
+#[cfg(feature = "stats")]
+pub mod distributions;
 #[cfg(feature = "encryption")]
 pub mod enc_advanced;
 #[cfg(feature = "encryption")]
@@ -88,8 +92,12 @@ pub mod fts5_trigram;
 pub mod geo;
 #[cfg(feature = "geo_deep")]
 pub mod geo_deep;
+#[cfg(feature = "geo")]
+pub mod geometry_advanced;
 #[cfg(feature = "graph")]
 pub mod graph;
+#[cfg(feature = "graph")]
+pub mod graph_advanced;
 #[cfg(feature = "hash_agg")]
 pub mod hash_agg;
 #[cfg(feature = "hash_extra")]
@@ -140,6 +148,8 @@ pub mod money_fmt;
 pub mod money_i18n;
 #[cfg(feature = "net_extra")]
 pub mod net_extra;
+#[cfg(feature = "math")]
+pub mod number_theory;
 #[cfg(feature = "original_extra")]
 pub mod original_codec;
 #[cfg(feature = "original_extra")]
@@ -164,6 +174,8 @@ pub mod semver;
 pub mod ser_fmt;
 #[cfg(feature = "sha_ni")]
 pub mod sha_ni;
+#[cfg(feature = "stats")]
+pub mod sketch;
 #[cfg(feature = "spellfix")]
 pub mod spellfix;
 #[cfg(feature = "sql_format")]
@@ -190,6 +202,8 @@ pub mod stats_hist;
 pub mod stats_scalar;
 #[cfg(feature = "stats")]
 pub mod stats_tests;
+#[cfg(feature = "text")]
+pub mod string_algo;
 #[cfg(feature = "string_metrics")]
 pub mod string_metrics;
 #[cfg(feature = "table_functions")]
@@ -210,6 +224,8 @@ pub mod text_segment;
 pub mod text_wide;
 #[cfg(feature = "time_extra")]
 pub mod time_extra;
+#[cfg(feature = "stats")]
+pub mod time_series;
 #[cfg(feature = "time")]
 pub mod timef;
 #[cfg(feature = "timezone")]

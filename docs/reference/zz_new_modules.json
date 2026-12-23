@@ -514,5 +514,409 @@
   "mat_shape": {
     "desc": "Dimensions of a JSON matrix as 'rows x cols' (for example '2x3'), or NULL when it is not a rectangular numeric array.",
     "example": "select mat_shape('[[1,2,3],[4,5,6]]') -- 2x3"
+  },
+  "graph_scc": {
+    "desc": "Strongly connected components of a directed graph [[u,v],...] over n vertices (Tarjan), as a JSON array of ascending component arrays ordered by their smallest vertex.",
+    "example": "select graph_scc(3, '[[0,1],[1,2],[2,0]]') -- [[0,1,2]]"
+  },
+  "graph_bridges": {
+    "desc": "Bridges of an undirected graph [[u,v],...] as sorted [[u,v],...] JSON pairs (parallel edges are distinguished).",
+    "example": "select graph_bridges(3, '[[0,1],[1,2]]') -- [[0,1],[1,2]]"
+  },
+  "graph_articulation_points": {
+    "desc": "Articulation points of an undirected graph as a sorted JSON array of vertex numbers.",
+    "example": "select graph_articulation_points(3, '[[0,1],[1,2]]') -- [1]"
+  },
+  "graph_bellman_ford": {
+    "desc": "Single-source shortest distances in a weighted directed graph [[u,v,w],...] (Bellman-Ford), as a JSON array with null for unreachable vertices. NULL when a negative cycle is reachable.",
+    "example": "select graph_bellman_ford(3, '[[0,1,5],[1,2,2]]', 0) -- [0,5,7]"
+  },
+  "graph_floyd_warshall": {
+    "desc": "All-pairs shortest distances in a weighted directed graph as a 2-D JSON array with null for unreachable pairs.",
+    "example": "select graph_floyd_warshall(3, '[[0,1,5],[1,2,2]]') -- [[0,5,7],[null,0,2],[null,null,0]]"
+  },
+  "graph_mst": {
+    "desc": "Minimum spanning tree (Kruskal) of an undirected weighted graph, returning JSON {weight, edges} (a minimum spanning forest when disconnected).",
+    "example": "select json_extract(graph_mst(3, '[[0,1,1],[1,2,2],[0,2,3]]'), '$.weight') -- 3"
+  },
+  "graph_max_flow": {
+    "desc": "Maximum s-t flow of a directed capacity graph [[u,v,cap],...] (Edmonds-Karp) as an INTEGER.",
+    "example": "select graph_max_flow(4, '[[0,1,1],[0,2,1],[1,3,1],[2,3,1]]', 0, 3) -- 2"
+  },
+  "graph_bipartite_match": {
+    "desc": "Maximum bipartite matching size for n_left left vertices, n_right right vertices and edges [[l,r],...] (Kuhn).",
+    "example": "select graph_bipartite_match(2, 2, '[[0,0],[0,1],[1,0]]') -- 2"
+  },
+  "graph_betweenness": {
+    "desc": "Vertex betweenness centrality of an undirected unweighted graph (Brandes), as a JSON array of REAL values.",
+    "example": "select graph_betweenness(3, '[[0,1],[1,2]]') -- [0,1,0]"
+  },
+  "graph_closeness": {
+    "desc": "Closeness centrality (k-1)/sum(distance) of an undirected unweighted graph, diluted by (k-1)/(n-1) when some vertices are unreachable.",
+    "example": "select json_extract(graph_closeness(3, '[[0,1],[1,2]]'), '$[1]') -- 1.0"
+  },
+  "graph_diameter": {
+    "desc": "Largest finite shortest-path distance inside a connected component of an undirected unweighted graph.",
+    "example": "select graph_diameter(3, '[[0,1],[1,2]]') -- 2"
+  },
+  "graph_coloring": {
+    "desc": "Greedy proper colouring by descending degree (ties by vertex number), returning a JSON array of 0-based colour numbers.",
+    "example": "select graph_coloring(3, '[[0,1],[1,2],[0,2]]') -- [0,1,2]"
+  },
+  "graph_transitive_closure": {
+    "desc": "Reflexive transitive closure of a directed graph as a 2-D 0/1 JSON array (row i, column j is 1 when j is reachable from i).",
+    "example": "select graph_transitive_closure(3, '[[0,1],[1,2]]') -- [[1,1,1],[0,1,1],[0,0,1]]"
+  },
+  "bloom_create": {
+    "desc": "Creates an empty Bloom filter BLOB with the given bit count (rounded up to a multiple of 8) and number of hash functions.",
+    "example": "select substr(hex(bloom_create(64, 3)), 1, 10) -- 5351424C4D"
+  },
+  "bloom_add": {
+    "desc": "Returns a new Bloom filter BLOB with the TEXT/BLOB value added (the input filter is not modified).",
+    "example": "select length(bloom_add(bloom_create(64, 3), 'x')) -- 19"
+  },
+  "bloom_contains": {
+    "desc": "Returns 1 when the value may be in the Bloom filter and 0 when it is definitely not (no false negatives).",
+    "example": "select bloom_contains(bloom_add(bloom_create(64, 3), 'x'), 'x') -- 1"
+  },
+  "bloom_union": {
+    "desc": "Bitwise OR of two Bloom filters with the same parameters; NULL when they differ.",
+    "example": "select bloom_contains(bloom_union(bloom_add(bloom_create(64,3),'a'), bloom_add(bloom_create(64,3),'b')), 'b') -- 1"
+  },
+  "count_min_create": {
+    "desc": "Creates an empty Count-Min sketch BLOB with the given width and depth.",
+    "example": "select length(count_min_create(16, 3)) -- 201"
+  },
+  "count_min_add": {
+    "desc": "Returns a new Count-Min sketch with delta added to every hash row of the value (saturating counters).",
+    "example": "select count_min_estimate(count_min_add(count_min_create(16, 3), 'x', 5), 'x') -- 5"
+  },
+  "count_min_estimate": {
+    "desc": "Estimated frequency of a value: the minimum counter over the hash rows, which never underestimates the true count.",
+    "example": "select count_min_estimate(count_min_add(count_min_create(16, 3), 'x', 5), 'x') -- 5"
+  },
+  "hyperloglog_create": {
+    "desc": "Creates an empty HyperLogLog BLOB with the given precision (4..16 registers exponent).",
+    "example": "select length(hyperloglog_create(8)) -- 261"
+  },
+  "hyperloglog_add": {
+    "desc": "Returns a new HyperLogLog BLOB with the value hashed into its registers.",
+    "example": "select length(hyperloglog_add(hyperloglog_create(8), 'a')) -- 261"
+  },
+  "hyperloglog_estimate": {
+    "desc": "Cardinality estimate from a HyperLogLog sketch, with small-range and 2^64 corrections.",
+    "example": "select hyperloglog_estimate(hyperloglog_add(hyperloglog_add(hyperloglog_create(8), 'a'), 'b')) -- 2"
+  },
+  "reservoir_sample": {
+    "desc": "Deterministic reservoir sample of k elements from a JSON array, using a random stream derived from the seed.",
+    "example": "select reservoir_sample('[1,2,3,4,5]', 2, 42) -- [1,2]"
+  },
+  "minhash_jaccard": {
+    "desc": "Estimates the Jaccard similarity of two JSON arrays from k MinHash values (1.0 for identical sets).",
+    "example": "select minhash_jaccard('[1,2,3]', '[1,2,3]', 8) -- 1.0"
+  },
+  "dtw_distance": {
+    "desc": "Dynamic time warping distance between two numeric sequences with absolute-difference cost and no path constraint.",
+    "example": "select dtw_distance('[1,2,3]', '[1,2,3]') -- 0.0"
+  },
+  "autocorrelation": {
+    "desc": "Autocorrelation of a sequence at the given lag (Pearson correlation of the sequence with itself shifted).",
+    "example": "select autocorrelation('[1,2,3,4]', 1) -- 0.25"
+  },
+  "cross_correlation": {
+    "desc": "Mean-centred cross-correlation of two sequences at the given lag, over the overlapping range.",
+    "example": "select round(cross_correlation('[1,2,3]', '[1,2,3]', 0), 6) -- 1.0"
+  },
+  "moving_average": {
+    "desc": "Trailing simple moving average of a JSON array with the given window; the result has the input length and null before the window is full.",
+    "example": "select moving_average('[1,2,3,4]', 2) -- [null,1.5,2.5,3.5]"
+  },
+  "seasonal_decompose": {
+    "desc": "Additive seasonal decomposition with a periodic moving-average trend, a zero-sum seasonal component and the residual, returned as JSON {trend, seasonal, residual}.",
+    "example": "select json_extract(seasonal_decompose('[1,2,3,1,2,3,1,2,3]', 3), '$.seasonal') -- [-1.0,0.0,1.0]"
+  },
+  "peak_detect": {
+    "desc": "Indices of strict local maxima above min_height (and at least min_distance apart; the 2-argument form uses distance 1), as a JSON array.",
+    "example": "select peak_detect('[1,3,2,4,1]', 2) -- [1,3]"
+  },
+  "changepoint_mean": {
+    "desc": "Split index (1..n-1) that maximises the difference of the means of the two parts, or NULL when there is none.",
+    "example": "select changepoint_mean('[1,1,1,5,5,5]') -- 3"
+  },
+  "hurst_exponent": {
+    "desc": "Hurst exponent by R/S analysis over dyadic window sizes; NULL when the input has fewer than 32 finite values.",
+    "example": "select hurst_exponent('[1,2,3]') -- NULL"
+  },
+  "detrend": {
+    "desc": "Residuals after removing the least-squares line from a JSON array.",
+    "example": "select detrend('[1,2,3]') -- [0.0,0.0,0.0]"
+  },
+  "zero_crossings": {
+    "desc": "Number of sign changes in a sequence, ignoring zeros.",
+    "example": "select zero_crossings('[1,-1,1,-1]') -- 3"
+  },
+  "sample_entropy": {
+    "desc": "Sample entropy -ln(A/B) of length-m and length-(m+1) templates within Chebyshev distance r.",
+    "example": "select round(sample_entropy('[1,2,1,2,1,2]', 2, 0.5), 6) -- 0.693147"
+  },
+  "cumulative_sum": {
+    "desc": "Prefix sums of a JSON array as a JSON array of REALs.",
+    "example": "select cumulative_sum('[1,2,3]') -- [1.0,3.0,6.0]"
+  },
+  "kmp_find": {
+    "desc": "First character position of needle in haystack with Knuth-Morris-Pratt (-1 when absent, 0 for an empty needle).",
+    "example": "select kmp_find('hello world', 'world') -- 6"
+  },
+  "kmp_find_all": {
+    "desc": "All non-overlapping character positions of needle in haystack as a JSON array.",
+    "example": "select kmp_find_all('ababab', 'ab') -- [0,2,4]"
+  },
+  "boyer_moore_find": {
+    "desc": "First character position of needle using Boyer-Moore-Horspool (-1 when absent).",
+    "example": "select boyer_moore_find('hello', 'll') -- 2"
+  },
+  "bwt": {
+    "desc": "Burrows-Wheeler transform (last column of the sorted rotations, no index marker).",
+    "example": "select bwt('banana') -- nnbaaa"
+  },
+  "bwt_inverse": {
+    "desc": "Inverse Burrows-Wheeler transform; without a stored row index it returns the lexicographically smallest rotation.",
+    "example": "select bwt_inverse(bwt('banana')) -- abanan"
+  },
+  "suffix_array": {
+    "desc": "Suffix array of the text (sorted suffix start indices) as a JSON array.",
+    "example": "select suffix_array('banana') -- [5,3,1,0,4,2]"
+  },
+  "z_function": {
+    "desc": "Z array of the text (length of the longest common prefix with the text for each position) as a JSON array.",
+    "example": "select z_function('abacaba') -- [7,0,1,0,3,0,1]"
+  },
+  "longest_palindromic_substring": {
+    "desc": "Longest palindromic substring (leftmost on ties) by centre expansion.",
+    "example": "select longest_palindromic_substring('abacaba') -- abacaba"
+  },
+  "rle_encode": {
+    "desc": "Run-length encoding that always writes the count: 'aaab' becomes 'a3b1'.",
+    "example": "select rle_encode('aaab') -- a3b1"
+  },
+  "rle_decode": {
+    "desc": "Decodes rle_encode output; NULL for malformed input (a 16 MiB output cap applies).",
+    "example": "select rle_decode('a3b1') -- aaab"
+  },
+  "is_anagram": {
+    "desc": "Returns 1 when the two strings are anagrams after lower-casing and removing whitespace.",
+    "example": "select is_anagram('listen', 'silent') -- 1"
+  },
+  "anagram_signature": {
+    "desc": "Canonical anagram key: lower-cased, whitespace removed and characters sorted.",
+    "example": "select anagram_signature('hello') -- ehllo"
+  },
+  "lcp_array": {
+    "desc": "Longest-common-prefix lengths of adjacent suffixes in suffix-array order (length n-1), as JSON.",
+    "example": "select lcp_array('banana') -- [1,3,0,0,2]"
+  },
+  "poisson_pmf": {
+    "desc": "Poisson probability mass at k for the given rate lambda.",
+    "example": "select poisson_pmf(0, 1) -- 0.36787944117144233"
+  },
+  "poisson_cdf": {
+    "desc": "Poisson cumulative probability at k (through the regularised upper incomplete gamma Q(k+1, lambda)).",
+    "example": "select poisson_cdf(0, 1) -- 0.3678794411714422"
+  },
+  "exponential_pdf": {
+    "desc": "Exponential probability density at x for the given rate lambda.",
+    "example": "select exponential_pdf(0, 1) -- 1.0"
+  },
+  "exponential_cdf": {
+    "desc": "Exponential cumulative probability at x for the given rate.",
+    "example": "select exponential_cdf(0, 1) -- 0.0"
+  },
+  "beta_cdf": {
+    "desc": "Beta cumulative probability at x for shape parameters a and b (regularised incomplete beta by continued fraction).",
+    "example": "select beta_cdf(0.5, 1, 1) -- 0.5"
+  },
+  "beta_quantile": {
+    "desc": "Inverse beta CDF for probability p, found by bisection.",
+    "example": "select beta_quantile(0.5, 1, 1) -- 0.5"
+  },
+  "gamma_cdf": {
+    "desc": "Gamma cumulative probability at x for the given shape and rate (regularised lower incomplete gamma).",
+    "example": "select gamma_cdf(1, 1, 1) -- 0.6321205588285578"
+  },
+  "chi2_cdf": {
+    "desc": "Chi-square cumulative probability at x with df degrees of freedom.",
+    "example": "select chi2_cdf(0, 1) -- 0.0"
+  },
+  "f_cdf": {
+    "desc": "F-distribution cumulative probability at x with d1 and d2 degrees of freedom.",
+    "example": "select f_cdf(1, 1, 1) -- 0.5"
+  },
+  "lognormal_pdf": {
+    "desc": "Log-normal probability density at x for log-mean mu and log-standard-deviation sigma.",
+    "example": "select lognormal_pdf(1, 0, 1) -- 0.39894228040143265"
+  },
+  "weibull_pdf": {
+    "desc": "Weibull probability density at x for shape k and scale lambda.",
+    "example": "select weibull_pdf(1, 1, 1) -- 0.36787944117144233"
+  },
+  "uniform_pdf": {
+    "desc": "Uniform probability density on [a, b] (0 outside the support).",
+    "example": "select uniform_pdf(0.5, 0, 1) -- 1.0"
+  },
+  "uniform_cdf": {
+    "desc": "Uniform cumulative probability on [a, b].",
+    "example": "select uniform_cdf(0.5, 0, 1) -- 0.5"
+  },
+  "cauchy_pdf": {
+    "desc": "Cauchy probability density at x for location x0 and scale gamma.",
+    "example": "select cauchy_pdf(0, 0, 1) -- 0.3183098861837907"
+  },
+  "factorize": {
+    "desc": "Prime factorisation as JSON [[p, e], ...] in increasing prime order ([] for n < 2).",
+    "example": "select factorize(360) -- [[2,3],[3,2],[5,1]]"
+  },
+  "is_prime_mr": {
+    "desc": "Miller-Rabin primality test with a deterministic base set for 64-bit integers (1 for prime, 0 otherwise).",
+    "example": "select is_prime_mr(561) -- 0"
+  },
+  "crt": {
+    "desc": "Chinese remainder theorem for JSON arrays of residues and moduli (works for non-coprime moduli; NULL when there is no solution or the lcm overflows i64).",
+    "example": "select crt('[2,3]', '[3,5]') -- 8"
+  },
+  "totient": {
+    "desc": "Euler's totient phi(n) (0 for n <= 0).",
+    "example": "select totient(9) -- 6"
+  },
+  "divisors": {
+    "desc": "All positive divisors of n in ascending order as a JSON array ([] for n < 1).",
+    "example": "select divisors(12) -- [1,2,3,4,6,12]"
+  },
+  "sigma_divisors": {
+    "desc": "Sum of all positive divisors of n; NULL when it overflows i64.",
+    "example": "select sigma_divisors(12) -- 28"
+  },
+  "mobius": {
+    "desc": "Mobius function mu(n): -1, 0 or 1 (0 for n <= 0).",
+    "example": "select mobius(30) -- -1"
+  },
+  "legendre_symbol": {
+    "desc": "Legendre symbol (a/p) as -1, 0 or 1 for an odd prime p; NULL when p is invalid.",
+    "example": "select legendre_symbol(2, 7) -- 1"
+  },
+  "jacobi_symbol": {
+    "desc": "Jacobi symbol (a/n) as -1, 0 or 1 for a positive odd n; NULL otherwise.",
+    "example": "select jacobi_symbol(2, 15) -- 1"
+  },
+  "prime_count": {
+    "desc": "Number of primes <= n (sieve; NULL above 10^7).",
+    "example": "select prime_count(10) -- 4"
+  },
+  "next_prime": {
+    "desc": "Smallest prime strictly greater than n; NULL when it would overflow or exceed the search limit.",
+    "example": "select next_prime(10) -- 11"
+  },
+  "nth_prime": {
+    "desc": "The n-th prime (1-based) for n in 1..=1000000.",
+    "example": "select nth_prime(10) -- 29"
+  },
+  "convex_hull": {
+    "desc": "Convex hull of a point list (Andrew's monotone chain): counter-clockwise, without collinear or duplicate points, as JSON.",
+    "example": "select convex_hull('[[0,0],[1,0],[0,1],[1,1],[0.5,0.5]]') -- [[0.0,0.0],[1.0,0.0],[1.0,1.0],[0.0,1.0]]"
+  },
+  "segments_intersect": {
+    "desc": "Returns 1 when the two segments p1-p2 and p3-p4 intersect, endpoints included.",
+    "example": "select segments_intersect('[0,0]','[1,1]','[0,1]','[1,0]') -- 1"
+  },
+  "polygon_contains_point": {
+    "desc": "Ray-casting point-in-polygon test: 1 inside or on the boundary, 0 outside.",
+    "example": "select polygon_contains_point('[1,1]','[[0,0],[2,0],[2,2],[0,2]]') -- 1"
+  },
+  "closest_pair": {
+    "desc": "Closest pair of points in O(n log n), returning JSON {distance, pair} (lexicographic tie-break).",
+    "example": "select json_extract(closest_pair('[[0,0],[1,0],[5,0]]'), '$.distance') -- 1.0"
+  },
+  "line_intersection": {
+    "desc": "Intersection point [x, y] of the lines p1-p2 and p3-p4 as JSON, or NULL when they are parallel.",
+    "example": "select line_intersection('[0,0]','[1,1]','[0,1]','[1,0]') -- [0.5,0.5]"
+  },
+  "point_line_distance": {
+    "desc": "Distance from a point to the line through a and b.",
+    "example": "select point_line_distance('[0,0]','[0,1]','[1,1]') -- 1.0"
+  },
+  "polygon_signed_area": {
+    "desc": "Signed shoelace area of a polygon (positive counter-clockwise).",
+    "example": "select polygon_signed_area('[[0,0],[1,0],[1,1],[0,1]]') -- 1.0"
+  },
+  "polygon_centroid_weighted": {
+    "desc": "Area-weighted centroid [x, y] of a polygon, or NULL when the area is zero.",
+    "example": "select polygon_centroid_weighted('[[0,0],[2,0],[2,2],[0,2]]') -- [1.0,1.0]"
+  },
+  "rotate_point": {
+    "desc": "Rotates a point by the given angle in radians around an origin, returning [x, y] as JSON.",
+    "example": "select json_extract(rotate_point('[1,0]', 1.5707963267948966, '[0,0]'), '$[1]') -- 1.0"
+  },
+  "circle_from_three_points": {
+    "desc": "Circumcircle of three points as JSON {cx, cy, r}, or NULL when they are collinear.",
+    "example": "select json_extract(circle_from_three_points('[0,0]','[1,0]','[0,1]'), '$.r') -- 0.7071067811865476"
+  },
+  "triangle_area": {
+    "desc": "Area of the triangle through three points (non-negative).",
+    "example": "select triangle_area('[0,0]','[1,0]','[0,1]') -- 0.5"
+  },
+  "polygon_is_convex": {
+    "desc": "Returns 1 when the polygon is simple and convex, 0 for concave, self-intersecting or fewer than three vertices.",
+    "example": "select polygon_is_convex('[[0,0],[1,0],[0.5,1]]') -- 1"
+  },
+  "kl_divergence": {
+    "desc": "Kullback-Leibler divergence KL(P||Q) of two non-negative vectors after normalisation (NULL when q_i is 0 where p_i is positive).",
+    "example": "select kl_divergence('[1,0]','[1,0]') -- 0.0"
+  },
+  "js_divergence": {
+    "desc": "Jensen-Shannon divergence of two distributions in bits (symmetric, bounded by 1).",
+    "example": "select js_divergence('[1,0]','[0,1]') -- 1.0"
+  },
+  "hellinger_distance": {
+    "desc": "Hellinger distance between two distributions, in 0..1.",
+    "example": "select hellinger_distance('[1,0]','[0,1]') -- 1.0"
+  },
+  "wasserstein_1d": {
+    "desc": "One-dimensional Wasserstein (earth mover) distance between two equally weighted samples, integrating the absolute difference of their CDFs.",
+    "example": "select wasserstein_1d('[0]','[1]') -- 1.0"
+  },
+  "total_variation": {
+    "desc": "Total variation distance 0.5*sum|p-q| of two distributions.",
+    "example": "select total_variation('[1,0]','[0,1]') -- 1.0"
+  },
+  "bhattacharyya": {
+    "desc": "Bhattacharyya distance -ln(sum sqrt(pq)) of two distributions.",
+    "example": "select bhattacharyya('[1,0]','[1,0]') -- 0.0"
+  },
+  "chi_square_distance": {
+    "desc": "Chi-square distance sum (p-q)^2/q of two distributions (terms with q = 0 are skipped).",
+    "example": "select chi_square_distance('[1,0]','[1,0]') -- 0.0"
+  },
+  "canberra_distance": {
+    "desc": "Canberra distance sum |x-y|/(|x|+|y|) of two vectors (a term is 0 when both values are 0).",
+    "example": "select canberra_distance('[1,2]','[1,2]') -- 0.0"
+  },
+  "bray_curtis": {
+    "desc": "Bray-Curtis dissimilarity sum|x-y|/sum|x+y| of two vectors; NULL when the denominator is 0.",
+    "example": "select bray_curtis('[1,2]','[1,2]') -- 0.0"
+  },
+  "cosine_distance": {
+    "desc": "Cosine distance 1 - cos between two vectors; NULL for a zero vector.",
+    "example": "select cosine_distance('[1,0]','[0,1]') -- 1.0"
+  },
+  "tf_idf": {
+    "desc": "TF-IDF of a JSON array of documents: each entry is a JSON object mapping whitespace-separated terms to scores, with smoothed idf = ln((1+N)/(1+df)) + 1.",
+    "example": "select json_extract(tf_idf('[\"a b\",\"b c\"]'), '$[0].a') -- 1.4054651081081644"
+  },
+  "term_frequency": {
+    "desc": "Term counts of a JSON token array as a JSON object, ordered by descending count then term.",
+    "example": "select term_frequency('[\"a\",\"b\",\"a\"]') -- {\"a\":2,\"b\":1}"
+  },
+  "jaccard_distance": {
+    "desc": "Jaccard distance 1 - |A n B|/|A u B| of two JSON arrays treated as sets.",
+    "example": "select jaccard_distance('[1,2]','[1,2]') -- 0.0"
   }
 }
