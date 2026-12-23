@@ -5,10 +5,10 @@ Compared with sqlean 0.30.0 (`sqlean.dll`): 264 sqlean function names.
 same results for the sampled arguments; `family` means no 1:1 equivalent was
 verified but the same family exists here; `missing` means nothing comparable.
 
-- same name: 63
+- same name: 96
 - verified equivalent under another name: 21
-- same family only: 148
-- missing: 32
+- same family only: 140
+- missing: 7
 
 | sqlean | args | status | ours / family |
 |---|---:|---|---|
@@ -34,29 +34,29 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `crypto_sha384_agg` | 1 | same | crypto_sha384_agg |
 | `crypto_sha512` | 1 | equiv | sha512 |
 | `crypto_sha512_agg` | 1 | same | crypto_sha512_agg |
-| `crypto_xxh32` | 1 | family | crypto/hash functions |
-| `crypto_xxh32_agg` | 1 | family | crypto/hash functions |
-| `crypto_xxh3_128` | 1 | family | crypto/hash functions |
-| `crypto_xxh3_128_agg` | 1 | family | crypto/hash functions |
-| `crypto_xxh3_64` | 1 | family | crypto/hash functions |
-| `crypto_xxh3_64_agg` | 1 | family | crypto/hash functions |
-| `crypto_xxh64` | 1 | family | crypto/hash functions |
-| `crypto_xxh64_agg` | 1 | family | crypto/hash functions |
+| `crypto_xxh32` | 1 | same | crypto_xxh32 |
+| `crypto_xxh32_agg` | 1 | same | crypto_xxh32_agg |
+| `crypto_xxh3_128` | 1 | same | crypto_xxh3_128 |
+| `crypto_xxh3_128_agg` | 1 | same | crypto_xxh3_128_agg |
+| `crypto_xxh3_64` | 1 | same | crypto_xxh3_64 |
+| `crypto_xxh3_64_agg` | 1 | same | crypto_xxh3_64_agg |
+| `crypto_xxh64` | 1 | same | crypto_xxh64 |
+| `crypto_xxh64_agg` | 1 | same | crypto_xxh64_agg |
 | `date_add` | 2 | same | date_add |
 | `date_part` | 2 | same | date_part |
 | `date_trunc` | 2 | same | date_trunc |
-| `decode` | 2 | missing |  |
+| `decode` | 2 | same | decode |
 | `define` | 2 | same | define |
 | `define_free` | 0 | same | define_free |
-| `dlevenshtein` | 2 | missing |  |
+| `dlevenshtein` | 2 | same | dlevenshtein |
 | `dur_h` | 0 | family | duration helpers (`duration_parse`/`duration_format`) |
 | `dur_m` | 0 | family | duration helpers (`duration_parse`/`duration_format`) |
 | `dur_ms` | 0 | family | duration helpers (`duration_parse`/`duration_format`) |
 | `dur_ns` | 0 | family | duration helpers (`duration_parse`/`duration_format`) |
 | `dur_s` | 0 | family | duration helpers (`duration_parse`/`duration_format`) |
 | `dur_us` | 0 | family | duration helpers (`duration_parse`/`duration_format`) |
-| `edit_distance` | 2 | missing |  |
-| `encode` | 2 | missing |  |
+| `edit_distance` | 2 | same | edit_distance |
+| `encode` | 2 | same | encode |
 | `eval` | 1 | same | eval |
 | `fileio_append` | 2 | family | `file_io` feature (opt-in) |
 | `fileio_mkdir` | 1 | family | `file_io` feature (opt-in) |
@@ -76,8 +76,8 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `fuzzy_script` | 1 | family | fuzzy matching (`english`, `spellfix`) |
 | `fuzzy_soundex` | 1 | family | fuzzy matching (`english`, `spellfix`) |
 | `fuzzy_translit` | 1 | family | fuzzy matching (`english`, `spellfix`) |
-| `gen_random_uuid` | 0 | missing |  |
-| `hamming` | 2 | missing |  |
+| `gen_random_uuid` | 0 | same | gen_random_uuid |
+| `hamming` | 2 | same | hamming |
 | `ip_contains` | 2 | equiv | cidr_contains |
 | `ip_family` | 1 | family | `ipnet`, `net_extra` |
 | `ip_host` | 1 | family | `ipnet`, `net_extra` |
@@ -88,11 +88,11 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `iphost` | 1 | missing |  |
 | `ipmasklen` | 1 | missing |  |
 | `ipnetwork` | 1 | equiv | cidr_network |
-| `jaro_winkler` | 2 | missing |  |
+| `jaro_winkler` | 2 | same | jaro_winkler |
 | `left` | 2 | same | left |
 | `levenshtein` | 2 | same | levenshtein |
 | `lpad` | 2 | same | lpad |
-| `lsmode` | 1 | missing |  |
+| `lsmode` | 1 | same | lsmode |
 | `make_date` | 3 | same | make_date |
 | `make_timestamp` | 6 | same | make_timestamp |
 | `math_acos` | 1 | family | math helpers (`mathf`, `math_extra`) |
@@ -128,14 +128,14 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `median` | 1 | same | median |
 | `mkdir` | 1 | missing |  |
 | `now` | 0 | same | now |
-| `osa_distance` | 2 | missing |  |
+| `osa_distance` | 2 | same | osa_distance |
 | `percentile` | 2 | same | percentile |
 | `percentile_25` | 1 | same | percentile_25 |
 | `percentile_75` | 1 | same | percentile_75 |
 | `percentile_90` | 1 | same | percentile_90 |
 | `percentile_95` | 1 | same | percentile_95 |
 | `percentile_99` | 1 | same | percentile_99 |
-| `phonetic_hash` | 1 | missing |  |
+| `phonetic_hash` | 1 | same | phonetic_hash |
 | `rand_exp` | 0 | family | `random_extra` |
 | `rand_float` | 0 | same | rand_float |
 | `rand_int` | 0 | same | rand_int |
@@ -155,8 +155,8 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `reverse` | 1 | same | reverse |
 | `right` | 2 | same | right |
 | `rpad` | 2 | same | rpad |
-| `rsoundex` | 1 | missing |  |
-| `script_code` | 1 | missing |  |
+| `rsoundex` | 1 | same | rsoundex |
+| `script_code` | 1 | same | script_code |
 | `sha1` | 1 | same | sha1 |
 | `sha1_agg` | 1 | same | sha1_agg |
 | `sha256` | 1 | same | sha256 |
@@ -167,7 +167,7 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `sha512_agg` | 1 | same | sha512_agg |
 | `soundex` | 1 | same | soundex |
 | `split_part` | 3 | same | split_part |
-| `sqlean_version` | 0 | missing |  |
+| `sqlean_version` | 0 | same | sqlean_version |
 | `starts_with` | 2 | same | starts_with |
 | `stats_median` | 1 | equiv | median |
 | `stats_p25` | 1 | family | `stats`, `stats_scalar` |
@@ -257,24 +257,24 @@ verified but the same family exists here; `missing` means nothing comparable.
 | `time_until` | 1 | family | time functions (`docs/API.md`, time section) |
 | `to_timestamp` | 1 | same | to_timestamp |
 | `translate` | 3 | same | translate |
-| `translit` | 1 | missing |  |
+| `translit` | 1 | same | translit |
 | `undefine` | 1 | same | undefine |
 | `uuid4` | 0 | same | uuid4 |
 | `uuid7` | 0 | same | uuid7 |
-| `uuid7_timestamp_ms` | 1 | missing |  |
-| `uuid_blob` | 1 | missing |  |
-| `uuid_str` | 1 | missing |  |
+| `uuid7_timestamp_ms` | 1 | same | uuid7_timestamp_ms |
+| `uuid_blob` | 1 | same | uuid_blob |
+| `uuid_str` | 1 | same | uuid_str |
 | `var_pop` | 1 | same | var_pop |
 | `var_samp` | 1 | same | var_samp |
 | `variance` | 1 | same | variance |
 | `writefile` | 2 | missing |  |
-| `xxh32` | 1 | missing |  |
-| `xxh32_agg` | 1 | missing |  |
-| `xxh3_128` | 1 | missing |  |
-| `xxh3_128_agg` | 1 | missing |  |
-| `xxh3_64` | 1 | missing |  |
-| `xxh3_64_agg` | 1 | missing |  |
-| `xxh64` | 1 | missing |  |
-| `xxh64_agg` | 1 | missing |  |
+| `xxh32` | 1 | same | xxh32 |
+| `xxh32_agg` | 1 | same | xxh32_agg |
+| `xxh3_128` | 1 | same | xxh3_128 |
+| `xxh3_128_agg` | 1 | same | xxh3_128_agg |
+| `xxh3_64` | 1 | same | xxh3_64 |
+| `xxh3_64_agg` | 1 | same | xxh3_64_agg |
+| `xxh64` | 1 | same | xxh64 |
+| `xxh64_agg` | 1 | same | xxh64_agg |
 
-In the other direction, 72 of the 967 names in this extension have an exact or verified sqlean counterpart; the rest cover families sqlean does not provide (see the table above).
+In the other direction, 105 of the 1021 names in this extension have an exact or verified sqlean counterpart; the rest cover families sqlean does not provide (see the table above).
