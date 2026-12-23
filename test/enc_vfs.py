@@ -9,18 +9,36 @@ registers is process-wide, so every later connection can use
 ``file:<path>?vfs=enc&key=<key>``.
 """
 
+import ctypes
+import hashlib
+import hmac
 import os
 import shutil
 import sqlite3
+import struct
 import sys
 import tempfile
 import traceback
+import zlib
+from ctypes import POINTER, c_char_p, c_size_t, c_ubyte
 from urllib.parse import quote
 
 DLL = None
 BOOT = None
 PAGE = 4096
+RESERVE = 96
+PAYLOAD = PAGE - RESERVE
 RESULTS = []
+
+# Stream-file layout (see src/modules/enc_vfs.rs).
+STREAM_PREFIX = 64
+STREAM_NONCE_OFF = 12
+STREAM_NONCE_LEN = 16
+STREAM_MAGIC = b"SQE1JRNL"
+STREAM_KDF_SALT = b"SQE1 stream key v1"
+STREAM_KDF_ITERATIONS = 100000
+
+_CTR_RAW = None
 
 
 def boot():
@@ -56,6 +74,107 @@ def expect_db_error(fn):
     except sqlite3.DatabaseError:
         return
     raise AssertionError("expected a database error")
+
+
+# ---------------------------------------------------------------------------
+# Crypto helpers for inspecting stream files and building synthetic headers
+# ---------------------------------------------------------------------------
+
+
+def ctr_raw(key, iv, data):
+    """AES-256-CTR XOR through the DLL's test-only C ABI."""
+    global _CTR_RAW
+    if _CTR_RAW is None:
+        lib = ctypes.CDLL(DLL)
+        fn = lib.sqlite_everything_enc_ctr_raw
+        fn.argtypes = [c_char_p, c_char_p, c_char_p, c_size_t, POINTER(c_ubyte), c_size_t]
+        fn.restype = ctypes.c_ssize_t
+        _CTR_RAW = fn
+    out = (c_ubyte * max(len(data), 1))()
+    n = _CTR_RAW(key, iv, data, len(data), out, len(data))
+    if n != len(data):
+        raise RuntimeError("ctr_raw failed")
+    return bytes(out[:n])
+
+
+def stream_key(passphrase):
+    """The key the VFS derives for journal/temp files from a passphrase."""
+    if isinstance(passphrase, str):
+        passphrase = passphrase.encode()
+    return hashlib.pbkdf2_hmac(
+        "sha256", passphrase, STREAM_KDF_SALT, STREAM_KDF_ITERATIONS, 64
+    )
+
+
+def read_stream_prefix(path):
+    if not os.path.exists(path):
+        return None
+    with open(path, "rb") as handle:
+        prefix = handle.read(STREAM_PREFIX)
+    if len(prefix) < STREAM_PREFIX or prefix[:8] != STREAM_MAGIC:
+        return None
+    nonce = prefix[STREAM_NONCE_OFF:STREAM_NONCE_OFF + STREAM_NONCE_LEN]
+    return nonce, os.path.getsize(path)
+
+
+def decrypt_stream(path, key):
+    nonce, size = read_stream_prefix(path)
+    with open(path, "rb") as handle:
+        raw = handle.read()[STREAM_PREFIX:]
+    return nonce, ctr_raw(key[:32], nonce, raw)
+
+
+def build_header(iterations, salt):
+    header = bytearray(48)
+    header[0:8] = b"SQE1ENCR"
+    header[8:10] = struct.pack("<H", 1)
+    header[10:12] = struct.pack("<H", 0)
+    header[12] = 1  # PBKDF2-HMAC-SHA256
+    header[13] = 1  # AES-256-CTR
+    header[16:20] = struct.pack("<I", iterations)
+    header[20:36] = salt
+    header[44:48] = struct.pack("<I", zlib.crc32(bytes(header[:44])) & 0xFFFFFFFF)
+    return bytes(header)
+
+
+def empty_db_payload():
+    """A valid 4000-byte SQLite page 1 with the 96-byte reserve declared."""
+    page = bytearray(PAGE)
+    page[0:16] = b"SQLite format 3\0"
+    page[16:18] = PAGE.to_bytes(2, "big")
+    page[18] = 1
+    page[19] = 1
+    page[20] = RESERVE
+    page[21] = 64
+    page[22] = 32
+    page[23] = 32
+    page[24:28] = (1).to_bytes(4, "big")
+    page[28:32] = (1).to_bytes(4, "big")
+    page[44:48] = (4).to_bytes(4, "big")
+    page[56:60] = (1).to_bytes(4, "big")
+    page[92:96] = (1).to_bytes(4, "big")
+    page[100] = 0x0D
+    page[105:107] = (PAGE - RESERVE).to_bytes(2, "big")
+    return bytes(page[:PAYLOAD])
+
+
+def build_encrypted_db(path, passphrase, header_iterations):
+    """Writes a one-page encrypted DB whose header claims `header_iterations`."""
+    salt = os.urandom(16)
+    header = build_header(header_iterations, salt)
+    effective = min(max(header_iterations, 100000), 1000000)
+    master = hashlib.pbkdf2_hmac(
+        "sha256", passphrase.encode(), salt, effective, 64
+    )
+    iv = os.urandom(16)
+    ciphertext = ctr_raw(master[:32], iv, empty_db_payload())
+    tag = hmac.new(
+        master[32:],
+        b"SQE1" + struct.pack("<Q", 1) + iv + ciphertext + header,
+        hashlib.sha256,
+    ).digest()
+    with open(path, "wb") as handle:
+        handle.write(ciphertext + header + iv + tag)
 
 
 def check(name, fn):
@@ -387,6 +506,144 @@ def test_env_key_fallback(tmp):
         del os.environ["SQLITE_ENC_KEY"]
 
 
+def test_stream_same_offset_rewrite(tmp):
+    """A rewrite at an already-written offset must switch to a fresh nonce."""
+    path = make_file(tmp, "stream_rewrite.db")
+    conn = connect(path)
+    try:
+        conn.execute("pragma journal_mode=PERSIST")
+        conn.execute("pragma journal_size_limit=100000000")
+        conn.execute("create table t(x integer)")
+        conn.commit()
+        conn.execute("pragma cache_size=-64")
+        conn.execute("begin")
+        for i in range(5000):
+            conn.execute("insert into t values(?)", (i,))
+        journal = path + "-journal"
+        before = read_stream_prefix(journal)
+        assert before is not None, "journal missing before commit"
+        assert before[1] > STREAM_PREFIX, before[1]
+        conn.commit()
+        after = read_stream_prefix(journal)
+        assert after is not None, "PERSIST journal missing after commit"
+        assert after[1] > STREAM_PREFIX, after[1]
+        assert after[0] != before[0], "CTR nonce was reused for a same-offset rewrite"
+    finally:
+        conn.close()
+
+
+def test_persist_journal_reuse(tmp):
+    """Reusing a non-empty journal must not re-key it while old data remains."""
+    path = make_file(tmp, "stream_reuse.db")
+    conn = connect(path)
+    try:
+        conn.execute("pragma journal_mode=PERSIST")
+        conn.execute("pragma journal_size_limit=100000000")
+        conn.execute("create table t(x text)")
+        conn.commit()
+        conn.execute("pragma cache_size=-64")
+        conn.execute("begin")
+        for i in range(5000):
+            conn.execute("insert into t values(?)", ("row-%05d" % i,))
+        conn.commit()
+    finally:
+        conn.close()
+
+    journal = path + "-journal"
+    key = stream_key("secret")
+    nonce_before, plain_before = decrypt_stream(journal, key)
+    assert len(plain_before) > 8192, len(plain_before)
+
+    conn = connect(path)
+    try:
+        conn.execute("begin")
+        # A single-row write touches only the first journal page, so the tail
+        # of the old (much larger) journal must survive untouched.
+        conn.execute("insert into t values('tiny')")
+        if not os.path.exists(journal):
+            return
+        nonce_after, plain_after = decrypt_stream(journal, key)
+        tail = 1024
+        if len(plain_after) >= len(plain_before) and len(plain_before) > tail:
+            assert nonce_after != nonce_before, "journal nonce was not rotated"
+            assert plain_before[-tail:] == plain_after[-tail:], (
+                "old journal ciphertext was left under a replaced nonce"
+            )
+        conn.rollback()
+    finally:
+        conn.close()
+
+
+def test_keyring_similar_names(tmp):
+    """A DB named `alpha-j` must not supply the key for `alpha-journal`."""
+    path = make_file(tmp, "alpha")
+    other = make_file(tmp, "alpha-j")
+    secret = "KEYRING_SECRET_VALUE_XYZ"
+
+    conn = connect(path, key="key-one")
+    try:
+        conn.execute("create table t(x text)")
+        conn.execute("insert into t values(?)", (secret,))
+        conn.commit()
+        conn.execute("pragma journal_mode=PERSIST")
+        conn.execute("pragma journal_size_limit=100000000")
+    finally:
+        conn.close()
+    conn = connect(other, key="key-two")
+    try:
+        conn.execute("create table u(y)")
+        conn.commit()
+    finally:
+        conn.close()
+
+    # Open both so the keyring holds `alpha` (key-one) and `alpha-j` (key-two).
+    conn = connect(path, key="key-one")
+    side = connect(other, key="key-two")
+    try:
+        conn.execute("pragma cache_size=-64")
+        conn.execute("begin")
+        conn.execute("delete from t")
+        journal = path + "-journal"
+        nonce, _size = read_stream_prefix(journal)
+        assert nonce is not None, "journal missing"
+        with open(journal, "rb") as handle:
+            raw = handle.read()[STREAM_PREFIX:]
+        as_first = ctr_raw(stream_key("key-one")[:32], nonce, raw)
+        as_second = ctr_raw(stream_key("key-two")[:32], nonce, raw)
+        assert secret.encode() in as_first, "journal was not encrypted with the DB's own key"
+        assert secret.encode() not in as_second, "journal picked up a similar DB's key"
+        conn.rollback()
+    finally:
+        side.close()
+        conn.close()
+
+
+def test_header_iterations(tmp):
+    """The KDF iteration count stored in the header is honored and clamped."""
+    path = make_file(tmp, "iter_default.db")
+    conn = connect(path)
+    try:
+        conn.execute("create table t(x)")
+        conn.commit()
+    finally:
+        conn.close()
+    with open(path, "rb") as handle:
+        page = handle.read(PAGE)
+    stored = int.from_bytes(page[PAYLOAD + 16:PAYLOAD + 20], "little")
+    assert stored == 600000, stored
+
+    # 200000 only opens if the header value is actually passed to PBKDF2
+    # (the old fixed cost was 100000); 5_000_000 must be clamped to 1_000_000.
+    for header_iterations in (200000, 5000000):
+        path = make_file(tmp, "iter_%d.db" % header_iterations)
+        build_encrypted_db(path, "secret", header_iterations)
+        conn = connect(path)
+        try:
+            assert conn.execute("pragma integrity_check").fetchone()[0] == "ok"
+        finally:
+            conn.close()
+
+
 def main():
     global DLL
     if len(sys.argv) != 2:
@@ -415,6 +672,10 @@ def main():
             ("temp_files", test_temp_files),
             ("hex_key", test_hex_key),
             ("env_key_fallback", test_env_key_fallback),
+            ("stream_same_offset_rewrite", test_stream_same_offset_rewrite),
+            ("persist_journal_reuse", test_persist_journal_reuse),
+            ("keyring_similar_names", test_keyring_similar_names),
+            ("header_iterations", test_header_iterations),
         ]
         for name, fn in tests:
             check(name, lambda fn=fn: fn(tmp))

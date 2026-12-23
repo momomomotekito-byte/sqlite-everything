@@ -56,8 +56,13 @@ const MAGIC: &[u8; 8] = b"SQE1ENCR";
 const FORMAT_VERSION: u16 = 1;
 const KDF_ID_PBKDF2_SHA256: u8 = 1;
 const CIPHER_ID_AES256_CTR: u8 = 1;
+/// Lower bound accepted from (and applied to) the header iteration count.
 const MIN_ITERATIONS: u32 = 100_000;
-const MAX_ITERATIONS: u32 = 10_000_000;
+/// Upper bound for the header iteration count. Values above this are clamped
+/// so a malicious header cannot make opening a file arbitrarily slow.
+const MAX_ITERATIONS: u32 = 1_000_000;
+/// Iteration count written into new headers (the design default).
+const DEFAULT_ITERATIONS: u32 = 600_000;
 
 /// Plaintext prefix of an encrypted stream file (journal/temp).
 const STREAM_PREFIX: usize = 64;
@@ -69,6 +74,10 @@ const STREAM_KDF_SALT: &[u8] = b"SQE1 stream key v1";
 
 /// Name the VFS is registered under.
 static VFS_NAME: &[u8] = b"enc\0";
+
+/// `SQLITE_FCNTL_PAGE_SIZE` (value 17). The bundled bindgen output omits it,
+/// so mirror the stable public value from `sqlite3.h`.
+const SQLITE_FCNTL_PAGE_SIZE: c_int = 17;
 
 // ---------------------------------------------------------------------------
 // Key sources and keyring
@@ -93,11 +102,46 @@ impl Drop for KeySource {
 }
 
 impl KeySource {
-    fn derive(&self, salt: &[u8]) -> [u8; enc_crypto::MASTER_KEY_LEN] {
+    /// Derives the 64-byte master key. `iterations` comes from the file header
+    /// for database pages (already clamped) and is a fixed constant for the
+    /// journal/temp stream key, which has no header of its own.
+    fn derive(&self, salt: &[u8], iterations: u32) -> [u8; enc_crypto::MASTER_KEY_LEN] {
         match self {
-            KeySource::Passphrase(pass) => enc_crypto::derive_key(pass, salt),
+            KeySource::Passphrase(pass) => {
+                let iterations = iterations.clamp(MIN_ITERATIONS, MAX_ITERATIONS);
+                let mut key = [0u8; enc_crypto::MASTER_KEY_LEN];
+                pbkdf2_hmac_sha256(pass, salt, iterations, &mut key);
+                key
+            }
             KeySource::Raw(key) => *key,
         }
+    }
+}
+
+/// PBKDF2-HMAC-SHA256 (RFC 8018) writing exactly `out.len()` bytes.
+///
+/// This mirrors `enc_crypto::pbkdf2_hmac_sha256` but takes the iteration count
+/// as an argument, so the count stored in a file header can actually be used.
+fn pbkdf2_hmac_sha256(passphrase: &[u8], salt: &[u8], iterations: u32, out: &mut [u8]) {
+    debug_assert!(iterations >= 1);
+    for (block, chunk) in out.chunks_mut(32).enumerate() {
+        let index = (block as u32) + 1;
+        let mut mac = HmacSha256::new_from_slice(passphrase).expect("HMAC accepts any key length");
+        mac.update(salt);
+        mac.update(&index.to_be_bytes());
+        let mut u: [u8; 32] = mac.finalize().into_bytes().into();
+        let mut t = u;
+        for _ in 1..iterations {
+            let mut mac =
+                HmacSha256::new_from_slice(passphrase).expect("HMAC accepts any key length");
+            mac.update(&u);
+            u = mac.finalize().into_bytes().into();
+            for (acc, byte) in t.iter_mut().zip(u.iter()) {
+                *acc ^= *byte;
+            }
+        }
+        let n = chunk.len();
+        chunk.copy_from_slice(&t[..n]);
     }
 }
 
@@ -126,8 +170,15 @@ fn keyring_insert(path: &str, source: KeySource) {
 }
 
 /// Finds the key for a file. Journal/sub-journal names are the main database
-/// path plus a suffix, so a longest-prefix match is used. Temporary files fall
-/// back to the most recently used key.
+/// path plus a suffix, so a longest-prefix match is used, but only when the
+/// remainder is a real path boundary (a separator or a known SQLite suffix).
+/// This keeps `db` from matching `db2` or `db-evil`.
+///
+/// The "most recently used key" fallback exists for anonymous temporary files,
+/// which have no relationship to any database path. It is only applied when a
+/// single database is known: with several databases open there is no way to
+/// tell which one a random temp name belongs to, and guessing would silently
+/// encrypt a file with the wrong key.
 fn keyring_lookup(path: &str) -> Option<KeySource> {
     let ring = match keyring().lock() {
         Ok(g) => g,
@@ -139,14 +190,35 @@ fn keyring_lookup(path: &str) -> Option<KeySource> {
     }
     let mut best: Option<(&String, &KeySource)> = None;
     for (name, source) in &ring.entries {
-        if needle.starts_with(name.as_str())
-            && best.map_or(true, |(current, _)| name.len() > current.len())
-        {
+        let Some(rest) = needle.strip_prefix(name.as_str()) else {
+            continue;
+        };
+        if !is_key_suffix(rest) {
+            continue;
+        }
+        if best.map_or(true, |(current, _)| name.len() > current.len()) {
             best = Some((name, source));
         }
     }
-    best.map(|(_, source)| source.clone())
-        .or_else(|| ring.last.clone())
+    if let Some((_, source)) = best {
+        return Some(source.clone());
+    }
+    if ring.entries.len() == 1 {
+        ring.last.clone()
+    } else {
+        None
+    }
+}
+
+/// Whether `rest` (what follows a candidate database path) can be part of the
+/// same database family: nothing, a path separator, or one of SQLite's
+/// sidecar suffixes (`-journal`, `-wal`, `-shm`, `-mj*`).
+fn is_key_suffix(rest: &str) -> bool {
+    if rest.is_empty() || rest.starts_with('\\') || rest.starts_with('/') {
+        return true;
+    }
+    let rest = rest.to_ascii_lowercase();
+    matches!(rest.as_str(), "-journal" | "-wal" | "-shm") || rest.starts_with("-mj")
 }
 
 fn normalize_path(path: &str) -> String {
@@ -194,7 +266,9 @@ enum Kind {
 struct StreamState {
     nonce: [u8; STREAM_NONCE_LEN],
     prefix_ready: bool,
-    read_since_open: bool,
+    /// Highest logical offset whose bytes are covered by the current nonce's
+    /// keystream. Everything below this watermark is valid ciphertext.
+    written_end: u64,
 }
 
 struct State {
@@ -347,14 +421,28 @@ fn random_bytes(inner: &Inner, out: &mut [u8]) -> bool {
         return true;
     }
     let base = inner.base_vfs;
-    match base_methods_of(base).xRandomness {
-        // SAFETY: `out` is valid for its length.
-        Some(randomness) => unsafe {
-            randomness(base, out.len() as c_int, out.as_mut_ptr() as *mut c_char)
-                == out.len() as c_int
-        },
-        None => false,
+    // xRandomness may return fewer bytes than requested, so keep asking until
+    // the buffer is full. A non-positive return means no more randomness.
+    let mut filled = 0usize;
+    while filled < out.len() {
+        let want = (out.len() - filled).min(c_int::MAX as usize);
+        let got = match base_methods_of(base).xRandomness {
+            // SAFETY: the tail slice is valid for `want` bytes.
+            Some(randomness) => unsafe {
+                randomness(
+                    base,
+                    want as c_int,
+                    out[filled..].as_mut_ptr() as *mut c_char,
+                )
+            },
+            None => return false,
+        };
+        if got <= 0 {
+            return false;
+        }
+        filled += (got as usize).min(want);
     }
+    true
 }
 
 // ---------------------------------------------------------------------------
@@ -423,7 +511,7 @@ fn build_header(salt: &[u8; 16]) -> [u8; HEADER_LEN] {
     header[10..12].copy_from_slice(&0u16.to_le_bytes()); // no 16-byte tags
     header[12] = KDF_ID_PBKDF2_SHA256;
     header[13] = CIPHER_ID_AES256_CTR;
-    header[16..20].copy_from_slice(&enc_crypto::PBKDF2_ITERATIONS.to_le_bytes());
+    header[16..20].copy_from_slice(&DEFAULT_ITERATIONS.to_le_bytes());
     header[20..36].copy_from_slice(salt);
     let crc = crc32(&header[..44]);
     header[44..48].copy_from_slice(&crc.to_le_bytes());
@@ -540,18 +628,19 @@ fn load_header(state: &mut State, physical: &[u8; PAGE_SIZE]) -> Result<(), c_in
     if header[12] != KDF_ID_PBKDF2_SHA256 || header[13] != CIPHER_ID_AES256_CTR {
         return Err(ffi::SQLITE_NOTADB);
     }
-    let iterations = u32::from_le_bytes([header[16], header[17], header[18], header[19]]);
-    if !(MIN_ITERATIONS..=MAX_ITERATIONS).contains(&iterations) {
-        return Err(ffi::SQLITE_NOTADB);
-    }
     let stored_crc = u32::from_le_bytes([header[44], header[45], header[46], header[47]]);
     if crc32(&header[..44]) != stored_crc {
         return Err(ffi::SQLITE_NOTADB);
     }
+    // Honor the count stored in the header (so old files with a different
+    // cost still open), but clamp it: a tiny value weakens the KDF and a huge
+    // one turns opening a file into a denial of service.
+    let iterations = u32::from_le_bytes([header[16], header[17], header[18], header[19]])
+        .clamp(MIN_ITERATIONS, MAX_ITERATIONS);
     let mut salt = [0u8; 16];
     salt.copy_from_slice(&header[20..36]);
     let source = state.key_source.as_ref().ok_or(ffi::SQLITE_AUTH)?;
-    let key = source.derive(&salt);
+    let key = source.derive(&salt, iterations);
     state.key = Some(key);
     state.salt = Some(salt);
     state.header = header;
@@ -624,7 +713,7 @@ fn ensure_key_for_write(inner: &Inner, state: &mut State) -> Result<(), c_int> {
         if !random_bytes(inner, &mut salt) {
             return Err(ffi::SQLITE_IOERR_WRITE);
         }
-        let key = source.derive(&salt);
+        let key = source.derive(&salt, DEFAULT_ITERATIONS);
         state.salt = Some(salt);
         state.header = build_header(&salt);
         state.header_ready = true;
@@ -727,7 +816,7 @@ fn stream_state(state: &mut State) -> &mut StreamState {
     state.stream.get_or_insert_with(|| StreamState {
         nonce: [0u8; STREAM_NONCE_LEN],
         prefix_ready: false,
-        read_since_open: false,
+        written_end: 0,
     })
 }
 
@@ -736,19 +825,34 @@ fn ensure_stream_key(inner: &Inner, state: &mut State) -> Result<(), c_int> {
         return Ok(());
     }
     let key = match state.key_source.as_ref() {
-        Some(source) => source.derive(STREAM_KDF_SALT),
-        None => {
-            // Temporary file without any key source: a per-file random key is
-            // enough because the file never outlives the process.
-            let mut key = [0u8; enc_crypto::MASTER_KEY_LEN];
-            if !random_bytes(inner, &mut key) {
-                return Err(ffi::SQLITE_IOERR_WRITE);
-            }
-            key
-        }
+        // The stream prefix carries no iteration count, so keep the historical
+        // fixed cost: changing it would make existing hot journals unreadable.
+        Some(source) => source.derive(STREAM_KDF_SALT, enc_crypto::PBKDF2_ITERATIONS),
+        None => anonymous_stream_key(inner)?,
     };
     state.key = Some(key);
     Ok(())
+}
+
+/// Process-wide random key for temporary files that cannot be attributed to a
+/// database. It is shared (not regenerated per open) so that reopening the same
+/// temp file yields the same key; the file never outlives the process.
+fn anonymous_stream_key(inner: &Inner) -> Result<[u8; enc_crypto::MASTER_KEY_LEN], c_int> {
+    static KEY: OnceLock<Mutex<Option<[u8; enc_crypto::MASTER_KEY_LEN]>>> = OnceLock::new();
+    let slot = KEY.get_or_init(|| Mutex::new(None));
+    let mut guard = match slot.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    if let Some(key) = *guard {
+        return Ok(key);
+    }
+    let mut key = [0u8; enc_crypto::MASTER_KEY_LEN];
+    if !random_bytes(inner, &mut key) {
+        return Err(ffi::SQLITE_IOERR_WRITE);
+    }
+    *guard = Some(key);
+    Ok(key)
 }
 
 fn write_stream_prefix(inner: &Inner, nonce: &[u8; STREAM_NONCE_LEN]) -> Result<(), c_int> {
@@ -783,6 +887,8 @@ fn parse_stream_prefix(inner: &Inner, state: &mut State) -> Result<(), c_int> {
         .nonce
         .copy_from_slice(&prefix[STREAM_NONCE_OFF..STREAM_NONCE_OFF + STREAM_NONCE_LEN]);
     stream.prefix_ready = true;
+    // Everything already in the file was written under this nonce.
+    stream.written_end = size - STREAM_PREFIX as u64;
     Ok(())
 }
 
@@ -828,12 +934,119 @@ fn read_stream(inner: &Inner, state: &mut State, buf: &mut [u8], offset: u64) ->
         buf[..available].copy_from_slice(&data);
     }
     buf[available..].fill(0);
-    stream_state(state).read_since_open = true;
     if available < buf.len() {
         ffi::SQLITE_IOERR_SHORT_READ
     } else {
         SQLITE_OK
     }
+}
+
+/// Generates a fresh 16-byte stream nonce, or fails when no randomness exists.
+fn random_nonce(inner: &Inner) -> Result<[u8; STREAM_NONCE_LEN], c_int> {
+    let mut nonce = [0u8; STREAM_NONCE_LEN];
+    if random_bytes(inner, &mut nonce) {
+        Ok(nonce)
+    } else {
+        Err(ffi::SQLITE_IOERR_WRITE)
+    }
+}
+
+/// Writes `[start, end)` as AES-CTR encrypted zeros under `nonce`.
+///
+/// Keeping holes as real ciphertext of zeros preserves the invariant that
+/// every byte below `written_end` can be decrypted back to its plaintext, so a
+/// later re-key never turns an untouched hole into garbage.
+fn write_encrypted_zeros(
+    inner: &Inner,
+    key: &[u8; enc_crypto::MASTER_KEY_LEN],
+    nonce: &[u8; STREAM_NONCE_LEN],
+    start: u64,
+    end: u64,
+) -> Result<(), c_int> {
+    const CHUNK: usize = 64 * 1024;
+    let aes_key: &[u8; 32] = key[..32].try_into().expect("32-byte AES key");
+    let mut pos = start;
+    while pos < end {
+        let n = ((end - pos) as usize).min(CHUNK);
+        let mut buf = vec![0u8; n];
+        ctr_xor_at(aes_key, nonce, pos, &mut buf);
+        let rc = base_write(inner, &buf, pos + STREAM_PREFIX as u64);
+        if rc != SQLITE_OK {
+            return Err(rc);
+        }
+        pos += n as u64;
+    }
+    Ok(())
+}
+
+/// Re-encrypts the whole stream under a fresh nonce after an overlapping
+/// (same-offset) rewrite, merging `data` at `offset` into the plaintext.
+///
+/// AES-CTR must never encrypt two different plaintexts at the same offset with
+/// the same nonce; doing so would XOR the two plaintexts together. A rewrite
+/// therefore cannot simply reuse the keystream: the existing content is
+/// decrypted, the new bytes are merged in, and everything is written once
+/// under a new nonce.
+fn rekey_and_write(
+    inner: &Inner,
+    state: &mut State,
+    key: &[u8; enc_crypto::MASTER_KEY_LEN],
+    data: &[u8],
+    offset: u64,
+) -> c_int {
+    const CHUNK: usize = 64 * 1024;
+    let old_nonce = stream_state(state).nonce;
+    let logical = stream_state(state).written_end;
+    let write_end = offset + data.len() as u64;
+    let end = write_end.max(logical);
+    let new_nonce = match random_nonce(inner) {
+        Ok(nonce) => nonce,
+        Err(rc) => return rc,
+    };
+    let aes_key: &[u8; 32] = key[..32].try_into().expect("32-byte AES key");
+    let mut pos = 0u64;
+    while pos < logical {
+        let n = ((logical - pos) as usize).min(CHUNK);
+        let mut buf = vec![0u8; n];
+        if let Err(rc) = read_exact_at(inner, &mut buf, pos + STREAM_PREFIX as u64) {
+            return rc;
+        }
+        ctr_xor_at(aes_key, &old_nonce, pos, &mut buf);
+        let lo = pos.max(offset);
+        let hi = (pos + n as u64).min(write_end);
+        if lo < hi {
+            let src = (lo - offset) as usize;
+            let dst = (lo - pos) as usize;
+            let count = (hi - lo) as usize;
+            buf[dst..dst + count].copy_from_slice(&data[src..src + count]);
+        }
+        ctr_xor_at(aes_key, &new_nonce, pos, &mut buf);
+        let rc = base_write(inner, &buf, pos + STREAM_PREFIX as u64);
+        if rc != SQLITE_OK {
+            return rc;
+        }
+        pos += n as u64;
+    }
+    if end > logical {
+        // The bytes past the old end are all new data: `offset < logical` and
+        // `write_end == end` in this branch.
+        let start = logical;
+        let src = (start - offset) as usize;
+        let mut buf = data[src..].to_vec();
+        ctr_xor_at(aes_key, &new_nonce, start, &mut buf);
+        let rc = base_write(inner, &buf, start + STREAM_PREFIX as u64);
+        if rc != SQLITE_OK {
+            return rc;
+        }
+    }
+    // Publish the new nonce only after the data it belongs to was written.
+    if let Err(rc) = write_stream_prefix(inner, &new_nonce) {
+        return rc;
+    }
+    let stream = stream_state(state);
+    stream.nonce = new_nonce;
+    stream.written_end = end;
+    SQLITE_OK
 }
 
 fn write_stream(inner: &Inner, state: &mut State, data: &[u8], offset: u64) -> c_int {
@@ -844,41 +1057,44 @@ fn write_stream(inner: &Inner, state: &mut State, data: &[u8], offset: u64) -> c
         Ok(size) => size,
         Err(rc) => return rc,
     };
-    // Decide on the prefix exactly once per opened file. A brand-new file, or
-    // a reused (PERSIST) journal that has not been read yet, gets a fresh
-    // nonce; later writes must keep it or earlier data becomes unreadable.
+    // Decide on the prefix exactly once per opened file. An existing prefix is
+    // always kept: replacing the nonce while old ciphertext remains would make
+    // that ciphertext undecryptable (a truncated file resets the state and is
+    // the only case where a new nonce is chosen).
     if !stream_state(state).prefix_ready {
         if size >= STREAM_PREFIX as u64 {
             if let Err(rc) = parse_stream_prefix(inner, state) {
                 return rc;
             }
-            if !stream_state(state).read_since_open {
-                let mut nonce = [0u8; STREAM_NONCE_LEN];
-                if !random_bytes(inner, &mut nonce) {
-                    return ffi::SQLITE_IOERR_WRITE;
-                }
-                if let Err(rc) = write_stream_prefix(inner, &nonce) {
-                    return rc;
-                }
-                stream_state(state).nonce = nonce;
-            }
         } else {
-            let mut nonce = [0u8; STREAM_NONCE_LEN];
-            if !random_bytes(inner, &mut nonce) {
-                return ffi::SQLITE_IOERR_WRITE;
-            }
+            let nonce = match random_nonce(inner) {
+                Ok(nonce) => nonce,
+                Err(rc) => return rc,
+            };
             if let Err(rc) = write_stream_prefix(inner, &nonce) {
                 return rc;
             }
-            stream_state(state).nonce = nonce;
+            let stream = stream_state(state);
+            stream.nonce = nonce;
+            stream.prefix_ready = true;
+            stream.written_end = 0;
         }
-        stream_state(state).prefix_ready = true;
     }
     if let Err(rc) = ensure_stream_key(inner, state) {
         return rc;
     }
+    let key = *state.key.as_ref().expect("key set above");
     let nonce = stream_state(state).nonce;
-    let key = state.key.as_ref().expect("key set above");
+    let watermark = stream_state(state).written_end;
+    if offset < watermark {
+        // Same-offset rewrite: never reuse the keystream.
+        return rekey_and_write(inner, state, &key, data, offset);
+    }
+    if offset > watermark {
+        if let Err(rc) = write_encrypted_zeros(inner, &key, &nonce, watermark, offset) {
+            return rc;
+        }
+    }
     let mut buf = data.to_vec();
     ctr_xor_at(
         key[..32].try_into().expect("32-byte AES key"),
@@ -886,7 +1102,11 @@ fn write_stream(inner: &Inner, state: &mut State, data: &[u8], offset: u64) -> c
         offset,
         &mut buf,
     );
-    base_write(inner, &buf, offset + STREAM_PREFIX as u64)
+    let rc = base_write(inner, &buf, offset + STREAM_PREFIX as u64);
+    if rc == SQLITE_OK {
+        stream_state(state).written_end = offset + data.len() as u64;
+    }
+    rc
 }
 
 fn truncate_stream(inner: &Inner, state: &mut State, size: u64) -> c_int {
@@ -897,25 +1117,47 @@ fn truncate_stream(inner: &Inner, state: &mut State, size: u64) -> c_int {
         }
         return rc;
     }
-    let physical = base_file_size(inner);
-    match physical {
-        Ok(current) if current >= STREAM_PREFIX as u64 => {}
-        Ok(_) => {
-            let mut nonce = stream_state(state).nonce;
-            if !stream_state(state).prefix_ready {
-                if !random_bytes(inner, &mut nonce) {
-                    return ffi::SQLITE_IOERR_WRITE;
-                }
-                stream_state(state).nonce = nonce;
-            }
-            if let Err(rc) = write_stream_prefix(inner, &nonce) {
+    let physical = match base_file_size(inner) {
+        Ok(size) => size,
+        Err(rc) => return rc,
+    };
+    if physical >= STREAM_PREFIX as u64 {
+        if !stream_state(state).prefix_ready {
+            if let Err(rc) = parse_stream_prefix(inner, state) {
                 return rc;
             }
-            stream_state(state).prefix_ready = true;
         }
-        Err(rc) => return rc,
+    } else {
+        let nonce = match random_nonce(inner) {
+            Ok(nonce) => nonce,
+            Err(rc) => return rc,
+        };
+        if let Err(rc) = write_stream_prefix(inner, &nonce) {
+            return rc;
+        }
+        let stream = stream_state(state);
+        stream.nonce = nonce;
+        stream.prefix_ready = true;
+        stream.written_end = 0;
     }
-    base_truncate(inner, size + STREAM_PREFIX as u64)
+    if let Err(rc) = ensure_stream_key(inner, state) {
+        return rc;
+    }
+    let key = *state.key.as_ref().expect("key set above");
+    let nonce = stream_state(state).nonce;
+    let written = stream_state(state).written_end;
+    if size > written {
+        // Extending: materialize the new range as encrypted zeros so it stays
+        // consistent with the keystream watermark.
+        if let Err(rc) = write_encrypted_zeros(inner, &key, &nonce, written, size) {
+            return rc;
+        }
+    }
+    let rc = base_truncate(inner, size + STREAM_PREFIX as u64);
+    if rc == SQLITE_OK {
+        stream_state(state).written_end = size;
+    }
+    rc
 }
 
 fn file_size_stream(inner: &Inner) -> Result<u64, c_int> {
@@ -932,6 +1174,14 @@ unsafe extern "C" fn enc_close(file: *mut sqlite3_file) -> c_int {
         return SQLITE_OK;
     }
     let enc = file as *mut EncFile;
+    // SAFETY: `enc` was created by `enc_open`; `inner` may already be null if
+    // an earlier failure path cleared it, so check before reconstructing the
+    // box (closing a half-initialized handle must not double free).
+    if unsafe { (*enc).inner.is_null() } {
+        // SAFETY: `enc` is still valid memory owned by SQLite.
+        unsafe { (*enc).base.pMethods = ptr::null() };
+        return SQLITE_OK;
+    }
     // SAFETY: `enc` was created by `enc_open` and is closed exactly once.
     let inner = unsafe { Box::from_raw((*enc).inner) };
     let rc = match inner.base_methods().xClose {
@@ -1095,10 +1345,24 @@ unsafe extern "C" fn enc_file_control(
     if file.is_null() {
         return ffi::SQLITE_IOERR;
     }
-    if op == ffi::SQLITE_FCNTL_RESERVE_BYTES {
+    let enc = file as *mut EncFile;
+    // SAFETY: `inner` is valid until xClose.
+    if unsafe { (*enc).inner.is_null() } {
+        return ffi::SQLITE_IOERR;
+    }
+    let inner = unsafe { &*(*enc).inner };
+    if op == ffi::SQLITE_FCNTL_RESERVE_BYTES && inner.kind == Kind::MainDb {
         if !arg.is_null() {
             // SAFETY: SQLite passes a pointer to int for this opcode.
             unsafe { *(arg as *mut c_int) = RESERVE as c_int };
+        }
+        return SQLITE_OK;
+    }
+    if op == SQLITE_FCNTL_PAGE_SIZE {
+        // The codec is fixed at 4096-byte pages.
+        if !arg.is_null() {
+            // SAFETY: SQLite passes a pointer to int for this opcode.
+            unsafe { *(arg as *mut c_int) = PAGE_SIZE as c_int };
         }
         return SQLITE_OK;
     }
@@ -1108,9 +1372,6 @@ unsafe extern "C" fn enc_file_control(
         // keystream). The hint is advisory, so doing nothing is always safe.
         return SQLITE_OK;
     }
-    let enc = file as *mut EncFile;
-    // SAFETY: `inner` is valid until xClose.
-    let inner = unsafe { &*(*enc).inner };
     match inner.base_methods().xFileControl {
         // SAFETY: valid wrapped file handle; `arg` is forwarded unchanged.
         Some(control) => unsafe { control(inner.base_file, op, arg) },
@@ -1283,7 +1544,19 @@ unsafe extern "C" fn enc_open(
         keyring_insert(&path, source.clone());
         Some(source)
     } else {
-        keyring_lookup(&path).or_else(|| env_key().map(|text| parse_key(&text)))
+        let source = keyring_lookup(&path).or_else(|| env_key().map(|text| parse_key(&text)));
+        // A rollback/sub/super journal belongs to a real database: without its
+        // key we must fail instead of inventing a random one (which would make
+        // recovery restore garbage). Temp files may use an anonymous key.
+        let db_journal = flags
+            & (ffi::SQLITE_OPEN_MAIN_JOURNAL
+                | ffi::SQLITE_OPEN_SUBJOURNAL
+                | ffi::SQLITE_OPEN_SUPER_JOURNAL)
+            != 0;
+        if source.is_none() && db_journal {
+            return ffi::SQLITE_AUTH;
+        }
+        source
     };
 
     // Allocate aligned storage for the wrapped file handle.
