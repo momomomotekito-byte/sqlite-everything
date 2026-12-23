@@ -63,6 +63,9 @@ pub fn register_on(db: &Connection) -> rusqlite::Result<()> {
 }
 
 fn init(db: Connection) -> rusqlite::Result<bool> {
+    // Keep the library loaded after the last connection closes: registered
+    // VFSes would otherwise dangle into unmapped memory on the next load.
+    crate::util::pin_self();
     let flags = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
     db.create_scalar_function("sx_version", 0, flags, |_ctx| Ok(VERSION))?;
     db.create_scalar_function("sx_help", 0, flags, |_ctx| Ok(HELP))?;
