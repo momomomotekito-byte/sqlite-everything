@@ -106,12 +106,16 @@ pub mod html_pro;
 pub mod http_client;
 #[cfg(feature = "id_extra")]
 pub mod id_extra;
+#[cfg(feature = "validate")]
+pub mod identifiers;
 #[cfg(feature = "ids")]
 pub mod ids;
 #[cfg(feature = "ieee754")]
 pub mod ieee754;
 #[cfg(feature = "ipnet")]
 pub mod ipnet;
+#[cfg(feature = "text")]
+pub mod jp_text;
 #[cfg(feature = "json5")]
 pub mod json5;
 #[cfg(feature = "json_extra")]
@@ -128,6 +132,8 @@ pub mod math_big;
 pub mod math_extra;
 #[cfg(feature = "math")]
 pub mod mathf;
+#[cfg(feature = "math")]
+pub mod matrix;
 #[cfg(feature = "money_fmt")]
 pub mod money_fmt;
 #[cfg(feature = "money_i18n")]
@@ -182,6 +188,8 @@ pub mod stats;
 pub mod stats_hist;
 #[cfg(feature = "stats_scalar")]
 pub mod stats_scalar;
+#[cfg(feature = "stats")]
+pub mod stats_tests;
 #[cfg(feature = "string_metrics")]
 pub mod string_metrics;
 #[cfg(feature = "table_functions")]
@@ -212,6 +220,8 @@ pub mod toml_parse;
 pub mod uint64;
 #[cfg(feature = "unicode")]
 pub mod unicode;
+#[cfg(feature = "math")]
+pub mod unit_convert;
 #[cfg(feature = "validate")]
 pub mod validate;
 #[cfg(feature = "validate_extra")]

@@ -1,7 +1,7 @@
 # Function reference
 
 Auto-generated from `sqlite_everything.dll` by `tools/gen_functions_doc.py`.
-Total custom functions: **1058**.
+Total custom functions: **1119**.
 
 ## acronym (1)
 
@@ -87,6 +87,10 @@ Total custom functions: **1058**.
 
 `batch_apply`, `batch_apply_args`, `batch_apply_sep`, `batch_count`, `batch_map_json`, `batch_map_object`, `batch_median`, `batch_ops`, `batch_percentile`, `batch_sort_by`, `batch_stddev`, `batch_supported`, `batch_zip_apply`
 
+## bayes (1)
+
+`bayes_update`
+
 ## bbox (2)
 
 `bbox_contains`, `bbox_of`
@@ -115,9 +119,9 @@ Total custom functions: **1058**.
 
 `binary_decode`, `binary_encode`
 
-## binomial (1)
+## binomial (2)
 
-`binomial`
+`binomial`, `binomial_test`
 
 ## bit (2)
 
@@ -138,6 +142,10 @@ Total custom functions: **1058**.
 ## blob (10)
 
 `blob_concat`, `blob_each`, `blob_from_list`, `blob_get`, `blob_len`, `blob_new`, `blob_push`, `blob_set`, `blob_slice`, `blob_to_list`
+
+## bonferroni (1)
+
+`bonferroni`
 
 ## break (1)
 
@@ -199,6 +207,10 @@ Total custom functions: **1058**.
 
 `checksum_xor`
 
+## chi (1)
+
+`chi_square_test`
+
 ## cidr (8)
 
 `cidr_broadcast`, `cidr_contains`, `cidr_is_subnet`, `cidr_network`, `cidr_overlaps`, `cidr_size`, `cidr_split`, `cidr_to_range`
@@ -259,6 +271,10 @@ Total custom functions: **1058**.
 
 `convert_offset`
 
+## corporate (1)
+
+`corporate_number_valid`
+
 ## corr (1)
 
 `corr`
@@ -310,6 +326,10 @@ Total custom functions: **1058**.
 ## currency (2)
 
 `currency_decimals`, `currency_name`
+
+## dakuten (1)
+
+`dakuten_remove`
 
 ## darken (1)
 
@@ -407,6 +427,10 @@ Total custom functions: **1058**.
 
 `duration_format`, `duration_parse`
 
+## ean13 (1)
+
+`ean13_check_digit`
+
 ## easter (1)
 
 `easter_date`
@@ -451,6 +475,10 @@ Total custom functions: **1058**.
 
 `epoch_day`
 
+## era (1)
+
+`era_to_year`
+
 ## escape (1)
 
 `escape_like`
@@ -470,6 +498,10 @@ Total custom functions: **1058**.
 ## factorial (1)
 
 `factorial`
+
+## fdr (1)
+
+`fdr_bh`
 
 ## fib (1)
 
@@ -543,6 +575,10 @@ Total custom functions: **1058**.
 
 `hamming`, `hamming_hex`, `hamming_text`
 
+## hankaku (2)
+
+`hankaku_kana_to_zenkaku`, `hankaku_to_zenkaku`
+
 ## hash (1)
 
 `hash_rand`
@@ -558,6 +594,10 @@ Total custom functions: **1058**.
 ## hex (5)
 
 `hex_alpha`, `hex_decode`, `hex_encode`, `hex_luminance`, `hex_to_rgb`
+
+## hiragana (1)
+
+`hiragana_to_katakana`
 
 ## histogram (1)
 
@@ -607,21 +647,33 @@ Total custom functions: **1058**.
 
 `i64_to_uint64`
 
+## iban (1)
+
+`iban_check_digits`
+
 ## ieee754 (12)
 
 `ieee754_bits`, `ieee754_exponent`, `ieee754_from_bits`, `ieee754_from_blob`, `ieee754_from_parts`, `ieee754_is_subnormal`, `ieee754_mantissa`, `ieee754_next`, `ieee754_prev`, `ieee754_sign`, `ieee754_to_blob`, `ieee754_ulp`
+
+## imei (1)
+
+`imei_check_digit`
 
 ## indent (1)
 
 `indent_text`
 
+## information (1)
+
+`information_gain`
+
 ## ini (4)
 
 `ini_get`, `ini_keys`, `ini_parse`, `ini_to_json`
 
-## int (2)
+## int (3)
 
-`int_pow`, `int_to_ip`
+`int_pow`, `int_to_ip`, `int_to_kanji_number`
 
 ## ip (6)
 
@@ -647,6 +699,14 @@ Total custom functions: **1058**.
 
 `is_ascii_text`, `is_bic`, `is_business_day`, `is_cjk`, `is_color_hex`, `is_control`, `is_credit_card_number`, `is_domain`, `is_domain_name`, `is_duration_iso8601`, `is_ean13`, `is_email`, `is_email_rfc`, `is_hex`, `is_hex_color`, `is_holiday`, `is_iban`, `is_imei`, `is_ip`, `is_ipv4`, `is_ipv4_cidr`, `is_ipv4_mapped_ipv6`, `is_ipv6`, `is_isbn10`, `is_isbn13`, `is_iso3166_country`, `is_iso639_language`, `is_iso8601`, `is_iso8601_date`, `is_iso8601_datetime`, `is_japanese_phone`, `is_json`, `is_jwt`, `is_leap_year_ts`, `is_mac`, `is_my_number_jp`, `is_port`, `is_postal_code_jp`, `is_pow2`, `is_prime`, `is_rfc3339`, `is_roman`, `is_rtl`, `is_slug`, `is_url`, `is_uuid`, `is_uuid_urn`, `is_vin`, `is_weekend`
 
+## isbn10 (2)
+
+`isbn10_check_digit`, `isbn10_to_13`
+
+## isbn13 (2)
+
+`isbn13_check_digit`, `isbn13_to_10`
+
 ## iso (1)
 
 `iso_week`
@@ -663,6 +723,10 @@ Total custom functions: **1058**.
 
 `jaro`, `jaro_winkler`
 
+## jp (1)
+
+`jp_postal_normalize`
+
 ## json (30)
 
 `json_array_at`, `json_array_len`, `json_deep_merge`, `json_flatten`, `json_format`, `json_get`, `json_has`, `json_keys`, `json_merge`, `json_merge_patch`, `json_patch_apply`, `json_paths`, `json_pointer_escape`, `json_pointer_unescape`, `json_remove_path`, `json_schema_errors`, `json_schema_valid`, `json_set_path`, `json_sort_keys`, `json_sum`, `json_sum_values`, `json_to_bson`, `json_to_cbor`, `json_to_ini`, `json_to_msgpack`, `json_to_yaml`, `json_type_of`, `json_valid_or_null`, `json_values`, `json_walk_paths`
@@ -671,9 +735,29 @@ Total custom functions: **1058**.
 
 `json5_array_len`, `json5_get`, `json5_has_trailing_comma`, `json5_keys`, `json5_parse`, `json5_pretty`, `json5_strip_comments`
 
+## kana (2)
+
+`kana_mora_count`, `kana_row`
+
+## kanji (1)
+
+`kanji_number_to_int`
+
+## katakana (1)
+
+`katakana_to_hiragana`
+
 ## keccak256 (1)
 
 `keccak256`
+
+## kendall (1)
+
+`kendall_tau`
+
+## kmeans (1)
+
+`kmeans_1d`
 
 ## ksuid (1)
 
@@ -707,6 +791,10 @@ Total custom functions: **1058**.
 
 `lighten`
 
+## linear (1)
+
+`linear_regression`
+
 ## list (26)
 
 `list_avg`, `list_contains`, `list_flatten`, `list_geomean`, `list_get`, `list_harmonic`, `list_index`, `list_intersect`, `list_len`, `list_mad`, `list_max`, `list_mean`, `list_median`, `list_min`, `list_mode`, `list_outliers`, `list_quantile`, `list_reverse`, `list_rms`, `list_slice`, `list_sort`, `list_stddev`, `list_sum`, `list_sum_squares`, `list_unique`, `list_variance`
@@ -738,6 +826,14 @@ Total custom functions: **1058**.
 ## make (2)
 
 `make_date`, `make_timestamp`
+
+## mann (1)
+
+`mann_whitney_u`
+
+## mat (14)
+
+`mat_add`, `mat_det`, `mat_identity`, `mat_inverse`, `mat_mul`, `mat_norm`, `mat_outer`, `mat_pow`, `mat_rank`, `mat_scale`, `mat_shape`, `mat_solve`, `mat_trace`, `mat_transpose`
 
 ## md (12)
 
@@ -799,6 +895,10 @@ Total custom functions: **1058**.
 
 `murmur3_32`
 
+## mutual (1)
+
+`mutual_information`
+
 ## nanoid (1)
 
 `nanoid`
@@ -806,6 +906,10 @@ Total custom functions: **1058**.
 ## next (4)
 
 `next_business_day`, `next_holiday`, `next_n_business_days`, `next_pow2`
+
+## normal (3)
+
+`normal_cdf`, `normal_pdf`, `normal_quantile`
 
 ## normalize (4)
 
@@ -1119,6 +1223,10 @@ Total custom functions: **1058**.
 
 `sparkline`
 
+## spearman (1)
+
+`spearman_r`
+
 ## spell (2)
 
 `spell_score`, `spell_suggest`
@@ -1171,6 +1279,10 @@ Total custom functions: **1058**.
 
 `syllable_count`
 
+## t (2)
+
+`t_test_one_sample`, `t_test_two_sample`
+
 ## table (1)
 
 `table_render`
@@ -1199,9 +1311,9 @@ Total custom functions: **1058**.
 
 `title_case`
 
-## to (8)
+## to (9)
 
-`to_base`, `to_codepoints`, `to_fullwidth`, `to_halfwidth`, `to_millis`, `to_roman`, `to_seconds`, `to_timestamp`
+`to_base`, `to_codepoints`, `to_fullwidth`, `to_halfwidth`, `to_millis`, `to_romaji`, `to_roman`, `to_seconds`, `to_timestamp`
 
 ## token (1)
 
@@ -1259,9 +1371,17 @@ Total custom functions: **1058**.
 
 `unique_ratio`
 
+## unit (5)
+
+`unit_convert`, `unit_convertible`, `unit_factor`, `unit_kind`, `unit_list`
+
 ## unquote (1)
 
 `unquote_text`
+
+## upca (2)
+
+`upca_check_digit`, `upca_valid`
 
 ## url (14)
 
@@ -1294,6 +1414,10 @@ Total custom functions: **1058**.
 ## vec (26)
 
 `vec_add`, `vec_binary_hamming`, `vec_binary_pack`, `vec_center`, `vec_cosine`, `vec_covariance`, `vec_dim`, `vec_dot`, `vec_f32_decode`, `vec_f32_dot`, `vec_f32_encode`, `vec_int8_decode`, `vec_int8_dot`, `vec_int8_encode`, `vec_int8_l2`, `vec_l2`, `vec_manhattan`, `vec_metric`, `vec_norm`, `vec_normalize`, `vec_pearson`, `vec_quantize`, `vec_scale`, `vec_sub`, `vec_topk`, `vec_topk_l2`
+
+## vin (1)
+
+`vin_check_digit`
 
 ## vincenty (1)
 
@@ -1359,9 +1483,17 @@ Total custom functions: **1058**.
 
 `yaml_array_len`, `yaml_get`, `yaml_keys`, `yaml_scalar_type`, `yaml_to_json`
 
+## year (1)
+
+`year_to_era`
+
 ## z85 (2)
 
 `z85_decode`, `z85_encode`
+
+## zenkaku (1)
+
+`zenkaku_to_hankaku`
 
 ## zero (1)
 

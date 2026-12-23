@@ -71,6 +71,8 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     db.create_scalar_function("sx_help", 0, flags, |_ctx| Ok(HELP))?;
     #[cfg(feature = "text")]
     modules::text::register(&db)?;
+    #[cfg(feature = "text")]
+    modules::jp_text::register(&db)?;
     #[cfg(feature = "crypto")]
     modules::crypto::register(&db)?;
     #[cfg(feature = "time")]
@@ -81,6 +83,8 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     modules::geo::register(&db)?;
     #[cfg(feature = "stats")]
     modules::stats::register(&db)?;
+    #[cfg(feature = "stats")]
+    modules::stats_tests::register(&db)?;
     #[cfg(feature = "ids")]
     modules::ids::register(&db)?;
     #[cfg(feature = "json")]
@@ -115,6 +119,10 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     modules::markdown_text::register(&db)?;
     #[cfg(feature = "math_extra")]
     modules::math_extra::register(&db)?;
+    #[cfg(feature = "math")]
+    modules::matrix::register(&db)?;
+    #[cfg(feature = "math")]
+    modules::unit_convert::register(&db)?;
     #[cfg(feature = "random_extra")]
     modules::random_extra::register(&db)?;
     #[cfg(feature = "string_metrics")]
@@ -267,6 +275,8 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     modules::original_text::register(&db)?;
     #[cfg(feature = "validate_more")]
     modules::validate_more::register(&db)?;
+    #[cfg(feature = "validate")]
+    modules::identifiers::register(&db)?;
     #[cfg(feature = "stat_rank")]
     modules::stat_rank::register(&db)?;
     #[cfg(feature = "graph")]

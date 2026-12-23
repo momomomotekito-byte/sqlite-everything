@@ -270,5 +270,249 @@
   "xxh64_agg": {
     "desc": "Aggregate form of xxh64: hashes the concatenation of every non-NULL argument in the group and returns an 8-byte big-endian BLOB, or NULL when the group has only NULLs.",
     "example": "select hex(xxh64_agg(x)) from (select 'a' x union all select 'bc') -- 44BC2CF5AD770999"
+  },
+  "unit_convert": {
+    "desc": "Converts a numeric value between units of the same kind (length, mass, temperature, area, volume, speed, pressure, energy, power, data, angle, time), case-insensitively. Temperature uses an affine conversion; unknown or incompatible units yield NULL.",
+    "example": "select unit_convert(1, 'km', 'm') -- 1000.0"
+  },
+  "unit_convertible": {
+    "desc": "Returns 1 when the two unit names are both known and belong to the same kind, 0 otherwise.",
+    "example": "select unit_convertible('m', 'ft') -- 1"
+  },
+  "unit_kind": {
+    "desc": "Returns the kind of a unit name ('length', 'mass', 'temperature', 'area', 'volume', 'speed', 'pressure', 'energy', 'power', 'data', 'angle' or 'time'), or NULL when it is unknown.",
+    "example": "select unit_kind('ft') -- length"
+  },
+  "unit_factor": {
+    "desc": "Returns the multiplicative factor between two units of the same proportional kind (value * factor). NULL for unknown or incompatible units and for temperatures, which are affine.",
+    "example": "select unit_factor('km', 'm') -- 1000.0"
+  },
+  "unit_list": {
+    "desc": "Returns a JSON array with every supported unit name of the given kind, or NULL when the kind is unknown.",
+    "example": "select json_array_length(unit_list('length')) -- 10"
+  },
+  "isbn10_check_digit": {
+    "desc": "Returns the ISBN-10 check character (0-9 or X) for the first 9 digits, or NULL when the argument is not exactly 9 digits.",
+    "example": "select isbn10_check_digit('030640615') -- 2"
+  },
+  "isbn13_check_digit": {
+    "desc": "Returns the EAN-13 check digit for the first 12 digits, or NULL when the argument is not exactly 12 digits.",
+    "example": "select isbn13_check_digit('978030640615') -- 7"
+  },
+  "isbn10_to_13": {
+    "desc": "Converts a valid ISBN-10 to the equivalent 978-prefixed ISBN-13, or NULL when the input is not a valid ISBN-10.",
+    "example": "select isbn10_to_13('0306406152') -- 9780306406157"
+  },
+  "isbn13_to_10": {
+    "desc": "Converts a 978-prefixed ISBN-13 to ISBN-10, or NULL when the input is invalid or starts with 979 (which has no ISBN-10 form).",
+    "example": "select isbn13_to_10('9780306406157') -- 0306406152"
+  },
+  "ean13_check_digit": {
+    "desc": "Returns the EAN-13 check digit for the first 12 digits, or NULL when the argument is not exactly 12 digits.",
+    "example": "select ean13_check_digit('400638133393') -- 1"
+  },
+  "upca_check_digit": {
+    "desc": "Returns the UPC-A check digit for the first 11 digits, or NULL when the argument is not exactly 11 digits.",
+    "example": "select upca_check_digit('03600029145') -- 2"
+  },
+  "upca_valid": {
+    "desc": "Returns 1 when the argument is a valid 12-digit UPC-A code (check digit included), 0 otherwise. Separators are ignored.",
+    "example": "select upca_valid('036000291452') -- 1"
+  },
+  "imei_check_digit": {
+    "desc": "Returns the Luhn check digit for the first 14 digits of an IMEI, or NULL when the argument is not exactly 14 digits.",
+    "example": "select imei_check_digit('49015420323751') -- 8"
+  },
+  "vin_check_digit": {
+    "desc": "Returns the ISO 3779 check character (9th position) of a 17-character VIN, or NULL when the VIN is malformed or contains I, O or Q.",
+    "example": "select vin_check_digit('1M8GDM9AXKP042788') -- X"
+  },
+  "iban_check_digits": {
+    "desc": "Computes the two MOD-97 check digits for an IBAN given with its country code and BBAN (check digits may be placeholders). Returns NULL when the input is too short or contains invalid characters.",
+    "example": "select iban_check_digits('DE89370400440532013000') -- 89"
+  },
+  "corporate_number_valid": {
+    "desc": "Returns 1 when the argument is a valid 13-digit Japanese corporate number (国税庁 check digit), 0 otherwise.",
+    "example": "select corporate_number_valid('7000012050002') -- 1"
+  },
+  "jp_postal_normalize": {
+    "desc": "Normalises a Japanese postal code to seven digits by removing ASCII and Unicode dashes and spaces, or returns NULL when it does not contain exactly seven digits.",
+    "example": "select jp_postal_normalize('123-4567') -- 1234567"
+  },
+  "hiragana_to_katakana": {
+    "desc": "Converts hiragana characters to katakana, leaving long-vowel marks and punctuation unchanged.",
+    "example": "select hiragana_to_katakana('あいう') -- アイウ"
+  },
+  "katakana_to_hiragana": {
+    "desc": "Converts katakana characters to hiragana.",
+    "example": "select katakana_to_hiragana('カタカナ') -- かたかな"
+  },
+  "zenkaku_to_hankaku": {
+    "desc": "Converts full-width ASCII, the full-width space and full-width katakana to their half-width forms.",
+    "example": "select zenkaku_to_hankaku('ＡＢＣ') -- ABC"
+  },
+  "hankaku_to_zenkaku": {
+    "desc": "Converts half-width ASCII, the half-width space and half-width katakana (with dakuten composition) to full-width forms.",
+    "example": "select hankaku_to_zenkaku('ABC') -- ＡＢＣ"
+  },
+  "hankaku_kana_to_zenkaku": {
+    "desc": "Converts half-width katakana to full-width katakana, composing voiced and semi-voiced sound marks (ｶﾞ to ガ); ASCII is left unchanged.",
+    "example": "select hankaku_kana_to_zenkaku('ｶﾞﾊﾟ') -- ガパ"
+  },
+  "to_romaji": {
+    "desc": "Transliterates hiragana and katakana to Hepburn-style romaji, handling digraphs (しゃ = sha), the small tsu (っ doubles the next consonant), the long-vowel mark and syllabic n (n' before a vowel or y). Unmapped characters are kept.",
+    "example": "select to_romaji('しゃしん') -- shashin"
+  },
+  "kanji_number_to_int": {
+    "desc": "Parses a Japanese numeral written with kanji digits (一..九, 十, 百, 千, 万, 億, 兆, 大字, 廿, 卅), optionally mixed with ASCII digits, into an INTEGER. NULL when the text is not a valid numeral.",
+    "example": "select kanji_number_to_int('一万二千三百四十五') -- 12345"
+  },
+  "int_to_kanji_number": {
+    "desc": "Formats an integer as a Japanese kanji numeral (0 is 零, 10 is 十, 12345 is 一万二千三百四十五); negative values get an ASCII minus sign.",
+    "example": "select int_to_kanji_number(10) -- 十"
+  },
+  "era_to_year": {
+    "desc": "Returns the Gregorian year for a Japanese era name and its 1-based year (令和=2018+year, 平成=1988+year, 昭和=1925+year, 大正=1911+year, 明治=1867+year), or NULL for an unknown era.",
+    "example": "select era_to_year('令和', 3) -- 2021"
+  },
+  "year_to_era": {
+    "desc": "Returns the Japanese era name and year for a Gregorian year (approximate at era boundaries because no date is given), or NULL before 1868.",
+    "example": "select year_to_era(1989) -- 平成1"
+  },
+  "kana_row": {
+    "desc": "Returns the gojuon row of a single kana character ('あ行' .. 'わ行'), mapping voiced, semi-voiced, small and long-vowel forms to their base row. NULL for non-kana.",
+    "example": "select kana_row('ガ') -- か行"
+  },
+  "dakuten_remove": {
+    "desc": "Removes the voiced and semi-voiced sound marks from kana (が to か, ぱ to は, ヴ to ウ), leaving other characters unchanged.",
+    "example": "select dakuten_remove('がぱ') -- かは"
+  },
+  "kana_mora_count": {
+    "desc": "Counts morae: a small ya/yu/yo combines with the preceding kana, while っ, ん and the long-vowel mark each count as one.",
+    "example": "select kana_mora_count('きょう') -- 2"
+  },
+  "normal_pdf": {
+    "desc": "Normal probability density at x for mean mu and standard deviation sigma; NULL when sigma <= 0.",
+    "example": "select round(normal_pdf(0, 0, 1), 3) -- 0.399"
+  },
+  "normal_cdf": {
+    "desc": "Normal cumulative probability at x for mean mu and standard deviation sigma (erf approximation); NULL when sigma <= 0.",
+    "example": "select normal_cdf(0, 0, 1) -- 0.5"
+  },
+  "normal_quantile": {
+    "desc": "Standard-normal quantile (inverse CDF) for p in (0,1), using the Acklam rational approximation with a Halley refinement; NULL outside that range.",
+    "example": "select round(normal_quantile(0.975), 3) -- 1.96"
+  },
+  "t_test_one_sample": {
+    "desc": "One-sample two-sided Student t test of a JSON array against a hypothesised mean, returning JSON {t, df, p}. NULL for fewer than two values or zero variance.",
+    "example": "select json_extract(t_test_one_sample('[1,2,3,4,5]', 3), '$.df') = 4 -- 1"
+  },
+  "t_test_two_sample": {
+    "desc": "Welch two-sided t test for the means of two JSON arrays, returning JSON {t, df, p}. NULL when either sample has fewer than two values or a zero variance.",
+    "example": "select instr(t_test_two_sample('[1,2,3]', '[4,5,6]'), 'p') > 0 -- 1"
+  },
+  "chi_square_test": {
+    "desc": "Chi-square goodness-of-fit test of a JSON array of counts against equal expected counts, returning JSON {chi2, df, p}. NULL for an empty array or a zero total.",
+    "example": "select json_extract(chi_square_test('[10,10,10]'), '$.df') = 2 -- 1"
+  },
+  "spearman_r": {
+    "desc": "Spearman rank correlation of two equal-length JSON arrays (average ranks for ties, Pearson on the ranks); NULL when fewer than three pairs or a zero rank variance.",
+    "example": "select spearman_r('[1,2,3,4]', '[10,20,30,40]') -- 1.0"
+  },
+  "kendall_tau": {
+    "desc": "Kendall tau-b rank correlation of two equal-length JSON arrays, correcting for ties; NULL for fewer than two pairs or no variation.",
+    "example": "select kendall_tau('[1,2,3,4]', '[10,20,30,40]') -- 1.0"
+  },
+  "mann_whitney_u": {
+    "desc": "Mann-Whitney U test for two JSON arrays with a normal approximation, tie correction and continuity correction, returning JSON {u, p}. NULL when either sample is empty.",
+    "example": "select json_extract(mann_whitney_u('[1,2,3]', '[4,5,6]'), '$.u') = 0 -- 1"
+  },
+  "kmeans_1d": {
+    "desc": "Deterministic one-dimensional k-means over a JSON array, returning JSON {centroids, labels, inertia}. Empty clusters are re-seeded at the farthest point; NULL for an empty array or k < 1.",
+    "example": "select json_array_length(json_extract(kmeans_1d('[1,1.1,10,10.1]', 2, 10), '$.labels')) -- 4"
+  },
+  "linear_regression": {
+    "desc": "Least-squares simple linear regression of y on x from two equal-length JSON arrays, returning JSON {slope, intercept, r2}. NULL for fewer than two points or a zero x variance.",
+    "example": "select json_extract(linear_regression('[1,2,3,4]', '[2,4,6,8]'), '$.slope') = 2 -- 1"
+  },
+  "mutual_information": {
+    "desc": "Mutual information in nats between two equal-length JSON arrays after equal-width binning into the given number of bins. NULL for mismatched lengths or invalid bins.",
+    "example": "select round(mutual_information('[1,2,3,4]', '[1,2,3,4]', 4), 6) -- 1.386294"
+  },
+  "information_gain": {
+    "desc": "Information gain in nats of Y given X (entropy of Y minus the conditional entropy of Y given X) from two equal-length JSON arrays binned into the given number of bins.",
+    "example": "select round(information_gain('[1,2,3,4]', '[1,2,3,4]', 4), 6) -- 1.386294"
+  },
+  "bayes_update": {
+    "desc": "Posterior probability from a prior, a test sensitivity and a false-positive rate: prior*sens / (prior*sens + (1-prior)*fp). NULL when the denominator is zero.",
+    "example": "select round(bayes_update(0.01, 0.99, 0.05), 6) -- 0.166667"
+  },
+  "binomial_test": {
+    "desc": "Two-sided exact binomial test p-value for the observed number of successes out of trials under probability p (sum of both tails at most as extreme as the observed count, capped at 1). NULL for invalid counts.",
+    "example": "select binomial_test(5, 10, 0.5) -- 1.0"
+  },
+  "fdr_bh": {
+    "desc": "Benjamini-Hochberg adjusted p-values of a JSON array, returned as a JSON array in the original order with monotonicity enforced. NULL when the input is invalid.",
+    "example": "select json_extract(fdr_bh('[0.01,0.04,0.03]'), '$[0]') = 0.03 -- 1"
+  },
+  "bonferroni": {
+    "desc": "Bonferroni-adjusted p-values (min(1, p*m)) of a JSON array, returned as a JSON array in the original order.",
+    "example": "select json_extract(bonferroni('[0.01,0.5,0.2]'), '$[1]') = 1.0 -- 1"
+  },
+  "mat_mul": {
+    "desc": "Matrix product of two JSON 2-D arrays; NULL when the dimensions do not match.",
+    "example": "select mat_mul('[[1,2],[3,4]]', '[[5,6],[7,8]]') -- [[19,22],[43,50]]"
+  },
+  "mat_add": {
+    "desc": "Element-wise sum of two equal-shaped JSON matrices; NULL on a shape mismatch.",
+    "example": "select mat_add('[[1,2]]', '[[3,4]]') -- [[4,6]]"
+  },
+  "mat_scale": {
+    "desc": "Multiplies every element of a JSON matrix by a scalar.",
+    "example": "select mat_scale('[[1,2]]', 2) -- [[2,4]]"
+  },
+  "mat_transpose": {
+    "desc": "Transpose of a JSON matrix.",
+    "example": "select mat_transpose('[[1,2]]') -- [[1],[2]]"
+  },
+  "mat_trace": {
+    "desc": "Sum of the diagonal of a square JSON matrix; NULL when it is not square.",
+    "example": "select mat_trace('[[1,2],[3,4]]') -- 5.0"
+  },
+  "mat_det": {
+    "desc": "Determinant of a square JSON matrix by Gaussian elimination with partial pivoting; NULL when it is not square.",
+    "example": "select mat_det('[[1,2],[3,4]]') -- -2.0"
+  },
+  "mat_inverse": {
+    "desc": "Inverse of a square JSON matrix by Gauss-Jordan elimination; NULL when the matrix is singular or not square.",
+    "example": "select mat_inverse('[[1,0],[0,1]]') -- [[1,0],[0,1]]"
+  },
+  "mat_solve": {
+    "desc": "Solves A x = b for a square matrix A (JSON 2-D array) and vector b (JSON array) with partial pivoting, returning the solution vector as JSON; NULL when A is singular.",
+    "example": "select mat_solve('[[2,1],[1,3]]', '[5,10]') -- [1,3]"
+  },
+  "mat_rank": {
+    "desc": "Numerical rank of a JSON matrix by Gaussian elimination with a tolerance of 1e-9 times the largest magnitude.",
+    "example": "select mat_rank('[[1,2],[2,4]]') -- 1"
+  },
+  "mat_identity": {
+    "desc": "The n-by-n identity matrix as JSON for 0 <= n <= 1000.",
+    "example": "select mat_identity(2) -- [[1,0],[0,1]]"
+  },
+  "mat_outer": {
+    "desc": "Outer product of two JSON vectors as a 2-D JSON matrix.",
+    "example": "select mat_outer('[1,2]', '[3,4]') -- [[3,4],[6,8]]"
+  },
+  "mat_norm": {
+    "desc": "Frobenius norm of a JSON matrix.",
+    "example": "select mat_norm('[[3,4]]') -- 5.0"
+  },
+  "mat_pow": {
+    "desc": "Integer power of a square JSON matrix by repeated squaring (k = 0 is the identity, negative k uses the inverse); NULL when the matrix is not square or singular for a negative exponent.",
+    "example": "select mat_pow('[[1,1],[0,1]]', 3) -- [[1,3],[0,1]]"
+  },
+  "mat_shape": {
+    "desc": "Dimensions of a JSON matrix as 'rows x cols' (for example '2x3'), or NULL when it is not a rectangular numeric array.",
+    "example": "select mat_shape('[[1,2,3],[4,5,6]]') -- 2x3"
   }
 }

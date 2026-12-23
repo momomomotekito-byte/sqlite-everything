@@ -16,7 +16,7 @@ $Suites = @(
     "test_geo.py", "test_ids.py", "test_json.py", "test_math.py", "test_net.py",
     "test_stats.py", "test_text.py", "test_time.py", "hnsw_storage.py",
     "col_store_vtab.py", "vector_vtab.py", "vector_scan.py", "ser_fmt_vectors.py",
-    "sqlean_text.py", "sqlean_time.py", "sqlean_stats.py", "sqlean_hash.py", "sqlean_misc.py", "bson_codec.py", "bencode.py", "text_segment.py", "catalog.py", "json_schema.py", "redact.py", "original_codec.py", "original_text.py", "comp_vfs.py", "enc_crypto.py", "enc_advanced.py", "enc_vfs.py",
+    "sqlean_text.py", "sqlean_time.py", "sqlean_stats.py", "sqlean_hash.py", "sqlean_misc.py", "bson_codec.py", "bencode.py", "text_segment.py", "catalog.py", "json_schema.py", "redact.py", "original_codec.py", "original_text.py", "advanced_modules.py", "comp_vfs.py", "enc_crypto.py", "enc_advanced.py", "enc_vfs.py",
     "api_stability.py", "cross_validation.py", "determinism.py", "crash_recovery.py", "soak.py",
     "verify_doc_examples.py"
 )
