@@ -1,7 +1,7 @@
 # Function reference
 
 Auto-generated from `sqlite_everything.dll` by `tools/gen_functions_doc.py`.
-Total custom functions: **1031**.
+Total custom functions: **1044**.
 
 ## acronym (1)
 
@@ -78,6 +78,10 @@ Total custom functions: **1031**.
 ## base64url (2)
 
 `base64url_decode`, `base64url_encode`
+
+## base91 (2)
+
+`base91_decode`, `base91_encode`
 
 ## batch (13)
 
@@ -223,9 +227,9 @@ Total custom functions: **1031**.
 
 `collatz_steps`
 
-## color (1)
+## color (2)
 
-`color_distance`
+`color_blind_simulate`, `color_distance`
 
 ## colorize (1)
 
@@ -291,9 +295,9 @@ Total custom functions: **1031**.
 
 `crypto_blake3_agg`, `crypto_md5_agg`, `crypto_sha1_agg`, `crypto_sha256_agg`, `crypto_sha384_agg`, `crypto_sha512_agg`, `crypto_xxh32`, `crypto_xxh32_agg`, `crypto_xxh3_128`, `crypto_xxh3_128_agg`, `crypto_xxh3_64`, `crypto_xxh3_64_agg`, `crypto_xxh64`, `crypto_xxh64_agg`
 
-## csv (19)
+## csv (20)
 
-`csv_append_row`, `csv_column`, `csv_columns_count`, `csv_detect_delimiter`, `csv_escape`, `csv_field`, `csv_file_column_names`, `csv_header_index`, `csv_normalize`, `csv_parse_line`, `csv_quote_all`, `csv_row_count`, `csv_select_columns`, `csv_to_json`, `csv_to_json_array`, `csv_transpose`, `csv_write_row`, `csv_write_rows`, `csv_write_table`
+`csv_append_row`, `csv_column`, `csv_columns_count`, `csv_detect_delimiter`, `csv_escape`, `csv_field`, `csv_file_column_names`, `csv_header_index`, `csv_normalize`, `csv_parse_line`, `csv_quote_all`, `csv_row_count`, `csv_select_columns`, `csv_to_json`, `csv_to_json_array`, `csv_to_sql`, `csv_transpose`, `csv_write_row`, `csv_write_rows`, `csv_write_table`
 
 ## cuid2 (1)
 
@@ -362,6 +366,10 @@ Total custom functions: **1031**.
 ## diff (5)
 
 `diff_apply_reverse`, `diff_chars`, `diff_summary`, `diff_unified`, `diff_words`
+
+## diff3 (1)
+
+`diff3_merge`
 
 ## digit (1)
 
@@ -539,6 +547,10 @@ Total custom functions: **1031**.
 
 `hash_rand`
 
+## hashids (2)
+
+`hashids_decode`, `hashids_encode`
+
 ## haversine (2)
 
 `haversine`, `haversine_km`
@@ -611,9 +623,9 @@ Total custom functions: **1031**.
 
 `int_pow`, `int_to_ip`
 
-## ip (5)
+## ip (6)
 
-`ip_in_range`, `ip_is_loopback`, `ip_is_private`, `ip_to_int`, `ip_version`
+`ip_in_range`, `ip_is_loopback`, `ip_is_private`, `ip_to_cidr_merge`, `ip_to_int`, `ip_version`
 
 ## iphost (1)
 
@@ -746,6 +758,10 @@ Total custom functions: **1031**.
 ## midpoint (1)
 
 `midpoint`
+
+## mime (1)
+
+`mime_type`
 
 ## minhash (1)
 
@@ -902,6 +918,10 @@ Total custom functions: **1031**.
 ## progress (1)
 
 `progress_bar`
+
+## punycode (2)
+
+`punycode_decode`, `punycode_encode`
 
 ## qsketch (9)
 
@@ -1107,9 +1127,9 @@ Total custom functions: **1031**.
 
 `split_part`
 
-## sql (11)
+## sql (12)
 
-`sql_alias_list`, `sql_compact`, `sql_cte_names`, `sql_has_ddl`, `sql_ident_quote`, `sql_indent`, `sql_keyword_count`, `sql_placeholder_count`, `sql_split_statements`, `sql_strip_comments`, `sql_table_names`
+`sql_alias_list`, `sql_compact`, `sql_cte_names`, `sql_has_ddl`, `sql_ident_quote`, `sql_indent`, `sql_keyword_count`, `sql_lint`, `sql_placeholder_count`, `sql_split_statements`, `sql_strip_comments`, `sql_table_names`
 
 ## sql2 (11)
 
@@ -1246,6 +1266,10 @@ Total custom functions: **1031**.
 ## url (14)
 
 `url_decode`, `url_encode`, `url_fragment`, `url_host`, `url_is_absolute`, `url_is_relative`, `url_join`, `url_normalize`, `url_origin`, `url_path`, `url_port`, `url_query`, `url_scheme`, `url_strip_fragment`
+
+## utf8 (1)
+
+`utf8_sanitize`
 
 ## uuid (4)
 

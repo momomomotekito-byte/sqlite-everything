@@ -32,6 +32,10 @@ pub mod catalog;
 pub mod json_schema;
 #[cfg(feature = "redact")]
 pub mod redact;
+#[cfg(feature = "original_extra")]
+pub mod original_codec;
+#[cfg(feature = "original_extra")]
+pub mod original_text;
 #[cfg(feature = "collations")]
 pub mod collations;
 #[cfg(feature = "color")]

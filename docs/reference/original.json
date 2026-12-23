@@ -1,0 +1,15 @@
+{
+  "punycode_encode": {"desc": "RFC 3492 Punycode encoding of a text (the `xn--` part of an IDN).", "example": "select punycode_encode('münchen') -- mnchen-3ya"},
+  "punycode_decode": {"desc": "RFC 3492 Punycode decoding; malformed input, overflow or out-of-range code points are an error.", "example": "select punycode_decode('mnchen-3ya') -- münchen"},
+  "hashids_encode": {"desc": "Hashids encoding of a comma-separated list of non-negative integers with a salt and an optional minimum length.", "example": "select hashids_encode('1,2,3', 'salt') -- JWiouV"},
+  "hashids_decode": {"desc": "Reverses `hashids_encode`; an id that does not decode to the salted sequence yields an empty string.", "example": "select hashids_decode('JWiouV', 'salt') -- 1,2,3"},
+  "base91_encode": {"desc": "basE91 encoding of TEXT or BLOB data (about 1.23 bytes per character).", "example": "select base91_encode('hello') -- TPwJh>A"},
+  "base91_decode": {"desc": "basE91 decoding; returns TEXT when the bytes are UTF-8, BLOB otherwise.", "example": "select base91_decode('TPwJh>A') -- hello"},
+  "utf8_sanitize": {"desc": "Returns TEXT with every invalid UTF-8 sequence replaced by U+FFFD (one per maximal invalid subpart); accepts TEXT or BLOB.", "example": "select utf8_sanitize(x'61ff62') = 'a' || char(65533) || 'b' -- 1"},
+  "mime_type": {"desc": "MIME type from a file extension (case-insensitive), `application/octet-stream` when unknown.", "example": "select mime_type('a.json') -- application/json"},
+  "ip_to_cidr_merge": {"desc": "Merges a comma/pipe separated list of CIDR blocks or addresses into the smallest covering set per address family, joined by `|`.", "example": "select ip_to_cidr_merge('192.168.0.0/24,192.168.1.0/24') -- 192.168.0.0/23"},
+  "csv_to_sql": {"desc": "Turns CSV text (header row first) into CREATE TABLE plus INSERT statements; column types are inferred and empty cells become NULL.", "example": "select instr(csv_to_sql('a,b' || char(10) || '1,2', 't'), 'INSERT INTO') > 0 -- 1"},
+  "sql_lint": {"desc": "Heuristic SQL lint as a JSON array of `{rule, message, offset}`: SELECT *, `= NULL`, UPDATE/DELETE without WHERE, leading-% LIKE, `OR 1=1`, implicit comma joins.", "example": "select instr(sql_lint('select * from t where a = NULL'), 'select_star') > 0 -- 1"},
+  "diff3_merge": {"desc": "Line-based three-way merge of ours/base/theirs; NULL when both sides changed the same region differently (inputs over 2000 lines are refused).", "example": "select diff3_merge('A2', 'A', 'A') -- A2"},
+  "color_blind_simulate": {"desc": "Simulates protanopia, deuteranopia or tritanopia (Machado et al. 2009 matrices, full severity) for a #RRGGBB colour and returns the #RRGGBB result.", "example": "select color_blind_simulate('#FF0000', 'protanopia') -- #6D5F00"}
+}

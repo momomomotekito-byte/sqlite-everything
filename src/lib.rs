@@ -259,6 +259,10 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     modules::json_schema::register(&db)?;
     #[cfg(feature = "redact")]
     modules::redact::register(&db)?;
+    #[cfg(feature = "original_extra")]
+    modules::original_codec::register(&db)?;
+    #[cfg(feature = "original_extra")]
+    modules::original_text::register(&db)?;
     #[cfg(feature = "validate_more")]
     modules::validate_more::register(&db)?;
     #[cfg(feature = "stat_rank")]
