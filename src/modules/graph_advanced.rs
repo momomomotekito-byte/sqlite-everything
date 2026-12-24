@@ -580,32 +580,52 @@ fn floyd_warshall(n: usize, edges: &str) -> Option<String> {
         return None;
     }
     let edges = parse_weighted(n, edges)?;
-    let mut dist = vec![vec![f64::INFINITY; n]; n];
-    for (i, row) in dist.iter_mut().enumerate() {
-        row[i] = 0.0;
+    // Flat n*n matrix: one allocation instead of n, and a contiguous inner loop.
+    let mut dist = vec![f64::INFINITY; n * n];
+    for i in 0..n {
+        dist[i * n + i] = 0.0;
     }
     for &(u, v, w) in &edges {
-        if w < dist[u][v] {
-            dist[u][v] = w;
+        let idx = u * n + v;
+        if w < dist[idx] {
+            dist[idx] = w;
         }
     }
 
     for k in 0..n {
-        for i in 0..n {
-            if !dist[i][k].is_finite() {
+        let (head, tail) = dist.split_at_mut(k * n);
+        let (k_row, tail_after) = tail.split_at_mut(n);
+        for row in head
+            .chunks_exact_mut(n)
+            .chain(tail_after.chunks_exact_mut(n))
+        {
+            let dik = row[k];
+            if !dik.is_finite() {
                 continue;
             }
             for j in 0..n {
-                let candidate = dist[i][k] + dist[k][j];
-                if candidate < dist[i][j] {
-                    dist[i][j] = candidate;
+                let candidate = dik + k_row[j];
+                if candidate < row[j] {
+                    row[j] = candidate;
                 }
+            }
+        }
+        // For i == k, the original algorithm reads `dist[k][j]` fresh on each
+        // j, so updates to row k feed back into the sum when dist[k][k] < 0.
+        for j in 0..n {
+            let dik = k_row[k];
+            if !dik.is_finite() {
+                break;
+            }
+            let candidate = dik + k_row[j];
+            if candidate < k_row[j] {
+                k_row[j] = candidate;
             }
         }
     }
 
     let out: Vec<Value> = dist
-        .iter()
+        .chunks_exact(n)
         .map(|row| {
             Value::Array(
                 row.iter()
@@ -898,29 +918,31 @@ fn transitive_closure(n: usize, edges: &str) -> Option<String> {
         return None;
     }
     let edges = parse_pairs(n, edges)?;
-    let mut reach = vec![vec![false; n]; n];
-    for (i, row) in reach.iter_mut().enumerate() {
-        row[i] = true;
+    // Flat n*n bitset stored as bytes: one allocation instead of n, and the
+    // inner loop reads a contiguous row with no bounds checks per element.
+    let mut reach = vec![0u8; n * n];
+    for i in 0..n {
+        reach[i * n + i] = 1;
     }
     for (u, v) in edges {
-        reach[u][v] = true;
+        reach[u * n + v] = 1;
     }
     for k in 0..n {
-        for i in 0..n {
-            if !reach[i][k] {
+        let (head, tail) = reach.split_at_mut(k * n);
+        let (k_row, tail_after) = tail.split_at_mut(n);
+        for row in head
+            .chunks_exact_mut(n)
+            .chain(tail_after.chunks_exact_mut(n))
+        {
+            if row[k] == 0 {
                 continue;
             }
             for j in 0..n {
-                if reach[k][j] {
-                    reach[i][j] = true;
-                }
+                row[j] |= k_row[j];
             }
         }
     }
-    let out: Vec<Vec<u8>> = reach
-        .iter()
-        .map(|row| row.iter().map(|&b| u8::from(b)).collect())
-        .collect();
+    let out: Vec<&[u8]> = reach.chunks_exact(n).collect();
     Some(serde_json::json!(out).to_string())
 }
 

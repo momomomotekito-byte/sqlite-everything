@@ -63,12 +63,12 @@ fn builtin_names(conn: &Connection) -> Result<HashSet<String>> {
 /// That captures core built-ins as well as SQLite's own auto-extensions (FTS,
 /// R-tree, ...), which `builtin = 1` alone does not mark. If the fresh
 /// connection cannot be read, fall back to this connection's built-in names.
-fn baseline_names(conn: &Connection) -> HashSet<String> {
+fn baseline_names(conn: &Connection) -> Cow<'static, HashSet<String>> {
     static BASELINE: OnceLock<Option<HashSet<String>>> = OnceLock::new();
     let cached = BASELINE.get_or_init(|| all_names(&Connection::open_in_memory().ok()?).ok());
     match cached {
-        Some(names) => names.clone(),
-        None => builtin_names(conn).unwrap_or_default(),
+        Some(names) => Cow::Borrowed(names),
+        None => Cow::Owned(builtin_names(conn).unwrap_or_default()),
     }
 }
 
@@ -100,14 +100,28 @@ fn registered_functions(conn: &Connection) -> Result<Vec<FuncRow>> {
 }
 
 /// Registered function names matching a LIKE pattern, sorted.
+///
+/// Uses a name-only query so `sx_find` does not allocate `narg` and `type`
+/// strings for every built-in row it discards.
 fn find_names(conn: &Connection, pattern: &str) -> Result<Vec<String>> {
     let pattern = if pattern.is_empty() { "%" } else { pattern };
-    let mut names: Vec<String> = registered_functions(conn)?
-        .into_iter()
-        .map(|row| row.name)
-        .filter(|name| like_match(pattern, name))
-        .collect();
-    names.sort();
+    let baseline = baseline_names(conn);
+    let mut stmt = conn.prepare("SELECT name FROM pragma_function_list ORDER BY name")?;
+    let mut rows = stmt.query([])?;
+    let mut names: Vec<String> = Vec::new();
+    while let Some(row) = rows.next()? {
+        let name: String = row.get(0)?;
+        if baseline.contains(&name) {
+            continue;
+        }
+        if names.last().is_some_and(|last| *last == name) {
+            continue;
+        }
+        if like_match(pattern, &name) {
+            names.push(name);
+        }
+    }
+    // `ORDER BY name` already gives a sorted, deduplicated result.
     Ok(names)
 }
 
