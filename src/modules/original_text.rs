@@ -451,6 +451,23 @@ const MERGE_MAX_LINES: usize = 2000;
 
 /// Changed regions between `base` and `other`: `(base_start, base_end, lines)`.
 fn diff_hunks(base: &[&str], other: &[&str]) -> Vec<(usize, usize, Vec<String>)> {
+    let (n_full, m_full) = (base.len(), other.len());
+    // Matching prefix/suffix lines cannot be part of any LCS-based hunk;
+    // trimming them shrinks the DP table from O(n*m) to O(delta^2) on
+    // mostly-unchanged inputs without changing the resulting hunks.
+    let mut prefix = 0usize;
+    while prefix < n_full && prefix < m_full && base[prefix] == other[prefix] {
+        prefix += 1;
+    }
+    let mut suffix = 0usize;
+    while suffix < n_full - prefix
+        && suffix < m_full - prefix
+        && base[n_full - 1 - suffix] == other[m_full - 1 - suffix]
+    {
+        suffix += 1;
+    }
+    let base = &base[prefix..n_full - suffix];
+    let other = &other[prefix..m_full - suffix];
     let (n, m) = (base.len(), other.len());
     let mut table = vec![vec![0u32; m + 1]; n + 1];
     for i in (0..n).rev() {
@@ -463,7 +480,7 @@ fn diff_hunks(base: &[&str], other: &[&str]) -> Vec<(usize, usize, Vec<String>)>
         }
     }
     let mut hunks = Vec::new();
-    let (mut i, mut j) = (0, 0);
+    let (mut i, mut j) = (0usize, 0usize);
     let mut current: Option<(usize, usize, Vec<String>)> = None;
     while i < n || j < m {
         if i < n && j < m && base[i] == other[j] {
@@ -473,13 +490,13 @@ fn diff_hunks(base: &[&str], other: &[&str]) -> Vec<(usize, usize, Vec<String>)>
             i += 1;
             j += 1;
         } else if j < m && (i == n || table[i][j + 1] >= table[i + 1][j]) {
-            let hunk = current.get_or_insert((i, i, Vec::new()));
-            hunk.1 = i;
+            let hunk = current.get_or_insert((prefix + i, prefix + i, Vec::new()));
+            hunk.1 = prefix + i;
             hunk.2.push(other[j].to_string());
             j += 1;
         } else {
-            let hunk = current.get_or_insert((i, i, Vec::new()));
-            hunk.1 = i + 1;
+            let hunk = current.get_or_insert((prefix + i, prefix + i, Vec::new()));
+            hunk.1 = prefix + i + 1;
             i += 1;
         }
     }

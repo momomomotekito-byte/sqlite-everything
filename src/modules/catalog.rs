@@ -20,7 +20,7 @@ use rusqlite::vtab::{
 };
 use rusqlite::{ffi, Connection, Result};
 use std::borrow::Cow;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::ffi::{c_int, CStr};
 use std::sync::OnceLock;
@@ -178,6 +178,26 @@ impl AsciiLike {
     }
 }
 
+/// `name -> "name: kind(narg)"` for every function registered by this
+/// extension. Built once on first `sx_help(name)` call so lookups are O(1)
+/// instead of preparing a `pragma_function_list` query on every call.
+static HELP_SIGNATURES: OnceLock<HashMap<String, String>> = OnceLock::new();
+
+fn help_signatures(conn: &Connection) -> Result<&'static HashMap<String, String>> {
+    if let Some(m) = HELP_SIGNATURES.get() {
+        return Ok(m);
+    }
+    let mut map = HashMap::with_capacity(1280);
+    for row in registered_functions(conn)? {
+        map.insert(
+            row.name.clone(),
+            format!("{}: {}({})", row.name, row.kind, row.narg),
+        );
+    }
+    let _ = HELP_SIGNATURES.set(map);
+    Ok(HELP_SIGNATURES.get().unwrap())
+}
+
 /// Cached list of function names registered by this extension, sorted and
 /// deduplicated.
 ///
@@ -270,18 +290,10 @@ pub fn register(db: &Connection) -> Result<()> {
     db.create_scalar_function("sx_help", 1, flags, |ctx| {
         let target: String = ctx.get(0)?;
         let conn = unsafe { ctx.get_connection()? };
-        let baseline = baseline_names(&conn);
-        let mut stmt =
-            conn.prepare("SELECT name, narg, type FROM pragma_function_list WHERE name = ? ORDER BY narg")?;
-        let mut rows = stmt.query([&target])?;
-        if let Some(row) = rows.next()? {
-            let narg: i64 = row.get(1)?;
-            let kind: String = row.get(2)?;
-            if !baseline.contains(&target) {
-                return Ok(format!("{}: {}({})", target, kind, narg));
-            }
-        }
-        Ok(String::new())
+        Ok(help_signatures(&conn)?
+            .get(&target)
+            .cloned()
+            .unwrap_or_default())
     })?;
     db.create_scalar_function("sx_count_functions", 0, flags, |ctx| {
         // SAFETY: same as above: the context is live for this call.
