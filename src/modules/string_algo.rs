@@ -214,44 +214,56 @@ fn boyer_moore_first(haystack: &str, needle: &str) -> i64 {
 // ---------------------------------------------------------------------------
 
 /// 回転ソート法による BWT（最終列のみ、番号なし）。
+///
+/// 全回転の辞書順は `data + data` の接尾辞のうち位置 `< n` のものの辞書順と
+/// 一致する。これを接尾辞配列で一度に求めることで、各比較ごとに長さ `n` の
+/// イテレータを構築する O(n² log n) の回転ソートを回避する。
 fn bwt(text: &str) -> String {
     let data = chars(text);
     let n = data.len();
     if n == 0 {
         return String::new();
     }
-    let mut rotations: Vec<usize> = (0..n).collect();
-    rotations.sort_by(|&a, &b| {
-        (0..n)
-            .map(|k| data[(a + k) % n])
-            .cmp((0..n).map(|k| data[(b + k) % n]))
-    });
-    rotations
-        .iter()
-        .map(|&start| data[(start + n - 1) % n])
-        .collect()
+    let mut doubled = Vec::with_capacity(n * 2);
+    doubled.extend(data.iter().copied().map(u32::from));
+    doubled.extend(data.iter().copied().map(u32::from));
+    let sa = suffix_array_codes(&doubled);
+    let mut out = String::new();
+    for start in sa {
+        if start >= n {
+            continue;
+        }
+        out.push(data[(start + n - 1) % n]);
+    }
+    out
 }
 
 /// BWT の逆変換。回転同値類の代表として辞書順最小の回転を返す。
+///
+/// L を安定ソートした文字列が F 列（最小回転から始まるソート済み回転）
+/// になる。F[r] は `last[order[r]]`、行 r を 1 文字左回転した行は `order[r]`
+/// なので、行 0 から `order` を辿るだけで O(n log n) で最小回転が復元できる。
+/// 行列を毎ラウンド作り直す O(n²) 版と同じ結果を返す。
 fn bwt_inverse(text: &str) -> String {
     let last = chars(text);
     let n = last.len();
     if n == 0 {
         return String::new();
     }
-    // L からソート済み回転行列を 1 列ずつ復元する。
-    let mut rows: Vec<Vec<char>> = vec![Vec::new(); n];
+    let codes: Vec<u32> = last.iter().copied().map(u32::from).collect();
+    // 出現順に L のインデックスをソートすると F 列の文字の並びになる。
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by_key(|&i| codes[i]);
+    // F の行 r の先頭文字は last[order[r]]。行 r を 1 文字左回転した
+    // 行は先頭文字 last[order[r]] で終わる L の行、すなわち order[r] 行。
+    // 行 0（最小回転）から order を辿ると最小回転の文字が順に得られる。
+    let mut out = Vec::with_capacity(n);
+    let mut r = 0usize;
     for _ in 0..n {
-        for (i, row) in rows.iter_mut().enumerate() {
-            row.insert(0, last[i]);
-        }
-        rows.sort();
+        out.push(last[order[r]]);
+        r = order[r];
     }
-    // 行列は辞書順にソート済みなので先頭行が最小回転。
-    rows.into_iter()
-        .next()
-        .map(|row| collect_chars(&row))
-        .unwrap_or_default()
+    collect_chars(&out)
 }
 
 // ---------------------------------------------------------------------------
@@ -259,12 +271,108 @@ fn bwt_inverse(text: &str) -> String {
 // ---------------------------------------------------------------------------
 
 /// 接尾辞配列（文字インデックス、昇順）。
+///
+/// 倍増法＋計数ソートにより O(n log n) で構築する。各接尾辞の比較を
+/// 毎回スライス比較する O(n² log n) 版より、長い入力で大きく高速。
+fn suffix_array_codes(data: &[u32]) -> Vec<usize> {
+    let n = data.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    if n == 1 {
+        return vec![0];
+    }
+    // 初回ランクはコードポイントを昇順に圧縮して 0..=n-1 に収める。
+    let mut initial: Vec<u32> = data.to_vec();
+    initial.sort_unstable();
+    initial.dedup();
+    let mut rank: Vec<usize> = data
+        .iter()
+        .map(|&c| initial.binary_search(&c).unwrap_or(0))
+        .collect();
+    let mut sa: Vec<usize> = (0..n).collect();
+    let mut tmp = vec![0usize; n];
+    let mut cnt = vec![0usize; n + 1];
+
+    let mut step = 1usize;
+    loop {
+        // 下位キー `rank[i + step]` の昇順に並べる（終端は最小 = 0）。
+        // 次に上位キー `rank[i]` で安定ソートすると (rank[i], rank[i+step])
+        // の辞書順になる。
+        counting_sort(
+            &mut sa,
+            &mut tmp,
+            &|i| if i + step < n { rank[i + step] + 1 } else { 0 },
+            n,
+            &mut cnt,
+        );
+        counting_sort(&mut sa, &mut tmp, &|i| rank[i], n, &mut cnt);
+        let mut new_rank = vec![0usize; n];
+        new_rank[sa[0]] = 0;
+        let mut classes = 1usize;
+        for i in 1..n {
+            let cur = key2(&rank, sa[i], step, n);
+            let prev = key2(&rank, sa[i - 1], step, n);
+            if cur != prev {
+                classes += 1;
+            }
+            new_rank[sa[i]] = classes - 1;
+        }
+        rank = new_rank;
+        if classes == n || step >= n {
+            break;
+        }
+        step <<= 1;
+    }
+    sa
+}
+
+/// `(rank[i], rank[i + step])` の組（終端は最小扱い）。
+#[inline]
+fn key2(rank: &[usize], i: usize, step: usize, n: usize) -> (usize, usize) {
+    (rank[i], if i + step < n { rank[i + step] + 1 } else { 0 })
+}
+
+/// キー関数による安定計数ソート（`cnt` は長さ `>= n + 1` の作業領域）。
+fn counting_sort(
+    sa: &mut [usize],
+    tmp: &mut [usize],
+    key: &dyn Fn(usize) -> usize,
+    n: usize,
+    cnt: &mut [usize],
+) {
+    // 下位キーは `rank + 1` なので最大値は n（終端 0 を含む n+1 通り）。
+    cnt[..=n].fill(0);
+    for &i in sa.iter() {
+        cnt[key(i)] += 1;
+    }
+    let mut sum = 0usize;
+    for c in cnt.iter_mut().take(n + 1) {
+        let v = *c;
+        *c = sum;
+        sum += v;
+    }
+    for &i in sa.iter() {
+        let k = key(i);
+        let pos = cnt[k];
+        tmp[pos] = i;
+        cnt[k] += 1;
+    }
+    sa.copy_from_slice(tmp);
+}
+
+/// 接尾辞配列（文字インデックス、昇順）。
 fn suffix_array(text: &str) -> Vec<usize> {
     let data = chars(text);
-    let n = data.len();
-    let mut sa: Vec<usize> = (0..n).collect();
-    sa.sort_by(|&a, &b| data[a..].cmp(&data[b..]));
-    sa
+    // 短い入力ではスライス比較の早期終了が効くため、倍増法の前処理コストを
+    // 回避する。長い入力では O(n log n) の倍増法＋計数ソートを使う。
+    if data.len() <= 128 {
+        let mut sa: Vec<usize> = (0..data.len()).collect();
+        sa.sort_by(|&a, &b| data[a..].cmp(&data[b..]));
+        return sa;
+    }
+    let codes: Vec<u32> = data.into_iter().map(u32::from).collect();
+    suffix_array_codes(&codes)
 }
 
 /// 接尾辞配列の隣接要素間の LCP 長（長さ n-1）。

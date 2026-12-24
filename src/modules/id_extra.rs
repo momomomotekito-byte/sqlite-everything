@@ -8,6 +8,7 @@
 //! are created inside a single clock tick.
 
 use crate::util::{flags, int, s};
+use rusqlite::functions::FunctionFlags;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
@@ -36,12 +37,16 @@ static OBJECTID_COUNTER: AtomicU64 = AtomicU64::new(0);
 static TSID_STATE: Mutex<(u64, u32)> = Mutex::new((0, 0));
 
 pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
-    db.create_scalar_function("ksuid", 0, flags(), |_ctx| Ok(ksuid()))?;
-    db.create_scalar_function("objectid", 1, flags(), |ctx| Ok(objectid(int(ctx, 0)?)))?;
+    // ID generators that embed the current clock or a process-wide counter are
+    // non-deterministic: SQLite must not constant-fold or index them as if the
+    // same arguments always produced the same value.
+    let nd = FunctionFlags::SQLITE_UTF8;
+    db.create_scalar_function("ksuid", 0, nd, |_ctx| Ok(ksuid()))?;
+    db.create_scalar_function("objectid", 1, nd, |ctx| Ok(objectid(int(ctx, 0)?)))?;
     db.create_scalar_function("objectid_timestamp", 1, flags(), |ctx| {
         Ok(objectid_timestamp(&s(ctx, 0)?))
     })?;
-    db.create_scalar_function("snowflake", 2, flags(), |ctx| {
+    db.create_scalar_function("snowflake", 2, nd, |ctx| {
         Ok(snowflake(int(ctx, 0)?, int(ctx, 1)?))
     })?;
     db.create_scalar_function("snowflake_timestamp", 1, flags(), |ctx| {
@@ -54,7 +59,7 @@ pub fn register(db: &rusqlite::Connection) -> rusqlite::Result<()> {
         Ok(snowflake_seq(int(ctx, 0)?))
     })?;
     db.create_scalar_function("cuid2", 1, flags(), |ctx| Ok(cuid2(&s(ctx, 0)?)))?;
-    db.create_scalar_function("tsid", 0, flags(), |_ctx| Ok(tsid()))?;
+    db.create_scalar_function("tsid", 0, nd, |_ctx| Ok(tsid()))?;
     Ok(())
 }
 
