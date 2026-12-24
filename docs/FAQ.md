@@ -3,7 +3,7 @@
 Common questions about `sqlite-everything`, answered from the implementation in
 this repository.
 
-## Why does the extension have 1,220 functions?
+## Why does the extension have 1,223 functions?
 
 `sqlite-everything` is deliberately a bundle, not a single-purpose library: it
 registers scalar functions, aggregates, window aggregates, table-valued
@@ -12,7 +12,7 @@ crypto, time, math, geo, stats, ids, json, path, validate, color, roman, semver,
 finance, ipnet, diff, unicode, ...).
 
 At the time of writing, the generated reference
-[docs/FUNCTIONS.md](FUNCTIONS.md) counts **1,220 registered custom function
+[docs/FUNCTIONS.md](FUNCTIONS.md) counts **1,223 registered custom function
 names**. That file is produced from a built library by
 `tools/gen_functions_doc.py`, so the number is a snapshot and grows as modules
 are added.
@@ -20,7 +20,7 @@ are added.
 The count measures breadth, not depth. Many entries are small helpers or
 variants of the same idea in different modules, and a dedicated extension can
 still implement one family better. If you do not need all of them, build a slim
-extension (next question) - nothing forces you to load 1,220 functions.
+extension (next question) - nothing forces you to load 1,223 functions.
 
 ## How do I build only the features I need?
 

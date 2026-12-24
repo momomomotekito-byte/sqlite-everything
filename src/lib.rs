@@ -277,6 +277,7 @@ fn init(db: Connection) -> rusqlite::Result<bool> {
     modules::bencode::register(&db)?;
     #[cfg(feature = "text_segment")]
     modules::text_segment::register(&db)?;
+    modules::self_heal::register(&db)?;
     #[cfg(feature = "catalog")]
     modules::catalog::register(&db)?;
     #[cfg(feature = "json_schema")]

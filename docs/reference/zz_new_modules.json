@@ -219,6 +219,18 @@
     "desc": "With no arguments, returns a short multi-line summary of the function families this build provides. With one argument, returns a one-line signature 'name: kind(narg)' for that registered function, or '' when it is not part of this extension.",
     "example": "select sx_help('json_get') -- json_get: s(2)"
   },
+  "sx_autoheal": {
+    "desc": "Verified Cascade Repair: repairs damaged text in one pass and returns TEXT (NULL stays NULL). kind is 'auto', 'utf8', 'json', 'base64' or 'newlines'; each repair stage is verified before committing, so unrepairable input is returned unchanged instead of being corrupted.",
+    "example": "select sx_autoheal('{\"a\":1,}', 'json') -- {\"a\":1}"
+  },
+  "sx_autoheal_report": {
+    "desc": "Returns a JSON audit trail for sx_autoheal(value, kind) with the applied repair step names, validity flag and byte lengths before/after.",
+    "example": "select sx_autoheal_report('{\"a\":1,}', 'json') -- {\"kind\":\"json\",\"ok\":true,\"valid\":true,\"steps\":[\"json_strip_trailing_comma\"],\"before\":8,\"after\":7}"
+  },
+  "sx_heal_stats": {
+    "desc": "Returns cumulative per-step repair counters for this connection as JSON, so applications can observe how much damage sx_autoheal has repaired.",
+    "example": "select json_extract(sx_heal_stats(), '$.repaired') -- 0"
+  },
   "translit": {
     "desc": "Transliterates a text value to ASCII using the sqlean fuzzy table, replacing unknown non-ASCII characters with '?'. Returns NULL for NULL or non-text.",
     "example": "select translit('Привет') -- Privet"

@@ -147,6 +147,7 @@ pub mod money_fmt;
 #[cfg(feature = "money_i18n")]
 pub mod money_i18n;
 #[cfg(feature = "net_extra")]
+pub mod self_heal;
 pub mod net_extra;
 #[cfg(feature = "math")]
 pub mod number_theory;

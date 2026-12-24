@@ -9,7 +9,7 @@ the default `full` build (`text_extra`, `crypto_more`, `timezone`,
 functions from `table_functions` and `csv_vtab`.
 
 Every function is registered globally without a prefix, so it is called by its
-plain name. For a name-only index of the whole extension (1,220 functions), see
+plain name. For a name-only index of the whole extension (1,223 functions), see
 [FUNCTIONS.md](FUNCTIONS.md); for a quick tour, see the [README](../README.md).
 
 Modules outside this document's scope include `color`, `roman`, `semver`,

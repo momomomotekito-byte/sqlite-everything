@@ -41,7 +41,7 @@ functions and virtual tables in one load:
 - **No network or filesystem surprises.** The default build is deterministic;
   `file_io` and `http_client` are opt-in features.
 
-The current build registers **1,220 custom functions** (see
+The current build registers **1,223 custom functions** (see
 [docs/FUNCTIONS.md](docs/FUNCTIONS.md) for the complete list).
 
 ## Highlights
@@ -89,6 +89,9 @@ select sx_find('json%');                -- 'json_get|json_has|...' (microseconds
 select sx_find('json%', 'json');        -- ["json_get", "json_has", ...]
 select sx_help('json_get');             -- json_get: s(2)
 select * from sqlite_functions('json%'); -- name, narg, type
+select sx_autoheal('{"a":1,}', 'json');  -- {"a":1}  (verified cascade repair)
+select sx_autoheal_report('{"a":1,}', 'json'); -- JSON audit trail
+select sx_heal_stats();                  -- cumulative repair counters
 ```
 
 ## Installation and loading

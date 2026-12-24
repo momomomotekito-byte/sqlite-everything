@@ -1,7 +1,7 @@
 # Function reference
 
 Auto-generated from `sqlite_everything.dll` by `tools/gen_functions_doc.py`.
-Total custom functions: **1220**.
+Total custom functions: **1223**.
 
 ## acronym (1)
 
@@ -1471,9 +1471,9 @@ Total custom functions: **1220**.
 
 `suffix_array`
 
-## sx (4)
+## sx (7)
 
-`sx_count_functions`, `sx_find`, `sx_help`, `sx_version`
+`sx_autoheal`, `sx_autoheal_report`, `sx_count_functions`, `sx_find`, `sx_heal_stats`, `sx_help`, `sx_version`
 
 ## syllable (1)
 
