@@ -41,7 +41,7 @@ functions and virtual tables in one load:
 - **No network or filesystem surprises.** The default build is deterministic;
   `file_io` and `http_client` are opt-in features.
 
-The current build registers **942 custom functions** (see
+The current build registers **1,220 custom functions** (see
 [docs/FUNCTIONS.md](docs/FUNCTIONS.md) for the complete list).
 
 ## Highlights
@@ -84,6 +84,11 @@ From the SQLite shell:
 .load ./sqlite_everything
 select sx_version();
 select time_bucket(3600, 1700000123);
+select sx_help();                       -- category cheat sheet
+select sx_find('json%');                -- 'json_get|json_has|...' (microseconds)
+select sx_find('json%', 'json');        -- ["json_get", "json_has", ...]
+select sx_help('json_get');             -- json_get: s(2)
+select * from sqlite_functions('json%'); -- name, narg, type
 ```
 
 ## Installation and loading

@@ -293,15 +293,6 @@ impl Big {
         r
     }
 
-    fn mul_small(&self, factor: u32) -> Self {
-        let mut r = Big {
-            neg: self.neg,
-            mag: mul_small_mag(&self.mag, u64::from(factor)),
-        };
-        r.normalize();
-        r
-    }
-
     /// Truncating division; `None` when the divisor is zero.
     fn div(&self, other: &Big) -> Option<Self> {
         if other.is_zero() {
@@ -394,12 +385,27 @@ impl Big {
     }
 
     fn factorial(n: u32) -> Self {
-        let mut acc = Big::one();
+        let mut acc = Big {
+            neg: false,
+            mag: vec![1],
+        };
         let mut k = 2u32;
+        // Pair consecutive factors once the accumulator is large enough that
+        // halving limb passes beats the extra u64 division: k*(k+1) <= 1_000_001
+        // fits in u64. Small n stays on single-factor passes.
         while k <= n {
-            acc = acc.mul_small(k);
-            k += 1;
+            let pair = if acc.mag.len() > 2 && k + 1 <= n {
+                let p = u64::from(k) * u64::from(k + 1);
+                k += 2;
+                p
+            } else {
+                let p = u64::from(k);
+                k += 1;
+                p
+            };
+            mul_small_mag_in_place(&mut acc.mag, pair);
         }
+        acc.normalize();
         acc
     }
 
@@ -529,19 +535,19 @@ fn mul_mag(a: &[u32], b: &[u32]) -> Vec<u32> {
     if a.is_empty() || b.is_empty() {
         return Vec::new();
     }
-    let mut acc = vec![0u64; a.len() + b.len()];
+    let mut acc = vec![0u32; a.len() + b.len()];
     for (i, &x) in a.iter().enumerate() {
         let mut carry = 0u64;
         for (j, &y) in b.iter().enumerate() {
-            let cur = acc[i + j] + u64::from(x) * u64::from(y) + carry;
-            acc[i + j] = cur % BASE;
+            let cur = u64::from(acc[i + j]) + u64::from(x) * u64::from(y) + carry;
+            acc[i + j] = (cur % BASE) as u32;
             carry = cur / BASE;
         }
         let mut k = i + b.len();
         while carry > 0 {
             if let Some(slot) = acc.get_mut(k) {
-                let cur = *slot + carry;
-                *slot = cur % BASE;
+                let cur = u64::from(*slot) + carry;
+                *slot = (cur % BASE) as u32;
                 carry = cur / BASE;
                 k += 1;
             } else {
@@ -549,27 +555,28 @@ fn mul_mag(a: &[u32], b: &[u32]) -> Vec<u32> {
             }
         }
     }
-    let mut out: Vec<u32> = acc.into_iter().map(|v| v as u32).collect();
+    let mut out = acc;
     trim_u32(&mut out);
     out
 }
 
-fn mul_small_mag(a: &[u32], factor: u64) -> Vec<u32> {
+/// Multiply a little-endian base-`BASE` magnitude by `factor` in place,
+/// preserving any spare capacity (used by `Big::factorial`).
+fn mul_small_mag_in_place(a: &mut Vec<u32>, factor: u64) {
     if a.is_empty() || factor == 0 {
-        return Vec::new();
+        a.clear();
+        return;
     }
-    let mut out = Vec::with_capacity(a.len() + 1);
     let mut carry = 0u64;
-    for &limb in a {
-        let cur = u64::from(limb) * factor + carry;
-        out.push((cur % BASE) as u32);
+    for limb in a.iter_mut() {
+        let cur = u64::from(*limb) * factor + carry;
+        *limb = (cur % BASE) as u32;
         carry = cur / BASE;
     }
     while carry > 0 {
-        out.push((carry % BASE) as u32);
+        a.push((carry % BASE) as u32);
         carry /= BASE;
     }
-    out
 }
 
 /// Divide by a small non-zero value; returns the normalized quotient and the

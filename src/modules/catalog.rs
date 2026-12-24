@@ -21,6 +21,7 @@ use rusqlite::vtab::{
 use rusqlite::{ffi, Connection, Result};
 use std::borrow::Cow;
 use std::collections::HashSet;
+use std::sync::Arc;
 use std::ffi::{c_int, CStr};
 use std::sync::OnceLock;
 
@@ -125,9 +126,79 @@ fn find_names(conn: &Connection, pattern: &str) -> Result<Vec<String>> {
     Ok(names)
 }
 
+/// Pre-parsed LIKE pattern over ASCII bytes, reused across the 1,220 names in
+/// `sx_find`. Non-ASCII names fall back to the general char-based `like_match`.
+struct AsciiLike {
+    tokens: Vec<u8>, // 0 = literal byte, 1 = '_', 2 = '%'
+}
+
+impl AsciiLike {
+    fn new(pattern: &str) -> Option<Self> {
+        if !pattern.is_ascii() {
+            return None;
+        }
+        let tokens = pattern
+            .as_bytes()
+            .iter()
+            .map(|&b| match b {
+                b'_' => 1,
+                b'%' => 2,
+                _ => b.to_ascii_lowercase(),
+            })
+            .collect();
+        Some(Self { tokens })
+    }
+
+    fn is_match(&self, text: &str) -> bool {
+        let t = text.as_bytes();
+        let p = &self.tokens;
+        let (mut pi, mut ti) = (0usize, 0usize);
+        let mut star: Option<usize> = None;
+        let mut mark = 0usize;
+        while ti < t.len() {
+            if pi < p.len() && (p[pi] == 1 || p[pi] == t[ti].to_ascii_lowercase()) {
+                pi += 1;
+                ti += 1;
+            } else if pi < p.len() && p[pi] == 2 {
+                star = Some(pi);
+                pi += 1;
+                mark = ti;
+            } else if let Some(s) = star {
+                pi = s + 1;
+                mark += 1;
+                ti = mark;
+            } else {
+                return false;
+            }
+        }
+        while pi < p.len() && p[pi] == 2 {
+            pi += 1;
+        }
+        pi == p.len()
+    }
+}
+
+/// Cached list of function names registered by this extension, sorted and
+/// deduplicated.
+///
+/// The set of functions a loaded DLL registers is fixed at load time; scanning
+/// `pragma_function_list` on every `sx_find` call costs ~1.7 ms for 1,220
+/// functions. Building the list once on first use reduces `sx_find` to a
+/// single linear pass over the cached names (microseconds).
+static EXT_NAMES: OnceLock<Vec<String>> = OnceLock::new();
+
+fn extension_names(conn: &Connection) -> Result<&'static [String]> {
+    if let Some(names) = EXT_NAMES.get() {
+        return Ok(names);
+    }
+    let names = find_names(conn, "%")?;
+    let _ = EXT_NAMES.set(names);
+    Ok(EXT_NAMES.get().map(Vec::as_slice).unwrap_or(&[]))
+}
+
 /// Number of distinct registered function names.
 fn count_names(conn: &Connection) -> Result<i64> {
-    Ok(registered_functions(conn)?.len() as i64)
+    Ok(extension_names(conn)?.len() as i64)
 }
 
 pub fn register(db: &Connection) -> Result<()> {
@@ -135,12 +206,82 @@ pub fn register(db: &Connection) -> Result<()> {
     db.create_module(MODULE_NAME, &MODULE, None::<()>)?;
 
     let flags = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
-    db.create_scalar_function("sx_find", 1, flags, |ctx| {
+    db.create_scalar_function("sx_find", 1, flags.clone(), |ctx| {
         let pattern: String = ctx.get(0)?;
+        let pat = if pattern.is_empty() { "%" } else { &pattern };
         // SAFETY: the context belongs to a live SQLite call, so its database
         // handle is valid; `ConnectionRef` only borrows it for this call.
         let conn = unsafe { ctx.get_connection()? };
-        Ok(find_names(&conn, &pattern)?.join("|"))
+        let names = extension_names(&conn)?;
+        let compiled = AsciiLike::new(pat);
+        let mut out: Vec<&str> = Vec::new();
+        for name in names {
+            let ok = match &compiled {
+                Some(lp) => lp.is_match(name),
+                None => like_match(pat, name),
+            };
+            if ok {
+                out.push(name.as_str());
+            }
+        }
+        Ok(out.join("|"))
+    })?;
+    // Two-argument form: the second argument selects the output format —
+    // `'json'`/`'array'` for a JSON array, or any literal separator such as
+    // `char(10)` for one name per line.
+    db.create_scalar_function("sx_find", 2, flags.clone(), |ctx| {
+        let pattern: String = ctx.get(0)?;
+        let format: String = ctx.get(1)?;
+        let pat = if pattern.is_empty() { "%" } else { &pattern };
+        // SAFETY: the context belongs to a live SQLite call, so its database
+        // handle is valid; `ConnectionRef` only borrows it for this call.
+        let conn = unsafe { ctx.get_connection()? };
+        let names = extension_names(&conn)?;
+        let compiled = AsciiLike::new(pat);
+        let mut out: Vec<&str> = Vec::new();
+        for name in names {
+            let ok = match &compiled {
+                Some(lp) => lp.is_match(name),
+                None => like_match(pat, name),
+            };
+            if ok {
+                out.push(name.as_str());
+            }
+        }
+        if format.eq_ignore_ascii_case("json") || format.eq_ignore_ascii_case("array") {
+            let mut s = String::from("[");
+            for (i, n) in out.iter().enumerate() {
+                if i != 0 {
+                    s.push(',');
+                }
+                s.push('"');
+                s.push_str(n);
+                s.push('"');
+            }
+            s.push(']');
+            Ok(s)
+        } else {
+            Ok(out.join(&format))
+        }
+    })?;
+    // One-line signature for a registered function: `name: kind(narg)`.
+    // `sx_help()` with no arguments is registered in `lib.rs` and prints the
+    // category cheat sheet; this overload handles a single function name.
+    db.create_scalar_function("sx_help", 1, flags, |ctx| {
+        let target: String = ctx.get(0)?;
+        let conn = unsafe { ctx.get_connection()? };
+        let baseline = baseline_names(&conn);
+        let mut stmt =
+            conn.prepare("SELECT name, narg, type FROM pragma_function_list WHERE name = ? ORDER BY narg")?;
+        let mut rows = stmt.query([&target])?;
+        if let Some(row) = rows.next()? {
+            let narg: i64 = row.get(1)?;
+            let kind: String = row.get(2)?;
+            if !baseline.contains(&target) {
+                return Ok(format!("{}: {}({})", target, kind, narg));
+            }
+        }
+        Ok(String::new())
     })?;
     db.create_scalar_function("sx_count_functions", 0, flags, |ctx| {
         // SAFETY: same as above: the context is live for this call.
@@ -159,7 +300,7 @@ const COL_PATTERN: c_int = 3; // hidden argument
 #[repr(C)]
 struct CatalogTab {
     base: ffi::sqlite3_vtab,
-    rows: Vec<FuncRow>,
+    rows: Arc<Vec<FuncRow>>,
 }
 
 unsafe impl Send for CatalogTab {}
@@ -187,7 +328,7 @@ unsafe impl VTab for CatalogTab {
             Cow::Borrowed(c"CREATE TABLE x(name, narg, type, pattern hidden)"),
             Self {
                 base: ffi::sqlite3_vtab::default(),
-                rows,
+                rows: Arc::new(rows),
             },
         ))
     }
@@ -218,7 +359,7 @@ unsafe impl VTab for CatalogTab {
     fn open(&self) -> Result<CatalogCursor> {
         Ok(CatalogCursor {
             base: ffi::sqlite3_vtab_cursor::default(),
-            all: self.rows.clone(),
+            all: Arc::clone(&self.rows),
             rows: Vec::new(),
             i: 0,
         })
@@ -228,8 +369,8 @@ unsafe impl VTab for CatalogTab {
 #[repr(C)]
 struct CatalogCursor {
     base: ffi::sqlite3_vtab_cursor,
-    all: Vec<FuncRow>,
-    rows: Vec<FuncRow>,
+    all: Arc<Vec<FuncRow>>,
+    rows: Vec<usize>,
     i: usize,
 }
 
@@ -245,13 +386,18 @@ unsafe impl VTabCursor for CatalogCursor {
         } else {
             String::new()
         };
+        let compiled = AsciiLike::new(&pattern);
         self.rows = if pattern.is_empty() {
-            self.all.clone()
+            (0..self.all.len()).collect()
         } else {
             self.all
                 .iter()
-                .filter(|row| like_match(&pattern, &row.name))
-                .cloned()
+                .enumerate()
+                .filter(|(_, row)| match &compiled {
+                    Some(lp) => lp.is_match(&row.name),
+                    None => like_match(&pattern, &row.name),
+                })
+                .map(|(idx, _)| idx)
                 .collect()
         };
         self.i = 0;
@@ -268,7 +414,7 @@ unsafe impl VTabCursor for CatalogCursor {
     }
 
     fn column(&self, ctx: &mut Context, i: c_int) -> Result<()> {
-        match self.rows.get(self.i) {
+        match self.rows.get(self.i).and_then(|&idx| self.all.get(idx)) {
             Some(row) => match i {
                 COL_NAME => ctx.set_result(&row.name),
                 COL_NARG => ctx.set_result(row.narg),

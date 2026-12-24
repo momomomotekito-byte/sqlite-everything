@@ -5998,19 +5998,19 @@ Total functions: **1220**.
 
 - kind: s
 - description: Returns the number of distinct function names this extension registers on the connection, counting each name once regardless of overloads.
-- example: `select sx_count_functions() -- 1021`
+- example: `select sx_count_functions() -- 1220`
 
 ### `sx_find(arg1)`
 
 - kind: s
-- description: Returns the registered function names matching the SQL LIKE pattern (ASCII case-insensitive), sorted and joined with '|'; an empty pattern matches everything. Raises an error if the pattern is NULL or not text.
+- description: Returns the registered function names matching the SQL LIKE pattern (ASCII case-insensitive), sorted; an empty pattern matches everything. With one argument the names are joined with '|'. The optional second argument selects the separator, or 'json'/'array' for a JSON array of names. The name list is cached after first use, so repeated searches take microseconds.
 - example: `select sx_find('grapheme%') -- grapheme_count|grapheme_list|grapheme_reverse`
 
 ### `sx_help()`
 
 - kind: s
-- description: Returns a short multi-line summary of the function families this build provides.
-- example: `select substr(sx_help(), 1, 40) -- VERSION   sx_version`
+- description: With no arguments, returns a short multi-line summary of the function families this build provides. With one argument, returns a one-line signature 'name: kind(narg)' for that registered function, or '' when it is not part of this extension.
+- example: `select sx_help('json_get') -- json_get: s(2)`
 
 ### `sx_version()`
 

@@ -14,7 +14,7 @@ this project is ahead and where it is behind.
   should only be read as an order of magnitude for adoption.
 - **No benchmarks were run for this document.** It makes no performance
   claims in either direction.
-- **"926 functions" measures breadth, not depth.** It is the number of
+- **"1,220 functions" measures breadth, not depth.** It is the number of
   registered custom function names reported by `docs/FUNCTIONS.md`. It does
   not prove that any single function is as complete, fast, or numerically
   careful as a dedicated extension's implementation. Many entries are small
@@ -26,7 +26,7 @@ this project is ahead and where it is behind.
 
 | Project | What it is | Functions (est.) | GitHub stars (2026-12-19) | Vector search | Prebuilt binaries | Split builds | FTS5 tokenizer |
 |---|---|---|---|---|---|---|---|
-| **sqlite-everything** (this project) | Broad all-in-one library: scalars, aggregates, window aggregates, table-valued functions, several virtual tables | 926 registered names | n/a (not measured) | IVF (`ann_index`) + HNSW (`hnsw_index`) indexes | **Yes** (HNSW) | **Yes** (97 feature-gated modules) | **Yes** (`cjk_bigram`) |
+| **sqlite-everything** (this project) | Broad all-in-one library: scalars, aggregates, window aggregates, table-valued functions, several virtual tables | 1,220 registered names | n/a (not measured) | IVF (`ann_index`) + HNSW (`hnsw_index`) indexes | **Yes** (HNSW) | **Yes** (128 feature-gated modules) | **Yes** (`cjk_bigram`) |
 | **sqlean** | Curated "standard library" in 13 modules: crypto, define, fileio, fuzzy, ipaddr, math, rand, regexp, stats, text, time, uuid, vsv | ~200 | 4,404 | No (vsv is a CSV vtab) | Yes, many platforms | No (modules shipped separately) | No |
 | **sqlite-vec** | Dedicated vector search | ~20 | 8,310 | Brute-force KNN `vec0` vtab with quantizers; no ANN index as far as documented | Yes, incl. WASM | No | No |
 | **official ext/misc** | Dozens of small, independent reference extensions in the SQLite source tree: carray, series, fileio, zipfile, spellfix, statement, uint, ieee754, decimal, percentile, sha3, csv, compress, regexp, among others | A handful each | n/a (part of SQLite) | No | No (compile from source) | n/a (already separate) | No |
@@ -40,7 +40,7 @@ this project is ahead and where it is behind.
 
 ### 1. Breadth in a single loadable file
 
-`sqlite-everything` registers 926 custom function names in one extension, far
+`sqlite-everything` registers 1,220 custom function names in one extension, far
 more than any of the projects above individually (est.). Loading it once gives
 you text, crypto, time, math, geo, statistics, IDs, JSON, path, validation,
 color, Roman numerals, semver, finance, IP/CIDR, diffing, Unicode, encoding,
@@ -249,7 +249,7 @@ if regex is the main job.
 ## What this document does not claim
 
 - It is not a benchmark, a correctness comparison, or a security review.
-- Function counts for other projects are estimates; our own 926 comes from
+- Function counts for other projects are estimates; our own 1,220 comes from
   `docs/FUNCTIONS.md` and counts registered names.
 - Star counts are a snapshot from 2026-12-19 and will be stale quickly.
 - Having a module here does not mean parity with a dedicated tool. When in
@@ -262,7 +262,7 @@ registered function sets compared mechanically (built-in SQLite functions
 excluded), then every shared name with a shared argument count was called with
 random sample arguments and the results compared.
 
-- Ours: 926 names; sqlean (all-in-one `sqlean.dll`): 264 names.
+- Ours: 1,220 names; sqlean (all-in-one `sqlean.dll`): 264 names.
 - Shared names: 22; only sqlean: 242; only ours: 904.
 
 The 22 shared names are `blake3`, `caverphone`, `date_trunc`, `levenshtein`,

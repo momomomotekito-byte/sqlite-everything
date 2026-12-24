@@ -9,7 +9,7 @@ date.
 
 ## Where we are today
 
-- **926 SQL functions and aggregates** across **97 modules** gated by Cargo features.
+- **1,220 SQL functions and aggregates** across **128 modules** gated by Cargo features.
   Every family is a Cargo feature, so a slim build
   (`--no-default-features --features text,math`) is a first-class configuration,
   not an afterthought. `file_io` is deliberately opt-in and excluded from
@@ -222,7 +222,7 @@ deduplicating and fixing findings is ongoing work, not a one-time task.
 
 ### 14. Documentation site
 
-**Why it matters.** A 926-function catalog does not fit in a README. A
+**Why it matters.** A 1,220-function catalog does not fit in a README. A
 searchable site with per-function examples, a feature matrix and versioned docs
 is how people will actually find `dec_add` instead of reimplementing it, and it
 is the natural home for the integration and safety notes currently scattered

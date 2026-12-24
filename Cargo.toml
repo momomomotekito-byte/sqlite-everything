@@ -2,7 +2,7 @@
 name = "sqlite_everything"
 version = "0.1.0"
 edition = "2021"
-description = "One loadable SQLite extension with 926 functions and aggregates (text, Unicode/Japanese, JSON, crypto, time, stats, geo, math) plus HNSW vector, column-store and CSV virtual tables."
+description = "One loadable SQLite extension with 1,220 functions and aggregates (text, Unicode/Japanese, JSON, crypto, time, stats, geo, math) plus HNSW vector, column-store and CSV virtual tables."
 license = "MIT"
 repository = "https://github.com/momomomotekito-byte/sqlite-everything"
 documentation = "https://docs.rs/sqlite_everything"
